@@ -68,8 +68,9 @@ function Group({ title, count, children }: { title: string; count: number; child
   return <div class="group"><h2>{title} <span class="faint">{count}</span></h2><div class="reel-grid">{children}</div></div>;
 }
 
-function Card({ item: { workspace, script, why }, many, picked, pick, busy, compose }: {
-  item: ReelItem; many: boolean; picked: boolean; pick: () => void; busy: boolean; compose: () => void;
+/** A reel as a card; without `pick`, it can't be selected (Home, GH-156). */
+export function Card({ item: { workspace, script, why }, many, picked = false, pick, busy, compose }: {
+  item: ReelItem; many: boolean; picked?: boolean; pick?: () => void; busy: boolean; compose: () => void;
 }) {
   const reel = script.reel;
   const last = script.runs[0];
@@ -84,7 +85,7 @@ function Card({ item: { workspace, script, why }, many, picked, pick, busy, comp
       <div class="still">
         {reel && <video src={`${reelUrl(workspace.id, script.name, "video.mp4")}#t=0.5`} preload="metadata" muted playsInline aria-hidden="true" />}
         {reel && <span class="len mono">{length(reel.ms)}</span>}
-        <label class="tick" title="Select to recompose"><input type="checkbox" checked={picked} onChange={pick} aria-label={`Select ${script.name}`} /></label>
+        {pick && <label class="tick" title="Select to recompose"><input type="checkbox" checked={picked} onChange={pick} aria-label={`Select ${script.name}`} /></label>}
       </div>
       <div class="body">
         <div class="row"><h3><a href={page}>{script.name}</a></h3>{many && <span class="faint small">{workspace.title}</span>}</div>

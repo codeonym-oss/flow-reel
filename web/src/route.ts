@@ -1,4 +1,4 @@
-// The studio's address: each screen has its own path (/workspaces, /run/<run>, ...), so the back button and a reload work.
+// The studio's address: each screen has its own path (/, /reels, /run/<run>, ...), so the back button and a reload work.
 import { useEffect, useState } from "preact/hooks";
 import { SCREENS, type Screen } from "../../src/studio/api.ts";
 
@@ -6,7 +6,7 @@ export interface Route { screen: Screen; rest: string[] }
 
 export function parseRoute(pathname: string): Route {
   const [first, ...rest] = pathname.split("/").filter(Boolean).map(decodeURIComponent);
-  const screen = (SCREENS as readonly string[]).includes(first ?? "") ? first as Screen : "workspaces";
+  const screen = (SCREENS as readonly string[]).includes(first ?? "") ? first as Screen : "home";
   return { screen, rest: screen === first ? rest : [] };
 }
 
