@@ -11,6 +11,7 @@ import type { Entry } from "../run/journal.ts";
 import { type RunState, isEnded, next } from "../run/machine.ts";
 import type { LiveRun, RunLog } from "./api.ts";
 import { Refused } from "./workspaces.ts";
+import { isAppBug } from "../host/fix.ts";
 
 export interface FoundRun { id: string; known: KnownWorkspace; run: Run }
 
@@ -41,6 +42,7 @@ export async function liveRun({ id, known, run }: FoundRun, state: RunState, ent
     ...(state.ended ? { why: state.ended.message } : {}), ...(state.reel ? { reel: state.reel.path } : {}),
     ...(can && "resume" in can ? { resume: can.resume } : {}), ...(can && "lost" in can ? { lost: can.lost } : {}),
     voice: request.settings.voice.adapter, flowReel: request.flowReel, ...(state.kind ? { kind: state.kind } : {}),
+    ...(state.kind && state.state === "failed" && isAppBug(run.dir) ? { appBug: true } : {}),
   };
 }
 

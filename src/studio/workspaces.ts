@@ -18,6 +18,8 @@ import { listScripts, workspaceAt } from "../workspace/workspace.ts";
 import type { AddWorkspace, AddedWorkspace, CleanPreview, Cleaned, RunView, TurnView, WorkspaceView } from "./api.ts";
 
 /** A request the person can fix: the server answers it with 400 or 409 and this message. */
+import { isAppBug } from "../host/fix.ts";
+
 export class Refused extends Error {
   readonly status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
@@ -30,6 +32,7 @@ export async function view(known: KnownWorkspace, { number, dir, script, started
     ...(state.kind ? { kind: state.kind } : {}), state: state.state, ...(state.phase ?? state.ended?.phase ? { phase: state.phase ?? state.ended?.phase } : {}), finished: state.finished.length,
     ...(state.waiting ? { waiting: state.waiting } : {}), ...(state.ended ? { why: state.ended.message } : {}),
     ...(next && "resume" in next ? { resume: next.resume } : {}), ...(next && "lost" in next ? { lost: next.lost } : {}),
+    ...(state.kind && state.state === "failed" && isAppBug(dir) ? { appBug: true } : {}),
     files: hasHeavyFiles(dir), bytes: heavyBytes(dir) };
 }
 

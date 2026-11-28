@@ -26,7 +26,8 @@ export function stateOf(script: ScriptView, now = Date.now()): Why | undefined {
   if (!reel) return undefined;
   if (reel.changed && !(last && isGoing(last))) return "changed";
   if (reel.changed) return undefined;
-  const after = check && Date.parse(check.startedAt) > Date.parse(reel.at) ? check : undefined;
+  // A failed check the person called a bug in the app says nothing against the reel (GH-171).
+  const after = check && !check.appBug && Date.parse(check.startedAt) > Date.parse(reel.at) ? check : undefined;
   if (after?.state === "failed") return { app: firstLine(after.why, "a step didn't work"), check: after };
   const worked = after?.state === "done" ? Date.parse(after.endedAt ?? after.startedAt) : Date.parse(reel.at);
   return now - worked <= CURRENT_FOR_MS ? "current" : "unchecked";

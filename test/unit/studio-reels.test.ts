@@ -60,6 +60,11 @@ describe("a reel's state from its checks (GH-169)", () => {
     expect(stateOf(script("a", { reel: made, runs: [run("done", "2026-11-25T00:00:00Z")] }), now)).toBe("current");
   });
 
+  it("forgets a failed check the person called a bug in the app (GH-171)", () => {
+    const bug = { ...check("failed", "2026-11-27T02:00:00Z", "gone"), appBug: true as const };
+    expect(stateOf(script("a", { reel: made, check: bug }), now)).toBe("current");
+  });
+
   it("a changed script or a failed compose wins over its checks", () => {
     const failing = check("failed", "2026-11-27T00:00:00Z", "gone");
     expect(stateOf(script("a", { reel: reel("2026-11-25T00:00:00Z", true), check: failing }), now)).toBe("changed");

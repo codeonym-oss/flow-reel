@@ -54,6 +54,8 @@ export interface LiveRun {
   flowReel: string;
   /** A check (GH-168); a compose says nothing. */
   kind?: "check";
+  /** A failed check the person said is a bug in the app (GH-171): its reel is still right. */
+  appBug?: true;
 }
 
 /** `POST /api/runs/resume`: let a run go on, as `flow-reel resume --detach`. */
@@ -89,6 +91,8 @@ export interface RunView {
   from?: "terminal" | "studio" | "save";
   /** A check (GH-168); a compose says nothing. */
   kind?: "check";
+  /** A failed check the person said is a bug in the app (GH-171): its reel is still right. */
+  appBug?: true;
 }
 
 /** A workspace on this computer (`GET /api/workspaces`). */
@@ -218,3 +222,21 @@ export interface ReelCheck { errors: string[]; differences: string[] }
 
 /** What the app showed as a run failed at a step (`GET /api/failed?run=`; its picture: `/api/failed-picture?run=`, GH-170). */
 export type { FailedPage } from "../composer/schema/failed.ts";
+
+/** A fix to try for a step that failed in the app (`GET /api/fix?run=`, GH-171). */
+export interface Fix {
+  /** The script, in the scripts folder, and the line to change, from 1. */
+  script: string;
+  line: number;
+  before: string;
+  /** The line with the new name; none when the line doesn't hold the old name as text. */
+  after?: string;
+  was: string;
+  now: string;
+  /** How the new name was found: where the reel's run acted, or the nearest name. */
+  by: "place" | "name";
+  /** The step's comment names the old label too. */
+  comment?: true;
+}
+/** Says a failed check is a bug in the app (`POST /api/runs/app-bug`). */
+export interface AppBug { run: string }
