@@ -1,7 +1,7 @@
 // The Workspaces screen (GH-135): every workspace on this computer with its runs, adding one, today's turns at heavy work,
 // and every run.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { AddedWorkspace, CleanPreview, Cleaned, RunView, TurnView, WorkspaceView } from "../../src/studio/api.ts";
+import type { CleanPreview, Cleaned, RunView, TurnView, WorkspaceView } from "../../src/studio/api.ts";
 import { isGoing, send, shown, size, took, usePolled, when } from "./data.ts";
 import { navigate } from "./route.ts";
 
@@ -23,7 +23,6 @@ export function Workspaces({ toast }: { toast: (text: string) => void }) {
       {list.error && !list.data && <div class="problem" role="alert">{list.error}</div>}
       <div class="ws-grid">
         {all.map((workspace) => <Card key={workspace.id} workspace={workspace} most={most} toast={toast} refresh={list.refresh} />)}
-        <Add added={(text) => { toast(text); list.refresh(); runs.refresh(); }} />
       </div>
       <Today workspaces={all} />
       <EveryRun runs={runs.data} workspaces={all} />
@@ -91,42 +90,6 @@ export function label(run: RunView): string {
   return run.state;
 }
 
-function Add({ added }: { added: (text: string) => void }) {
-  const [path, setPath] = useState("");
-  const [offer, setOffer] = useState<Extract<AddedWorkspace, { needs: "init" }>>();
-  const [title, setTitle] = useState("");
-  const [problem, setProblem] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const submit = async (init?: { title: string }) => {
-    setBusy(true);
-    setProblem(undefined);
-    try {
-      const answer = await send<AddedWorkspace>("/api/workspaces", { path: path.trim(), ...(init ? { init } : {}) });
-      if ("needs" in answer) { setOffer(answer); setTitle(answer.title); }
-      else { added(`${answer.added.title} (${answer.added.slug}) is a workspace on this computer.`); setPath(""); setOffer(undefined); }
-    } catch (error) { setProblem((error as Error).message); }
-    setBusy(false);
-  };
-  return (
-    <form class="add" onSubmit={(event) => { event.preventDefault(); if (path.trim()) submit(); else setProblem("Type the project's folder first."); }}>
-      <label class="label" for="ws-path">Add a workspace</label>
-      <div class="line">
-        <input class="field" id="ws-path" placeholder="~/code/my-app" value={path} autocomplete="off" spellcheck={false}
-          onInput={(event) => { setPath(event.currentTarget.value); setOffer(undefined); }} />
-        <button class="btn primary" disabled={busy}>Add</button>
-      </div>
-      {offer ? <div class="offer">
-        <span class="small"><span class="mono">{offer.root}</span> has no flow-reel.json yet. Make it a workspace, with its scripts
-          in <span class="mono">{offer.scripts}/</span>, as <span class="mono">flow-reel init</span> does:</span>
-        <div class="line">
-          <input class="field ui" aria-label="The workspace's title" value={title} onInput={(event) => setTitle(event.currentTarget.value)} />
-          <button type="button" class="btn" disabled={busy || !title.trim()} onClick={() => submit({ title: title.trim() })}>Make it a workspace</button>
-        </div>
-      </div> : !problem && <span class="faint small">A folder with a flow-reel.json. Without one, the studio offers to make it, as <span class="mono">flow-reel init</span> does.</span>}
-      {problem && <span class="why" role="alert">{problem}</span>}
-    </form>
-  );
-}
 
 /** Today: each workspace's turns at heavy work since midnight, on one line each, and all of them on the first. */
 function Today({ workspaces }: { workspaces: WorkspaceView[] }) {

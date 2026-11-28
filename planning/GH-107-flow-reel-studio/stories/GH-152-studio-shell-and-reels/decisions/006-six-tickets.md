@@ -1,5 +1,7 @@
 # 006: Six tickets
 
+**Superseded by 007** (the order of Runs and Home).
+
 **Date:** 2026-11-28 (decided alone)
 
 **Decision:** in this order, each replacing what it covers:

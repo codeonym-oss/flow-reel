@@ -9,8 +9,8 @@ import { label } from "./workspaces.tsx";
 const count = (n: number, one: string, many = `${one}s`) => <span><b>{n}</b> {n === 1 ? one : many}</span>;
 const minutes = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.round(ms / 1000) % 60).padStart(2, "0")}`;
 
-export function Scripts({ rest, toast }: { rest: string[]; toast: (text: string) => void }) {
-  const [slug, ...name] = rest;
+export function Scripts({ rest, chosen, toast }: { rest: string[]; chosen?: string; toast: (text: string) => void }) {
+  const [slug = chosen, ...name] = rest;
   const list = usePolled<WorkspaceView[]>("/api/workspaces");
   const workspace = list.data?.filter((one) => one.slug === slug).sort((a, b) => Number(a.missing) - Number(b.missing))[0];
   return (
@@ -38,7 +38,7 @@ function Choose({ workspaces, asked }: { workspaces: WorkspaceView[]; asked?: st
       {shown.length ? <>
         <p class="muted">Pick a workspace:</p>
         <ul>{shown.map((w) => <li key={w.id}><a href={`/scripts/${w.slug}`}>{w.title}</a> <span class="faint mono small">{w.root}</span></li>)}</ul>
-      </> : <p class="muted">No workspace yet: add one on <a href="/workspaces">Workspaces</a>, or open a script by its path.</p>}
+      </> : <p class="muted">No project yet: add one from the switcher at the top, or open a script by its path.</p>}
     </div>
   );
 }

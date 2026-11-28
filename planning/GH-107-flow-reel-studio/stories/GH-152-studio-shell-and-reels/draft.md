@@ -26,13 +26,13 @@ how often it is needed: every visit on top, now and then folded, once in Setting
   per watched run, the shared types file, closing the studio never stops a run.
 - A ticket that replaces a GH-109 screen removes it in the same pull request.
 
-## Tickets, in the order they ship (decision 006)
+## Tickets, in the order they ship (decisions 006, 007)
 
 1. The shell
 2. Reels
 3. A reel
-4. Home
-5. Runs
+4. Runs
+5. Home
 6. A run
 
 ## Done when
