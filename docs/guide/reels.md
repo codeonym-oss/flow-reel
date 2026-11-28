@@ -64,6 +64,13 @@ a reel's Versions tab lists them and compares one with the version before it: th
 matched by their comments, the change in length and voice, and both reels side by side. A version whose files were
 removed stays listed and can't be opened.
 
+## Share a reel
+
+A reel's Share tab in the studio downloads its video (MP4) and captions (VTT, SRT) as they are, copies its folder's
+path, and writes Markdown for the docs beside it: `reels/out/settings.md` holds the video with its captions and what is
+said, timed, and links to the reel's files relative to itself. `flow-reel export <script> --md` writes the same file (`--json`: `format`, `path`).
+The tab says when the Markdown is older than the reel; write it again then.
+
 ## Notes on a reel
 
 In the studio, a reel's Notes tab plays it with its notes on the timeline. Pause where something should change and add

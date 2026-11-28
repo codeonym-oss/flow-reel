@@ -1,14 +1,14 @@
 // A reel's page (GH-155): Watch the reel, its Script (the source with the lines changed since the reel, Run again on
 // save, the last runs), and its Files checked against the manifest. A script with no reel yet opens on its Script.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { OpenedScript, ReelCheck, ReelView, ScriptSource, ScriptsView, ScriptView, StartedRun, NotesView, NoteView, VersionChanges, VersionView, WorkspaceView } from "../../src/studio/api.ts";
+import type { OpenedScript, ReelCheck, ReelView, ScriptSource, ScriptsView, ScriptView, StartedRun, ExportsView, NotesView, NoteView, VersionChanges, VersionView, WorkspaceView } from "../../src/studio/api.ts";
 import { isGoing, send, shown, size, usePolled, when } from "./data.ts";
 import { Replay, reelUrl } from "./reel.tsx";
 import { navigate } from "./route.ts";
 import { checkedAt, stateOf } from "./reels.ts";
 
-type Tab = "watch" | "notes" | "script" | "versions" | "files";
-const TABS: Record<Tab, string> = { watch: "Watch", notes: "Notes", script: "Script", versions: "Versions", files: "Files" };
+type Tab = "watch" | "notes" | "script" | "share" | "versions" | "files";
+const TABS: Record<Tab, string> = { watch: "Watch", notes: "Notes", script: "Script", share: "Share", versions: "Versions", files: "Files" };
 const length = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.round(ms / 1000) % 60).padStart(2, "0")}`;
 
 export function ReelPage({ slug, name, toast }: { slug: string; name: string; toast: (text: string) => void }) {
@@ -72,6 +72,7 @@ function Page({ workspace, name, toast }: { workspace: WorkspaceView; name: stri
         {shownTab === "watch" ? <Replay workspace={workspace.id} name={name} />
           : shownTab === "script" ? <ScriptTab id={workspace.id} script={script} toast={toast} refresh={view.refresh} />
           : shownTab === "notes" ? <Notes key={script.reel?.at} workspace={workspace.id} name={name} toast={toast} />
+          : shownTab === "share" ? <Share key={script.reel?.at} workspace={workspace.id} name={name} toast={toast} />
           : shownTab === "versions" ? <Versions key={script.reel?.at} workspace={workspace.id} name={name} />
           : <Files workspace={workspace.id} name={name} toast={toast} />}
       </div>
@@ -170,6 +171,42 @@ function Files({ workspace, name, toast }: { workspace: string; name: string; to
         </div>
       ))}
       {off.filter((line) => !reel.files.some((file) => line.startsWith(`${file.path} `))).map((line) => <div class="row why" key={line}>{line}</div>)}
+    </div>
+  );
+}
+
+/** The reel's files to take elsewhere, and the exports written beside it (GH-186, story decision 004). */
+function Share({ workspace, name, toast }: { workspace: string; name: string; toast: (text: string) => void }) {
+  const [shared, setShared] = useState<ExportsView>();
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    fetch(`/api/exports?workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}`)
+      .then((response) => response.json() as Promise<ExportsView>).then(setShared, () => toast("The studio doesn't answer."));
+  }, [workspace, name]);
+  const write = async () => {
+    setBusy(true);
+    try { const now = await send<ExportsView>("/api/exports", { workspace, name, format: "md" }); setShared(now); toast(`Wrote ${now.files[0]?.path}`); }
+    catch (error) { toast((error as Error).message); }
+    setBusy(false);
+  };
+  const copy = (text: string, said: string) => navigator.clipboard?.writeText(text).then(() => toast(said), () => toast(text));
+  const md = shared?.files.find(({ format }) => format === "md");
+  const file = (path: string, label: string, what: string) => (
+    <div class="share-row"><div class="what"><b>{label}</b><span class="faint small">{what}</span></div>
+      <a class="btn sm" href={reelUrl(workspace, name, path)} download={`${name}${path.slice(path.lastIndexOf("."))}`}>Download</a></div>
+  );
+  return (
+    <div class="card share">
+      {file("video.mp4", "Video", "MP4, as the reel holds it")}
+      {file("captions.vtt", "Captions for the web", "VTT")}
+      {file("captions.srt", "Captions for video players", "SRT")}
+      <div class="share-row"><div class="what"><b>Markdown for the docs</b>
+        <span class="faint small">{md ? <>{md.path}, written {new Date(md.at).toLocaleString()}{md.older && <span class="older"> · older than the reel</span>}</>
+          : `The video and what is said, timed, written beside the reel as ${name}.md`}</span></div>
+        {md && <button class="btn sm" onClick={() => copy(md.path, `Copied ${md.path}`)}>Copy its path</button>}
+        <button class="btn sm primary" disabled={busy} onClick={write}>{md ? "Write again" : "Write it"}</button></div>
+      <div class="share-row"><div class="what"><b>The reel's folder</b><span class="faint small mono">{shared?.folder}</span></div>
+        <button class="btn sm" disabled={!shared} onClick={() => shared && copy(shared.folder, "Copied the folder's path")}>Copy its path</button></div>
     </div>
   );
 }

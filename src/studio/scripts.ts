@@ -138,7 +138,7 @@ export async function reels(data: string, id: string | undefined, onSave: Pick<O
 }
 
 /** A script's reel folder in the project's output folder (GH-155 decision 001). */
-function reelFolderOf(data: string, id: string, name: string) {
+export function reelFolderOf(data: string, id: string, name: string) {
   const { known, workspace } = workspaceOf(data, id);
   return { known, dir: reelFolder(workspace, scriptOf(workspace, name)) };
 }

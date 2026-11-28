@@ -210,6 +210,11 @@ A person's remark at a moment of a reel: its time, the step it falls in, a text,
 the data folder, never in the project; flow-reel never applies one, an agent does.
 _Avoid:_ comment (a comment is what a step says).
 
+**Export**
+A file made from a reel to take it elsewhere, written in the output folder beside it as `<script>.<format>`: Markdown
+for the docs, a GIF for a pull request. Never part of the reel: its manifest doesn't list it.
+_Avoid:_ render (a phase of a compose), output.
+
 **Manifest**
 The file in a reel that lists what the reel contains and how it was composed.
 

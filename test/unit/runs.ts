@@ -50,7 +50,7 @@ export async function doPhase(run: Run, phase: Phase): Promise<void> {
 /** A reel of `a` with these comments, as a compose writes it. */
 export function writeReel(dir: string, comments: (string | undefined)[], ms: number, voice = "Ryan") {
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "transcript.json"), JSON.stringify({ version: 2, video: { durationMs: ms },
+  writeFileSync(join(dir, "transcript.json"), JSON.stringify({ version: 2, video: { file: "video.mp4", durationMs: ms },
     steps: comments.map((comment, index) => ({ index, ...(comment === undefined ? {} : { comment }), startMs: index * 1000, endMs: index * 1000 + 900 })) }));
   writeFileSync(join(dir, "events.json"), JSON.stringify({ version: 6, events: [] }));
   writeFileSync(join(dir, "video.mp4"), "mp4");
