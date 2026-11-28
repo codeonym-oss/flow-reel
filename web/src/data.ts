@@ -62,3 +62,11 @@ export function when(iso: string, now = new Date()): string {
 export type Shown = RunView["state"] | "waiting";
 export const shown = (run: RunView): Shown => run.waiting ? "waiting" : run.state;
 export const isGoing = (run: RunView) => run.state === "queued" || run.state === "running" || run.state === "held";
+
+/** A run's state in a few words. */
+export function label(run: RunView): string {
+  if (run.waiting) return `waiting${run.waiting.behind ? ` for ${run.waiting.behind}` : ""}`;
+  if (isGoing(run)) return run.phase ? `${run.state} · ${run.phase}` : run.state;
+  if (run.resume) return `${run.state} · resumable`;
+  return run.state;
+}

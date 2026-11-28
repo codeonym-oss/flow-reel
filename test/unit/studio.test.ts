@@ -5,7 +5,7 @@ import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { check, cookieName } from "../../src/studio/locks.ts";
 import { type Studio, startStudio } from "../../src/studio/server.ts";
 import { OP, ProtocolError, acceptKey, decodeFrames, encodeFrame } from "../../src/studio/websocket.ts";
@@ -130,9 +130,9 @@ describe("the server", () => {
     writeFileSync(join(dir, "web/assets/app.js"), "console.log(1)");
     writeFileSync(join(dir, "secret.txt"), "secret");
     studio = await startStudio({ port: 0, key, web: join(dir, "web"), data: join(dir, "data"), version: "9.9.9",
-      start: async (_data, file) => {
+      start: async (_data, file, from) => {
         if (file.endsWith("keyless.reel.ts")) throw new Error("voice openai needs OPENAI_API_KEY: set it in the environment and compose again");
-        started.push(file);
+        started.push(`${from} ${file}`);
         return { id: "my-shop/1" };
       } });
   });
@@ -200,11 +200,13 @@ describe("the server", () => {
     expect((await get(`/api/script?workspace=${id}&name=nope`)).status).toBe(404);
     expect(JSON.parse((await send("POST", "/api/scripts/open", JSON.stringify({ path: script }))).body)).toEqual({ workspace: id, slug: "my-shop", name: "tour" });
     expect(JSON.parse((await send("POST", "/api/runs", JSON.stringify({ workspace: id, name: "tour" }))).body)).toEqual({ id: "my-shop/1" });
-    expect(started).toEqual([script]);
+    expect(started).toEqual([`studio ${script}`]);
     writeFileSync(join(dir, "project/reels/keyless.reel.ts"), "x");
     const refused = await send("POST", "/api/runs", JSON.stringify({ workspace: id, name: "keyless" }));
     expect([refused.status, JSON.parse(refused.body).error]).toEqual([400, expect.stringContaining("needs OPENAI_API_KEY")]);
     expect(JSON.parse((await send("POST", "/api/on-save", JSON.stringify({ workspace: id, name: "tour", on: true }))).body)).toEqual({ on: true });
+    writeFileSync(script, "y");
+    await vi.waitFor(() => expect(started).toEqual([`studio ${script}`, `save ${script}`]), { timeout: 5000 });
     expect(JSON.parse((await get(`/api/scripts?workspace=${id}`)).body)).toMatchObject({ scripts: [{ name: "keyless", onSave: false }, { name: "tour", onSave: true }] });
     expect((await send("POST", "/api/on-save", JSON.stringify({ workspace: id, name: "tour", on: "yes" }))).status).toBe(400);
     expect(JSON.parse((await send("POST", "/api/on-save", JSON.stringify({ workspace: id, name: "tour", on: false }))).body)).toEqual({ on: false });

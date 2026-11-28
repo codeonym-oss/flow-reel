@@ -6,7 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { type RunState, isEnded } from "../run/machine.ts";
 import { JOURNAL_FILE, readJournal } from "./journal.ts";
 import { runState } from "./owner.ts";
-import { readRunIn, runNumbersIn, runsDir } from "./run-folder.ts";
+import { type StartedFrom, readRunIn, runNumbersIn, runsDir } from "./run-folder.ts";
 import { isBusy, openDatabase } from "./sqlite.ts";
 
 export interface Tracked {
@@ -16,10 +16,11 @@ export interface Tracked {
   script: string;
   startedAt: string;
   endedAt?: string;
+  from?: StartedFrom;
   state: RunState;
 }
 
-const VERSION = 1;
+const VERSION = 2;
 const FILE = "tracker.db";
 const WAIT_MS = 2000;
 
@@ -69,6 +70,7 @@ export function trackedRuns(data: string, workspaceId: string): Tracked[] {
       if (!state) return [];
       const journal = readJournal(dir);
       const summary: Omit<Tracked, "number" | "dir"> = { script: run.request.script.name, startedAt: run.request.startedAt,
+        ...(run.request.from ? { from: run.request.from } : {}),
         ...(isEnded(state) ? { endedAt: journal.at(-1)!.at } : {}), state };
       // Only what can't change by itself: a run that is going can die without a word. The size from before it was read: a
       // journal that has grown since is read again.

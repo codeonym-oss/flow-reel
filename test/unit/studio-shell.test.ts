@@ -3,7 +3,7 @@ import type { RunView } from "../../src/studio/api.ts";
 import { going } from "../../web/src/shell.ts";
 
 const run = (id: string, state: RunView["state"], at: string, more: Partial<RunView> = {}): RunView =>
-  ({ id, workspace: "orbit", script: id, startedAt: `2026-11-28T10:${at}:00Z`, state, finished: 0, files: true, ...more });
+  ({ id, workspace: "orbit", script: id, startedAt: `2026-11-28T10:${at}:00Z`, state, finished: 0, files: true, bytes: 0, ...more });
 
 describe("the running run's pill", () => {
   it("shows nothing when no run goes on", () => {

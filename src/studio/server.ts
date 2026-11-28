@@ -10,6 +10,7 @@ import { type AddWorkspace, type Hello, type ClientMessage, type OnSaveSwitch, t
 import { type Verdict, check as checkLock } from "./locks.ts";
 import { type Connection, accept, isUpgrade } from "./websocket.ts";
 import { startCompose } from "../host/new-run.ts";
+import type { StartedFrom } from "../host/run-folder.ts";
 import { trackedRuns } from "../host/tracker.ts";
 import type { Entry } from "../run/journal.ts";
 import { type RunState, isEnded } from "../run/machine.ts";
@@ -56,7 +57,7 @@ export interface StudioOptions {
   /** flow-reel's data folder on this computer. */
   data: string;
   /** Starts a run of a script file; `compose --detach`'s way unless a test gives another. */
-  start?: (data: string, file: string) => Promise<StartedRun>;
+  start?: (data: string, file: string, from: StartedFrom) => Promise<StartedRun>;
   /** Lets an ended run go on; `resume --detach`'s way unless a test gives another. */
   resume?: (found: FoundRun, state: RunState) => Promise<void>;
   version: string;
@@ -133,8 +134,8 @@ function watchRun(found: FoundRun, connection: Connection, say: (message: Server
   });
 }
 
-const startDetached = async (data: string, file: string): Promise<StartedRun> =>
-  ({ id: (await startCompose(data, { path: file, say: () => {} })).id });
+const startDetached = async (data: string, file: string, from: StartedFrom): Promise<StartedRun> =>
+  ({ id: (await startCompose(data, { path: file, say: () => {}, from })).id });
 
 /** Whether the newest run of a script file is going on. */
 function going(data: string, file: string): boolean {
@@ -241,8 +242,8 @@ const resumeDetached = (found: FoundRun, state: RunState) => resumeRun(found.id,
 
 export async function startStudio({ port, key, web, data, version, start = startDetached, resume = resumeDetached }: StudioOptions): Promise<Studio> {
   const root = resolve(web);
-  const onSave = new OnSave({ start: async (file) => { await start(data, file); }, going: (file) => going(data, file) });
-  const context: Context = { data, version, onSave, start: (file) => start(data, file), resume };
+  const onSave = new OnSave({ start: async (file) => { await start(data, file, "save"); }, going: (file) => going(data, file) });
+  const context: Context = { data, version, onSave, start: (file) => start(data, file, "studio"), resume };
   const check = (request: IncomingMessage) => checkLock({ method: request.method ?? "GET", url: request.url ?? "/",
     host: request.headers.host, origin: request.headers.origin, cookie: request.headers.cookie }, lock);
   const server = createServer((request, response) => {

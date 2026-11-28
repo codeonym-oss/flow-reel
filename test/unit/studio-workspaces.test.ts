@@ -49,9 +49,9 @@ describe("the Workspaces screen's data", () => {
     await run(data, root, 20, failedInRender);
     expect(await runs(data)).toEqual([
       { id: "shop/2", workspace: CONFIG.workspace.id, script: "a", startedAt: expect.any(String), endedAt: at(28).toISOString(),
-        state: "failed", phase: "render", finished: 3, why: "broken", resume: "render", files: true },
+        state: "failed", phase: "render", finished: 3, why: "broken", resume: "render", files: true, bytes: expect.any(Number), from: "terminal" },
       { id: "shop/1", workspace: CONFIG.workspace.id, script: "a", startedAt: expect.any(String), endedAt: at(11).toISOString(),
-        state: "done", finished: 5, files: true },
+        state: "done", finished: 5, files: true, bytes: expect.any(Number), from: "terminal" },
     ]);
   });
 

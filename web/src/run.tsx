@@ -1,11 +1,10 @@
 // The Run screen (GH-137): a run as it goes, from its own socket: the phases, what the stage says, its steps, log, journal
 // and failures, and Cancel, Resume and Run again. Closing the page closes only the socket: the run goes on.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ClientMessage, LiveRun, RunEntry, RunLog, RunView, ServerMessage, StartedRun } from "../../src/studio/api.ts";
-import { isGoing, send, shown, took, usePolled, when } from "./data.ts";
+import type { ClientMessage, LiveRun, RunEntry, RunLog, ServerMessage, StartedRun } from "../../src/studio/api.ts";
+import { send, took, when } from "./data.ts";
 import { navigate } from "./route.ts";
 import { Score } from "./score.tsx";
-import { label } from "./workspaces.tsx";
 
 const PHASES = [["record", "Recording"], ["voice", "Voicing"], ["plan", "Planning"], ["render", "Rendering"], ["publish", "Publishing"]] as const;
 const DOING: Record<string, string> = Object.fromEntries(PHASES.map(([phase, name]) => [phase, name.toLowerCase()]));
@@ -17,7 +16,7 @@ interface Pictures { latest(): string | undefined; subscribe(show: (url: string)
 interface Watched { run?: LiveRun; entries: RunEntry[]; problem?: string; gone?: boolean; live?: boolean; pictures: Pictures; cancel: () => void }
 
 /** A run's socket: its entries and state as they come; it opens again when the studio comes back. */
-function useRunSocket(id: string): Watched {
+export function useRunSocket(id: string): Watched {
   const [state, setState] = useState<Omit<Watched, "cancel" | "pictures">>({ entries: [] });
   const socket = useRef<WebSocket | undefined>(undefined);
   const [pictures] = useState(() => {
@@ -78,29 +77,7 @@ function useRunSocket(id: string): Watched {
 
 export function Run({ rest, toast }: { rest: string[]; toast: (text: string) => void }) {
   const id = rest.join("/");
-  return id ? <Watch key={id} id={id} toast={toast} /> : <Choose />;
-}
-
-/** Without a run in the path: the runs going on, and the latest ones. */
-function Choose() {
-  const runs = usePolled<RunView[]>("/api/runs");
-  const going = runs.data?.filter(isGoing) ?? [];
-  const latest = runs.data?.filter((run) => !isGoing(run)).slice(0, 8) ?? [];
-  return (
-    <section class="screen" aria-labelledby="screen-title">
-      <div class="hd"><h1 id="screen-title">Run</h1><span class="sub">Pick a run to watch</span></div>
-      {runs.data && !runs.data.length && <div class="empty">No runs yet: make a reel from <a href="/reels">Reels</a>, or with <code>flow-reel compose</code>.</div>}
-      {[["Going on now", going], ["Latest", latest]].map(([title, list]) => (list as RunView[]).length > 0 && (
-        <div class="card choose" key={title as string}>
-          <span class="label">{title as string}</span>
-          <ul>{(list as RunView[]).map((run) => (
-            <li key={`${run.workspace}/${run.id}`} class="runline">
-              <a href={`/run/${run.id}`}>{run.id} <span class="faint">{run.script}</span></a>
-              <span class="pair"><span class={`st ${shown(run)}`}>{label(run)}</span><span class="faint mono">{when(run.startedAt)}</span></span>
-            </li>))}</ul>
-        </div>))}
-    </section>
-  );
+  return <Watch key={id} id={id} toast={toast} />;
 }
 
 function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
@@ -167,7 +144,7 @@ function saying(run: LiveRun): string {
   return run.state;
 }
 
-function Actions({ run, cancel, toast }: { run: LiveRun; cancel: () => void; toast: (text: string) => void }) {
+export function Actions({ run, cancel, toast }: { run: LiveRun; cancel: () => void; toast: (text: string) => void }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => setAsking(false), [run.state]);
@@ -221,7 +198,7 @@ function Meta({ run }: { run: LiveRun }) {
 interface Target { target: string; box: [number, number, number, number] }
 
 /** The latest target the recording clicked or typed into, while it records (GH-138 decision 004). */
-function targetOf(entries: RunEntry[]): Target | undefined {
+export function targetOf(entries: RunEntry[]): Target | undefined {
   for (let i = entries.length - 1; i >= 0; i--) {
     const entry = entries[i]!;
     if (entry.phase === "record" && entry.type !== "progress") return undefined;
@@ -246,7 +223,7 @@ function LivePicture({ pictures, alt }: { pictures: Pictures; alt: string }) {
   return <img ref={img} alt={alt} />;
 }
 
-function Stage({ run, steps, pictures, target }: { run: LiveRun; steps: number; pictures?: Pictures; target?: Target }) {
+export function Stage({ run, steps, pictures, target }: { run: LiveRun; steps: number; pictures?: Pictures; target?: Target }) {
   const [targets, setTargets] = useState(remembered);
   const recording = run.state === "running" && run.phase === "record" && !run.waiting;
   if (recording && pictures) {
@@ -292,7 +269,7 @@ function Stage({ run, steps, pictures, target }: { run: LiveRun; steps: number; 
   );
 }
 
-function Phases({ run }: { run: LiveRun }) {
+export function Phases({ run }: { run: LiveRun }) {
   const at = PHASES.findIndex(([phase]) => phase === (run.waiting?.phase ?? run.phase));
   return (
     <div class="trans" aria-label="Phases">
@@ -317,7 +294,7 @@ function Phases({ run }: { run: LiveRun }) {
 interface Step { index: number; comment?: string; seconds?: number; state: "done" | "now" | "bad" }
 
 /** The recording's steps from its progress entries, and how long each took (decision 004). */
-function stepsOf(entries: RunEntry[], run: LiveRun): Step[] {
+export function stepsOf(entries: RunEntry[], run: LiveRun): Step[] {
   const steps: { index: number; comment?: string; at: number }[] = [];
   let ended: number | undefined;
   for (const entry of entries) {
