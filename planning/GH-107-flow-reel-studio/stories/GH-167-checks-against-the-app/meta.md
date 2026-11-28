@@ -3,7 +3,7 @@ kind: story
 title: Checks against the app
 key: GH-167
 parent: GH-107
-status: tracked
+status: done
 branch:
 tracker-url: https://github.com/codeonym-oss/flow-reel/issues/167
 mr:
