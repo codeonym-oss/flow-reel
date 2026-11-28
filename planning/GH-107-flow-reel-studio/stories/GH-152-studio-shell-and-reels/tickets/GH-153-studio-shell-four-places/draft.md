@@ -9,8 +9,9 @@ project, and sees a run going only on the Run screen.
 
 - The side bar's final order: Home, Reels, Runs, and Settings at the bottom (disabled until GH-111).
 - The top bar: a project switcher (the workspaces, "All projects", "Add a project" by path, with init), the running run
-  as a pill (script, phase, step, time left, how many wait) that opens it, and the light and dark switch.
-- The Workspaces screen goes; its adding and missing-folder messages move into the switcher (story decision 003).
+  as a pill (script, phase, time it has run, how many wait; decision 002) that opens it, and the light and dark switch.
+- Adding a project and the missing-folder message move into the switcher (story decision 003); the Workspaces screen
+  stays until Home removes it (decision 003, story decision 007).
 - The side bar lists the places that exist: Scripts, Run and Reel stay until the tickets that replace them remove them,
   and each later ticket adds its own place.
 
@@ -18,10 +19,9 @@ project, and sees a run going only on the Run screen.
 
 - Picking a project in the switcher filters every page; "All projects" shows them all; the choice survives a reload.
 - A project can be added from its path, with init, from the switcher.
-- A run started in a terminal appears in the pill within a second, on any page, and the pill goes when it ends.
+- A run started in a terminal appears in the pill within 2 seconds, on any page, and the pill goes when it ends.
 - Light and dark, keyboard, phone to desktop widths.
 
-## For the ticket pass
+## Settled in the ticket pass
 
-- Where the chosen project is kept: the URL, or the studio's data folder.
-- How the pill learns of runs: a socket for all runs, or polling `/api/runs`.
+- The chosen project is kept in the browser (decision 001); the pill polls `/api/runs` (decision 002).

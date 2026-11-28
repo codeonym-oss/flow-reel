@@ -50,6 +50,20 @@ button { font: inherit; color: inherit; cursor: pointer }
 .iconbtn { border: 1px solid var(--rule); background: var(--sheet); border-radius: 8px; height: 32px; min-width: 32px; padding: 0 9px; display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--ink-2) }
 .iconbtn:hover { color: var(--ink) }
 .iconbtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5 }
+.switcher { position: relative; min-width: 0 }
+.iconbtn.project { max-width: 260px; color: var(--ink) } .iconbtn.project b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.switcher .menu { position: absolute; top: 38px; left: 0; z-index: 20; width: min(380px, calc(100vw - 32px)); background: var(--sheet);
+  border: 1px solid var(--rule); border-radius: 12px; padding: 6px; display: grid; gap: 2px; box-shadow: 0 12px 32px rgba(0, 0, 0, .28) }
+.switcher .menu > button { display: grid; gap: 2px; text-align: left; border: 0; background: none; color: var(--ink); padding: 8px 10px; border-radius: 8px; min-width: 0 }
+.switcher .menu > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.switcher .menu > button:hover { background: var(--glass) }
+.switcher .menu > button[aria-pressed="true"] { box-shadow: inset 2px 0 0 var(--now) }
+.switcher .add { margin-top: 6px; border-style: solid; border-width: 1px 0 0; border-radius: 0; padding: 12px 6px 6px }
+.pill { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--rule);
+  background: var(--sheet); color: var(--ink-2); text-decoration: none; font-size: 12.5px; white-space: nowrap; min-width: 0; overflow: hidden }
+.pill:hover { border-color: var(--ink-3) } .pill b { color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis }
+.pill i { width: 8px; height: 8px; border-radius: 50%; flex: none }
+.pill i.on { background: var(--run); box-shadow: 0 0 0 3px var(--run-soft) } .pill i.wait { border: 1.5px dashed var(--ink-2) }
 
 main { overflow: auto; min-width: 0 }
 .screen { padding-block: 24px 64px; padding-left: 28px; padding-right: max(20px, env(safe-area-inset-right, 0px)); display: grid; gap: 20px; max-width: 1680px }
@@ -67,6 +81,7 @@ main { overflow: auto; min-width: 0 }
   .rail .logo, .rail .spacer { display: none }
   .rail a[aria-current="page"]::before { left: 18px; right: 18px; top: -5px; bottom: auto; width: auto; height: 2px }
   .top { padding-left: max(16px, env(safe-area-inset-left, 0px)) }
+  .top .crumbs, .iconbtn.project .faint { display: none } .pill .mono, .pill .faint { display: none }
   .screen { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
 }
 

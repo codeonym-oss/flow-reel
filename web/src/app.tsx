@@ -1,9 +1,13 @@
 // The studio's shell (GH-134): the side bar of screens, the top bar, and the screen of the current path.
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
-import type { Hello, Screen } from "../../src/studio/api.ts";
+import type { Hello, RunView, Screen, WorkspaceView } from "../../src/studio/api.ts";
+import { usePolled } from "./data.ts";
 import { Logo } from "./logo.tsx";
+import { Pill } from "./pill.tsx";
+import { useProject } from "./project.ts";
 import { follow, useRoute } from "./route.ts";
+import { Switcher } from "./switcher.tsx";
 import { useTheme } from "./theme.ts";
 import { Reel } from "./reel.tsx";
 import { Run } from "./run.tsx";
@@ -20,7 +24,6 @@ const ICONS: Record<Screen | "settings", ComponentChildren> = {
   settings: <><circle cx="10" cy="10" r="2.8" /><path d="M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8" /></>,
 };
 
-/** What each screen will hold, until its ticket builds it. */
 /** Whether the studio's server still answers: it stops with Ctrl+C in its terminal. */
 function useServer(): Hello | "gone" | undefined {
   const [hello, setHello] = useState<Hello | "gone">();
@@ -56,6 +59,10 @@ export function App() {
   const [theme, toggleTheme] = useTheme();
   const server = useServer();
   const [toasts, toast] = useToasts();
+  const workspaces = usePolled<WorkspaceView[]>("/api/workspaces");
+  const runs = usePolled<RunView[]>("/api/runs");
+  const project = useProject();
+  const chosen = workspaces.data?.find(({ id }) => id === project);
   useEffect(() => { document.title = `${TITLES[screen]} · flow-reel studio`; }, [screen]);
   return (
     <div class="shell" onClick={follow}>
@@ -68,15 +75,17 @@ export function App() {
         <a aria-disabled="true" title="Settings come later"><svg viewBox="0 0 20 20" aria-hidden="true">{ICONS.settings}</svg>Settings</a>
       </nav>
       <header class="top">
+        <Switcher workspaces={workspaces.data ?? []} chosen={chosen} toast={toast} added={workspaces.refresh} />
         <div class="crumbs"><b>{TITLES[screen]}</b></div>
         <span class="sp" />
+        <Pill runs={runs.data ?? []} workspace={chosen?.id} />
         <button class="iconbtn" aria-label="Switch light and dark" onClick={toggleTheme}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="M8 2.5a5.5 5.5 0 0 0 0 11z" fill="currentColor" /></svg>
         </button>
       </header>
       <main>
         {server === "gone" && <div class="banner" role="alert">The studio stopped. Run <code>flow-reel studio</code> again to reopen it.</div>}
-        {screen === "workspaces" ? <Workspaces toast={toast} /> : screen === "scripts" ? <Scripts rest={rest} toast={toast} /> :
+        {screen === "workspaces" ? <Workspaces toast={toast} /> : screen === "scripts" ? <Scripts rest={rest} chosen={chosen?.slug} toast={toast} /> :
           screen === "run" ? <Run rest={rest} toast={toast} /> : <Reel rest={rest} toast={toast} />}
       </main>
       <div class="toasts" role="status">{toasts.map((text) => <div class="toast" key={text}>{text}</div>)}</div>

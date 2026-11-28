@@ -1,2 +1,4 @@
 - 2026-11-28: drafted.
 - 2026-11-28: issue GH-153 created.
+- 2026-11-28: ticket pass: decisions 001 to 003, impl.md; building on feat/153-studio-shell.
+- 2026-11-28: built; draft updated to decisions 001 to 003; checked in the studio (switcher, reload, pill on a real run, light).
