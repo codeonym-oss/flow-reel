@@ -49,7 +49,7 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
   let stretch: string | undefined;
   const until = (ms: number) => wait(Math.max(0, ms - clock.now()));
   const settled = async () => {
-    if (!(await idle())) warn(`step ${steps.length}: the page was still loading after 10 s; going on`);
+    if (!(await idle())) warn(`step ${steps.length + 1}: the page was still loading after 10 s; going on`);
   };
 
   async function start(comment: string | undefined) {
@@ -103,7 +103,7 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
     } catch (e) {
       if (stretch) throw e;
       const name = text === undefined ? "" : ` ("${text}")`;
-      throw new StepFailed(`step ${index}${name} failed: ${(e as Error).message}`,
+      throw new StepFailed(`step ${index + 1}${name} failed: ${(e as Error).message}`,
         { index, ...(text === undefined ? {} : { comment: text }), ...(line === undefined ? {} : { line }) }, { cause: e });
     }
     open!.actionEndMs = Math.round(clock.now());

@@ -125,7 +125,7 @@ export function cloudVoice(settings: VoiceSettings, options: CloudOptions = {}):
       }
       if (response.ok) {
         try { return await toWav(await provider.read(response), job.file); }
-        catch (error) { throw new Error(`${name}, step ${job.index}: ${(error as Error).message}`, { cause: error }); }
+        catch (error) { throw new Error(`${name}, step ${job.index + 1}: ${(error as Error).message}`, { cause: error }); }
       }
       const detail = (await response.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 300);
       if ((response.status === 429 || response.status >= 500) && attempt < attempts) {
@@ -135,7 +135,7 @@ export function cloudVoice(settings: VoiceSettings, options: CloudOptions = {}):
       }
       const hint = response.status === 401 || response.status === 403
         ? ` (check the key in ${apiKeyEnv ?? "the environment"})` : "";
-      throw new Error(`${name} answered HTTP ${response.status} for step ${job.index}${hint}: ${detail}`);
+      throw new Error(`${name} answered HTTP ${response.status} for step ${job.index + 1}${hint}: ${detail}`);
     }
   }
 

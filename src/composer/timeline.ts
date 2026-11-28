@@ -114,7 +114,7 @@ export function planTimeline(
   };
   const finalSteps = steps.map((step) => {
     const frame = frameAt(step.endMs);
-    if (frame <= 0 || frame > frames) throw new Error(`step ${step.index} extends beyond the capture`);
+    if (frame <= 0 || frame > frames) throw new Error(`step ${step.index + 1} extends beyond the capture`);
     const startMs = mapWith(step.startMs);
     placeCards(step.endMs, step.audio ? startMs + step.audio.durationMs + 200 : 0);
     // The step's picture ends at its frame, after whatever was inserted inside the step.

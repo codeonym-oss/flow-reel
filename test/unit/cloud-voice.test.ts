@@ -135,7 +135,7 @@ it("names the key's variable on a rejected key, never the key", async () => {
   answer = (_, res) => { res.statusCode = 401; res.end('{"error":{"message":"Incorrect API key provided"}}'); };
   const error = await voiceFor("openai").synthesize([{ index: 3, text: "Hi.", file: join(folder(), "0.wav") }])
     .catch((e: Error) => e);
-  expect((error as Error).message).toBe('voice openai answered HTTP 401 for step 3 (check the key in OPENAI_API_KEY): ' +
+  expect((error as Error).message).toBe('voice openai answered HTTP 401 for step 4 (check the key in OPENAI_API_KEY): ' +
     '{"error":{"message":"Incorrect API key provided"}}');
   expect((error as Error).message).not.toContain(KEY);
   expect(seen).toHaveLength(1);
@@ -144,7 +144,7 @@ it("names the key's variable on a rejected key, never the key", async () => {
 it("says when the audio can't be read", async () => {
   answer = (_, res) => res.end("not audio");
   await expect(voiceFor("groq").synthesize([{ index: 1, text: "Hi.", file: join(folder(), "0.wav") }]))
-    .rejects.toThrow(/^voice groq, step 1: ffmpeg could not read the audio/);
+    .rejects.toThrow(/^voice groq, step 2: ffmpeg could not read the audio/);
 });
 
 it("voices a few comments at a time", async () => {
