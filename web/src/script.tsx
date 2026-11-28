@@ -1,14 +1,14 @@
 // A reel's page (GH-155): Watch the reel, its Script (the source with the lines changed since the reel, Run again on
 // save, the last runs), and its Files checked against the manifest. A script with no reel yet opens on its Script.
 import { useEffect, useState } from "preact/hooks";
-import type { OpenedScript, ReelCheck, ReelView, ScriptSource, ScriptsView, ScriptView, StartedRun, WorkspaceView } from "../../src/studio/api.ts";
+import type { OpenedScript, ReelCheck, ReelView, ScriptSource, ScriptsView, ScriptView, StartedRun, VersionChanges, VersionView, WorkspaceView } from "../../src/studio/api.ts";
 import { isGoing, send, shown, size, usePolled, when } from "./data.ts";
 import { Replay, reelUrl } from "./reel.tsx";
 import { navigate } from "./route.ts";
 import { checkedAt, stateOf } from "./reels.ts";
 
-type Tab = "watch" | "script" | "files";
-const TABS: Record<Tab, string> = { watch: "Watch", script: "Script", files: "Files" };
+type Tab = "watch" | "script" | "versions" | "files";
+const TABS: Record<Tab, string> = { watch: "Watch", script: "Script", versions: "Versions", files: "Files" };
 const length = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.round(ms / 1000) % 60).padStart(2, "0")}`;
 
 export function ReelPage({ slug, name, toast }: { slug: string; name: string; toast: (text: string) => void }) {
@@ -71,6 +71,7 @@ function Page({ workspace, name, toast }: { workspace: WorkspaceView; name: stri
       <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${shownTab}`} class="tabpanel">
         {shownTab === "watch" ? <Replay workspace={workspace.id} name={name} />
           : shownTab === "script" ? <ScriptTab id={workspace.id} script={script} toast={toast} refresh={view.refresh} />
+          : shownTab === "versions" ? <Versions key={script.reel?.at} workspace={workspace.id} name={name} />
           : <Files workspace={workspace.id} name={name} toast={toast} />}
       </div>
     </section>
@@ -168,6 +169,66 @@ function Files({ workspace, name, toast }: { workspace: string; name: string; to
         </div>
       ))}
       {off.filter((line) => !reel.files.some((file) => line.startsWith(`${file.path} `))).map((line) => <div class="row why" key={line}>{line}</div>)}
+    </div>
+  );
+}
+
+/** The reel's versions, and one compared with the version before it that still has its files (GH-184). */
+function Versions({ workspace, name }: { workspace: string; name: string }) {
+  const query = `workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}`;
+  const [list, setList] = useState<VersionView[]>();
+  const [picked, setPicked] = useState<number>();
+  const [changes, setChanges] = useState<VersionChanges | string>();
+  const [side, setSide] = useState(false);
+  useEffect(() => { fetch(`/api/versions?${query}`).then((response) => response.json() as Promise<VersionView[]>).then(setList, () => setList([])); }, [query]);
+  const shown = list?.find(({ number }) => number === picked) ?? list?.find(({ files }) => files);
+  const before = shown && list?.find(({ number, files }) => files && number < shown.number);
+  useEffect(() => {
+    setChanges(undefined); setSide(false);
+    if (!shown || !before) return;
+    fetch(`/api/versions/compare?${query}&from=${before.number}&to=${shown.number}`).then(async (response) =>
+      setChanges(response.ok ? await response.json() as VersionChanges : ((await response.json()) as { error: string }).error), () => setChanges("the studio doesn't answer"));
+  }, [query, shown?.number, before?.number]);
+  if (!list) return null;
+  if (!list.length) return <p class="faint small">No compose of this script has ended done on this computer.</p>;
+  const seconds = (ms: number) => `${(Math.abs(ms) / 1000).toFixed(1)} s`;
+  return (
+    <div class="versions">
+      <div class="card vlist">
+        {list.map((version) => (
+          <button key={version.number} class={`row ${version.number === shown?.number ? "on" : ""}`} disabled={!version.files}
+            aria-pressed={version.number === shown?.number} onClick={() => setPicked(version.number)}>
+            <b>Version {version.number}</b>{version.current && <span class="st done">in the folder</span>}
+            <span class="faint small meta">{version.files ? `${length(version.ms ?? 0)} · ` : "files removed · "}{when(version.at)}</span>
+          </button>
+        ))}
+      </div>
+      {shown && <div class="card vcompare">
+        <h2>Version {shown.number}{before ? `, compared with version ${before.number} (${when(before.at)})` : ""}</h2>
+        {!before ? <p class="faint small">No earlier version with its files is left to compare with.</p>
+          : changes === undefined ? null
+          : typeof changes === "string" ? <p class="why">{changes}</p>
+          : <>
+            <pre class="diff">
+              {changes.steps.map((step) => step.change === "added" ? <span class="ins" key={`a${step.now}`}>+ step {step.now}: "{step.comment ?? ""}"{"\n"}</span>
+                : step.change === "removed" ? <span class="del" key={`r${step.before}`}>- step {step.before}: "{step.was ?? ""}"{"\n"}</span>
+                : <span key={`w${step.now}`}>~ step {step.now}: "{step.was ?? ""}" became "{step.comment ?? ""}"{"\n"}</span>)}
+              {!changes.steps.length && <span class="faint">The same steps, with the same comments.{"\n"}</span>}
+            </pre>
+            <p class="small">{Math.abs(changes.msDiff) < 50 ? "The same length" : `${seconds(changes.msDiff)} ${changes.msDiff < 0 ? "shorter" : "longer"}`}
+              {changes.voice ? ` · voice ${changes.voice.before ?? "none"} → ${changes.voice.now ?? "none"}` : ""}
+              {changes.sameScript ? " · composed from the same script" : ""}</p>
+            <button class="btn sm" onClick={() => setSide(!side)}>{side ? "Hide the reels" : "Watch side by side"}</button>
+            {side && <div class="side-by-side">
+              {[before, shown].map((version) => (
+                <figure key={version.number}>
+                  <video src={reelUrl(workspace, name, "video.mp4", version.run)} controls preload="metadata" playsInline />
+                  <figcaption class="faint small">Version {version.number}</figcaption>
+                </figure>
+              ))}
+            </div>}
+          </>}
+      </div>}
     </div>
   );
 }

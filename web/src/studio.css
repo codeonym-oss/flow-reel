@@ -399,3 +399,11 @@ details.fold .today { min-width: 0 } .spent { max-width: 560px }
 .fix .diff { font: 12.5px var(--mono) } .fix .del { color: var(--fail) } .fix .ins { color: var(--run-ink) }
 .fix .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
 .checks { padding: 14px 16px } .checks h2 { margin: 0 0 6px } .checks p { margin: 4px 0 }
+.versions { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 16px; align-items: start }
+@media (max-width: 760px) { .versions { grid-template-columns: 1fr } }
+.vlist { padding: 4px 0 } .vlist .row { width: 100%; background: none; border: 0; color: inherit; font: inherit; text-align: left; gap: 4px 10px; flex-wrap: wrap; min-height: 44px; padding: 8px 14px; cursor: pointer } .vlist .meta { flex-basis: 100% }
+.vlist .row.on { background: var(--raised) } .vlist .row:disabled { cursor: default; opacity: .6 }
+.vcompare { padding: 14px 16px } .vcompare h2 { margin: 0 0 10px }
+.vcompare .diff { font: 12.5px var(--mono); white-space: pre-wrap; margin: 0 0 8px } .vcompare .ins { color: var(--run-ink) } .vcompare .del { color: var(--fail) }
+.side-by-side { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px } .side-by-side figure { margin: 0 } .side-by-side video { width: 100%; border-radius: 8px; background: #000 }
+@media (max-width: 760px) { .side-by-side { grid-template-columns: 1fr } }

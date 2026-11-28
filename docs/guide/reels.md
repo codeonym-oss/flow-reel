@@ -56,6 +56,14 @@ there. It runs on the host without Docker.
 The manifest proves a reel is whole and unaltered. It doesn't prove two reels are the same, since the video's bytes
 differ on every compose. That's what `compare` is for.
 
+## A reel's versions
+
+Each compose of a script that ends done is a version of its reel, numbered in the order they started. The reel in the
+output folder is one of them; the others stay in their runs for as long as `keepRuns` keeps their files. In the studio,
+a reel's Versions tab lists them and compares one with the version before it: the steps added, removed and reworded,
+matched by their comments, the change in length and voice, and both reels side by side. A version whose files were
+removed stays listed and can't be opened.
+
 ## Compare two reels
 
 ```sh

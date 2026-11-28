@@ -13,6 +13,7 @@ import { readConfig } from "../workspace/config.ts";
 import { type Workspace, type WorkspaceScript, findScript, listScripts, reelFolder, workspaceAt } from "../workspace/workspace.ts";
 import type { OpenedScript, ReelCheck, ReelCounts, ReelView, ScriptSource, ScriptsView, ScriptView } from "./api.ts";
 import type { OnSave } from "./on-save.ts";
+import { versionReel } from "./versions.ts";
 import { Refused, view } from "./workspaces.ts";
 
 /** The workspace with this id, and its folder that still holds it. */
@@ -142,7 +143,12 @@ function reelFolderOf(data: string, id: string, name: string) {
   return { known, dir: reelFolder(workspace, scriptOf(workspace, name)) };
 }
 
-export function reelView(data: string, id: string, name: string): ReelView {
+export function reelView(data: string, id: string, name: string, run?: string): ReelView {
+  if (run) {
+    const version = versionReel(data, id, name, run);
+    const reel = reelOf(version.dir, version.runDir)!;
+    return { ...reel, ...(reel.steps.some(({ picture }) => picture) ? { run } : {}) };
+  }
   const { known, dir } = reelFolderOf(data, id, name);
   const sha256 = counts(dir)?.script;
   const made = sha256 ? madeBy(trackedRuns(data, id), name, sha256) : undefined;
@@ -151,8 +157,8 @@ export function reelView(data: string, id: string, name: string): ReelView {
   return { ...reel, ...(made && reel.steps.some(({ picture }) => picture) ? { run: `${localSlug(known)}/${made.tracked.number}` } : {}) };
 }
 
-export function reelFileOf(data: string, id: string, name: string, path: string): string {
-  const file = reelFile(reelFolderOf(data, id, name).dir, path);
+export function reelFileOf(data: string, id: string, name: string, path: string, run?: string): string {
+  const file = reelFile(run ? versionReel(data, id, name, run).dir : reelFolderOf(data, id, name).dir, path);
   if (!file) throw new Refused(404, `${name}'s reel has no ${path}`);
   return file;
 }

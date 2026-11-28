@@ -22,6 +22,7 @@ import { runState } from "../host/owner.ts";
 import { fixFor, markAppBug } from "../host/fix.ts";
 import { failedPage } from "../host/results.ts";
 import { scheduleChecks } from "./schedule.ts";
+import { compare, versions } from "./versions.ts";
 import { scoreOf, stepPicture } from "../host/score.ts";
 import { type FoundRun, findRun, followRun, liveRun, logTail } from "./live.ts";
 import { OnSave } from "./on-save.ts";
@@ -195,7 +196,11 @@ async function api(request: IncomingMessage, url: URL, { data, version, onSave, 
       return { on: onSave.isOn(file) };
     }
     case "GET /api/log": return logTail(findRun(data, text(url.searchParams.get("run"), "run")).run.dir);
-    case "GET /api/reel": return reelView(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"));
+    case "GET /api/reel": return reelView(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"),
+      url.searchParams.get("run") || undefined);
+    case "GET /api/versions": return versions(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"));
+    case "GET /api/versions/compare": return compare(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"),
+      Number(text(url.searchParams.get("from"), "from")), Number(text(url.searchParams.get("to"), "to")));
     case "GET /api/reel/check": return checkReel(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"));
     case "GET /api/failed": {
       const failed = failedPage(findRun(data, text(url.searchParams.get("run"), "run")).run.dir);
@@ -288,7 +293,7 @@ export async function startStudio({ port, key, web, data, version, start = start
           sendFile(request, response, file, "image/jpeg");
         } else {
           const file = reelFileOf(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"),
-            text(url.searchParams.get("path"), "path"));
+            text(url.searchParams.get("path"), "path"), url.searchParams.get("run") || undefined);
           sendFile(request, response, file, REEL_TYPES[extname(file)] ?? "application/octet-stream");
         }
       } catch (error) { problem(response, error instanceof Refused ? error.status : 500, (error as Error).message); }

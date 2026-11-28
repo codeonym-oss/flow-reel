@@ -227,6 +227,36 @@ export interface ReelView extends Score {
   voice?: string;
 }
 
+/** `GET /api/versions?workspace=&name=`: a reel's versions, newest first (GH-184). `run=<id>` on `/api/reel` and
+ * `/api/reel-file` reads one while its files are kept. */
+export interface VersionView {
+  number: number;
+  /** The compose that made it. */
+  run: string;
+  at: string;
+  /** Its heavy files are kept: it can be watched and compared. */
+  files: boolean;
+  ms?: number;
+  voice?: string;
+  /** It is the reel in the output folder. */
+  current?: true;
+}
+
+/** A step of one version against the other (GH-184 decision 001); numbers count from 1 in their own version. */
+export interface StepChange { change: "added" | "removed" | "reworded"; before?: number; now?: number; was?: string; comment?: string }
+
+/** `GET /api/versions/compare?workspace=&name=&from=&to=`: version `to` against version `from`. */
+export interface VersionChanges {
+  from: number;
+  to: number;
+  steps: StepChange[];
+  /** How much longer `to` is, negative when shorter. */
+  msDiff: number;
+  voice?: { before?: string; now?: string };
+  /** Both were composed from the same script. */
+  sameScript: boolean;
+}
+
 /** `GET /api/reel/check?workspace=&name=`: the reel's files against its manifest, as `flow-reel verify` (GH-155 decision 003). */
 export interface ReelCheck { errors: string[]; differences: string[] }
 
