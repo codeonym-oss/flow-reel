@@ -25,7 +25,8 @@ export class OnSave {
 
   constructor(hooks: OnSaveHooks) {
     this.#hooks = hooks;
-    this.#check = setInterval(() => { for (const file of this.#watched.keys()) this.#tryStart(file); }, CHECK_MS);
+    // Each second, a save the watcher missed is caught too: on macOS it starts listening a moment after it is made.
+    this.#check = setInterval(() => { for (const file of this.#watched.keys()) { this.#compare(file); this.#tryStart(file); } }, CHECK_MS);
     this.#check.unref();
   }
 
@@ -61,12 +62,20 @@ export class OnSave {
     if (!watched) return;
     clearTimeout(watched.timer);
     watched.timer = setTimeout(() => {
-      const hash = this.#hash(file);
-      if (hash === undefined || hash === watched.hash) return;
-      watched.hash = hash;
-      watched.pending = true;
+      watched.timer = undefined;
+      this.#compare(file);
       this.#tryStart(file);
     }, SETTLE_MS);
+  }
+
+  /** Marks a run as wanted when the script isn't what it was, unless a save is still settling. */
+  #compare(file: string): void {
+    const watched = this.#watched.get(file);
+    if (!watched || watched.timer) return;
+    const hash = this.#hash(file);
+    if (hash === undefined || hash === watched.hash) return;
+    watched.hash = hash;
+    watched.pending = true;
   }
 
   #tryStart(file: string): void {

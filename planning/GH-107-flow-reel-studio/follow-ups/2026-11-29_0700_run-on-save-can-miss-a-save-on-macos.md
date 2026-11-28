@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 from: agent
 found-while: GH-187
-resolved-by:
+resolved-by: fix/on-save-misses-a-save (the once-a-second check compares hashes)
 ---
 
 # Run again on save can miss a save made right after it is switched on, on macOS
