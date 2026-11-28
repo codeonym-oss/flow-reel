@@ -1,5 +1,7 @@
 # 003: Every e2e shard builds both images, and the CLI routes each compose
 
+**Superseded by GH-112 decision 004** (2026-11-29).
+
 **Superseded by 004.**
 
 **Date:** 2026-11-23 (grilling, Q3; agreed: "ok")

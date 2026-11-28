@@ -1,5 +1,7 @@
 # 002: One Dockerfile, a shared base stage, two targets
 
+**Superseded by GH-112 decision 004** (2026-11-29).
+
 **Date:** 2026-11-23 (grilling, Q2; agreed: "ok")
 
 **Question:** how are the full and the cloud image built?
