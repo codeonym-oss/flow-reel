@@ -55,7 +55,7 @@ composer starts.
 | `brand.enter`, `brand.exit` | `fade`, `slide`, `wipe`, `zoom`, `blur`, `iris`, `cut` | `fade` |
 | `limits.record`, `limits.voice`, `limits.render` | minutes, at most 1440 | 60, 60, 120 |
 | `keepRuns` | how many finished runs of each script keep their [heavy files](../guide/runs.md#the-history) | 5 |
-| `checks.every` | `night`, `week` (Mondays) or `never`: when the studio [checks the reels](../guide/runs.md#check-a-script-against-the-app) while it runs | `night` |
+| `checks.every` | `night`, `week` (Mondays) or `never`: when the studio [checks the reels](../guide/runs.md#check-a-script-against-the-app) while it runs; it clicks and types in the app for real | `never` |
 | `checks.at` | `HH:MM`, this computer's time | `02:00` |
 
 - A file with `apiKey` in it is refused: name the variable with `apiKeyEnv`.

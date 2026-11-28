@@ -34,7 +34,7 @@ export interface Config extends ConfiguredSettings {
 
 /** When the studio checks a workspace's reels: every night or week (on Mondays) at a time, or never. */
 export interface Checks { every: "night" | "week" | "never"; at: string }
-export const CHECKS: Checks = { every: "night", at: "02:00" };
+export const CHECKS: Checks = { every: "never", at: "02:00" };
 const EVERY = ["night", "week", "never"] as const;
 const AT = /^([01]\d|2[0-3]):[0-5]\d$/;
 

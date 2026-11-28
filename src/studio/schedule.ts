@@ -1,5 +1,5 @@
-// Checks on a schedule (GH-172, story decision 005): while the studio runs, it checks each workspace's reels at the time
-// its flow-reel.json says, every night at 02:00 by default. A reel whose app doesn't answer is skipped; a time missed
+// Checks on a schedule (GH-172, story decisions 005 and 006): while the studio runs, it checks the reels of each workspace
+// that turned them on in its flow-reel.json, each night or each Monday; off by default. A reel whose app doesn't answer is skipped; a time missed
 // while the studio was closed is not caught up.
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

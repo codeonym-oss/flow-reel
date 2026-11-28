@@ -4,7 +4,7 @@
 
 A reel shows an app at one moment. When the app changes, its labels and screens move on while the reel doesn't, and
 nobody knows until someone watches it. This story lets flow-reel check that a reel still shows what users see: it
-replays the script's steps in the app, with no voice and no video, every night or when asked, says which reels are
+replays the script's steps in the app, with no voice and no video, when asked, or each night where a workspace turns that on, says which reels are
 current and which the app has outgrown, and proposes the fix to try when a step fails.
 
 ## What it delivers
@@ -16,7 +16,7 @@ current and which the app has outgrown, and proposes the fix to try when a step 
 - **What the page showed** (003): a failed step, in a check or a compose, keeps a picture of the page and the
   elements near what it looked for.
 - **A fix to try** (004): the line of the script before and after, to copy to an agent; never applied by flow-reel.
-- **Checks on a schedule** (005): every night at 02:00 while the studio runs, set in `flow-reel.json`.
+- **Checks on a schedule** (005, 006): each night or week while the studio runs, off until `flow-reel.json` turns them on.
 
 ## Rules every ticket keeps
 
