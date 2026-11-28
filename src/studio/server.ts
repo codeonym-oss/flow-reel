@@ -22,6 +22,7 @@ import { runState } from "../host/owner.ts";
 import { scoreOf, stepPicture } from "../host/score.ts";
 import { type FoundRun, findRun, followRun, liveRun, logTail } from "./live.ts";
 import { OnSave } from "./on-save.ts";
+import { seeHome } from "./seen.ts";
 import { checkReel, openScript, reelFileOf, reelView, reels, scriptOf, scripts, source, workspaceOf } from "./scripts.ts";
 import { Refused, addWorkspace, clean, cleanPreview, runs, today, workspaces } from "./workspaces.ts";
 
@@ -158,6 +159,7 @@ async function api(request: IncomingMessage, url: URL, { data, version, onSave, 
     case "GET /api/hello": return { v: STUDIO_API_VERSION, version } satisfies Hello;
     case "GET /api/workspaces": return workspaces(data);
     case "GET /api/runs": return runs(data);
+    case "POST /api/seen": return seeHome(data);
     case "GET /api/today": {
       const since = Date.parse(url.searchParams.get("since") ?? "");
       return today(data, Number.isNaN(since) ? Date.now() - 24 * 3600_000 : since);

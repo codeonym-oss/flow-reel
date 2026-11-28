@@ -1,7 +1,7 @@
 // The studio's shell (GH-134): the side bar of screens, the top bar, and the screen of the current path.
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
-import type { Hello, RunView, Screen, WorkspaceView } from "../../src/studio/api.ts";
+import type { Hello, RunView, Screen, ScriptsView, WorkspaceView } from "../../src/studio/api.ts";
 import { usePolled } from "./data.ts";
 import { Logo } from "./logo.tsx";
 import { Pill } from "./pill.tsx";
@@ -9,17 +9,18 @@ import { useProject } from "./project.ts";
 import { follow, useRoute } from "./route.ts";
 import { Switcher } from "./switcher.tsx";
 import { useTheme } from "./theme.ts";
+import { Home } from "./home.tsx";
+import { needs } from "./home.ts";
 import { Reels } from "./reels.tsx";
 import { Run } from "./run.tsx";
 import { Runs } from "./runs.tsx";
-import { Workspaces } from "./workspaces.tsx";
 
-const TITLES: Record<Screen, string> = { workspaces: "Workspaces", reels: "Reels", runs: "Runs", run: "Run" };
+const TITLES: Record<Screen, string> = { home: "Home", reels: "Reels", runs: "Runs", run: "Run" };
 /** The side bar: the places that exist (GH-153); a run's page is under Runs. */
-const PLACES = ["workspaces", "reels", "runs"] as const satisfies Screen[];
+const PLACES = ["home", "reels", "runs"] as const satisfies Screen[];
 
 const ICONS: Record<(typeof PLACES)[number] | "settings", ComponentChildren> = {
-  workspaces: <><rect x="2.5" y="3" width="15" height="5" rx="1.5" /><rect x="2.5" y="11" width="15" height="6" rx="1.5" /></>,
+  home: <path d="M3 9.5 10 3.5l7 6V17h-4.5v-4.5h-5V17H3z" />,
   runs: <><circle cx="10" cy="10" r="7.5" /><circle cx="10" cy="10" r="2.5" fill="currentColor" /></>,
   reels: <><rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="M8.5 7.5v5l4-2.5z" fill="currentColor" /></>,
   settings: <><circle cx="10" cy="10" r="2.8" /><path d="M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8" /></>,
@@ -64,13 +65,18 @@ export function App() {
   const runs = usePolled<RunView[]>("/api/runs");
   const project = useProject();
   const chosen = workspaces.data?.find(({ id }) => id === project);
+  const reels = usePolled<ScriptsView[]>(`/api/reels${project ? `?workspace=${encodeURIComponent(project)}` : ""}`);
+  const refresh = () => { workspaces.refresh(); runs.refresh(); reels.refresh(); };
+  const count = reels.data && runs.data && workspaces.data ? needs(reels.data, runs.data.filter((run) => !project || run.workspace === project),
+    workspaces.data.filter(({ id }) => !project || id === project)).length : 0;
   useEffect(() => { document.title = `${TITLES[screen]} · flow-reel studio`; }, [screen]);
   return (
     <div class="shell" onClick={follow}>
       <nav class="rail" aria-label="Screens">
         <div class="logo" title={typeof server === "object" ? `flow-reel ${server.version}` : "flow-reel"}><Logo light={theme === "light"} /></div>
         {PLACES.map((s) => (
-          <a href={`/${s}`} aria-current={s === screen || (s === "runs" && screen === "run") ? "page" : undefined}><svg viewBox="0 0 20 20" aria-hidden="true">{ICONS[s]}</svg>{TITLES[s]}</a>
+          <a href={s === "home" ? "/" : `/${s}`} aria-current={s === screen || (s === "runs" && screen === "run") ? "page" : undefined}><svg viewBox="0 0 20 20" aria-hidden="true">{ICONS[s]}</svg>{TITLES[s]}
+            {s === "home" && count > 0 && <span class="count" aria-label={`${count} need you`}>{count}</span>}</a>
         ))}
         <span class="spacer" />
         <a aria-disabled="true" title="Settings come later"><svg viewBox="0 0 20 20" aria-hidden="true">{ICONS.settings}</svg>Settings</a>
@@ -86,7 +92,7 @@ export function App() {
       </header>
       <main>
         {server === "gone" && <div class="banner" role="alert">The studio stopped. Run <code>flow-reel studio</code> again to reopen it.</div>}
-        {screen === "workspaces" ? <Workspaces toast={toast} /> : screen === "run" && rest.length ? <Run rest={rest} toast={toast} /> : screen === "run" || screen === "runs" ? <Runs toast={toast} /> : <Reels rest={rest} toast={toast} />}
+        {screen === "home" ? <Home lists={{ reels: reels.data, runs: runs.data, workspaces: workspaces.data, refresh }} project={project} toast={toast} /> : screen === "run" && rest.length ? <Run rest={rest} toast={toast} /> : screen === "run" || screen === "runs" ? <Runs toast={toast} /> : <Reels rest={rest} toast={toast} />}
       </main>
       <div class="toasts" role="status">{toasts.map((text) => <div class="toast" key={text}>{text}</div>)}</div>
     </div>

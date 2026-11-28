@@ -127,34 +127,21 @@ main { overflow: auto; min-width: 0 }
 @keyframes tin { from { transform: translateY(8px); opacity: 0 } }
 @keyframes pulse { 50% { opacity: .45 } }
 
-/* Workspaces */
-.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px }
-.ws { padding: 16px; display: grid; gap: 12px; align-content: start }
-.ws:hover { border-color: var(--ink-3) }
-.ws h3 { margin: 0; font-size: 16px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.ws h3 a { color: inherit; text-decoration: none } .ws h3 a:hover { text-decoration: underline; text-underline-offset: 3px }
-.ws .path { font: 12px var(--mono); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.ws .row { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap }
-.ws .pair { display: flex; gap: 6px }
-.strip { display: flex; gap: 3px; align-items: flex-end; height: 28px }
-.strip i { flex: 1; background: var(--ink); opacity: .82; border-radius: 1px; min-width: 3px; max-width: 24px }
-.strip i.f { background: var(--fail); opacity: 1 } .strip i.c { background: var(--ink-3); opacity: .45 } .strip i.r { background: var(--run); opacity: 1; animation: pulse 1.6s infinite }
-.disk { height: 4px; border-radius: 3px; background: var(--rule-2); overflow: hidden } .disk i { display: block; height: 100%; background: var(--ink-2) }
+/* Adding a project (the switcher) */
 .add { border: 1px dashed var(--rule); border-radius: 14px; padding: 16px; display: grid; gap: 10px; align-content: start; min-width: 0 }
 .add .line { display: flex; gap: 8px } .add .field { flex: 1 }
 .add .offer { display: grid; gap: 8px }
+/* Today's turns at heavy work (Runs, GH-157) */
 .today { padding: 14px 16px 10px; display: grid; gap: 8px }
 .today svg { display: block }
 .today .tick { font: 10px var(--mono); fill: var(--ink-3) }
 .today .lane { font: 13px var(--ui); fill: var(--ink-2) } .today .lane.first { font-weight: 500; fill: var(--ink) }
 .today .bar.turn { fill: var(--ink) } .today .bar.turn.failed { fill: var(--fail) } .today .bar.turn.live { fill: var(--run) }
 .today .bar.wait { fill: none; stroke: var(--ink-3); stroke-dasharray: 3 2 }
-.hd input[type="search"] { width: 200px }
 
-@media (prefers-reduced-motion: reduce) { .strip i.r { animation: none } .toast { animation: none } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none } }
 @media (max-width: 700px) {
   .toasts { left: 16px; bottom: 76px }
-  .hd input[type="search"] { width: 100% }
 }
 .clip { max-width: 52ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 
@@ -375,3 +362,19 @@ details.fold > :not(summary) { margin: 12px }
 .waitlist .row { display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--rule-2); color: var(--ink); text-decoration: none; flex-wrap: wrap }
 .waitlist .row:hover { background: var(--glass) } .waitlist .sp { flex: 1 }
 details.fold .today { min-width: 0 } .spent { max-width: 560px }
+
+/* Home (GH-156) */
+.rail a { position: relative } .rail .count { position: absolute; top: 2px; right: 8px; font: 600 10.5px var(--mono); background: var(--you); color: var(--on-you); border-radius: 999px; padding: 1px 7px }
+.needs { padding: 14px 0 8px } .needs h2 { margin: 0 16px 6px }
+.need { display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--rule-2); flex-wrap: wrap }
+.need .st { min-width: 74px } .need .what { flex: 1; min-width: 0; display: grid; gap: 2px }
+.need .what a { color: inherit; font: 500 14px var(--mono) } .need .pair { display: flex; gap: 6px; align-items: center; flex-wrap: wrap }
+.needs .more { margin: 8px 16px 2px }
+.happened { padding: 14px 0 6px } .happened .hd { padding: 0 16px 6px }
+.happened .row { display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--rule-2); color: var(--ink); text-decoration: none; flex-wrap: wrap }
+.happened .row:hover { background: var(--glass) } .happened .sp { flex: 1 }
+.happened .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--you) }
+.doing { display: grid; gap: 14px } .doing .facts { display: flex; gap: 8px 22px; flex-wrap: wrap; color: var(--ink-2) }
+.doing .facts b { color: var(--ink) }
+.days { display: flex; gap: 4px; align-items: flex-end; height: 64px; max-width: 560px }
+.days i { flex: 1; background: var(--ink-2); border-radius: 2px 2px 0 0; min-height: 2px }

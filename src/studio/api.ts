@@ -5,7 +5,7 @@
 export const STUDIO_API_VERSION = 1;
 
 /** The screens of the studio, each at its own path. */
-export const SCREENS = ["workspaces", "reels", "runs", "run"] as const;
+export const SCREENS = ["home", "reels", "runs", "run"] as const;
 export type Screen = typeof SCREENS[number];
 
 /** `GET /api/hello`: the studio answering, and which flow-reel it is. */
@@ -129,6 +129,9 @@ export type AddedWorkspace =
   | { needs: "init"; root: string; title: string; scripts: string };
 
 /** `GET /api/clean?workspace=<id>`: what Clean would remove now. `POST /api/clean` with `{ workspace }` removes it. */
+/** `POST /api/seen`: when Home was opened before now; nothing the first time (GH-156 decision 002). */
+export interface Seen { home?: string }
+
 export interface CleanPreview { runs: number; bytes: number }
 export interface Cleaned { runs: number; bytes: number }
 
