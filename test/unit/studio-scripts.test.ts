@@ -1,6 +1,6 @@
 // What the studio's Scripts screen reads and does (GH-136), against workspaces and runs made here.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
 import { rememberWorkspace } from "../../src/host/data.ts";
@@ -66,23 +66,11 @@ describe("the Scripts screen's data", () => {
     expect(source(data, ID, "a").changed).toBe("unknown");
   });
 
-  it("says when a reel's script changed, and which run made the reel while its reel is there", async () => {
+  it("says when a reel's script changed since", async () => {
     const { data, root } = await setUp("one");
-    const run = await startRun(data, root);
-    const journal = openJournal(run.dir);
-    for (const phase of ["record", "voice", "plan", "render", "publish"] as const) {
-      journal.append({ type: "phase-started", phase });
-      journal.append({ type: "phase-finished", phase });
-    }
-    journal.append({ type: "done", reel: "reels/out/a.reel" });
-    journal.close();
     reel(root, "one");
     const first = async () => (await scripts(data, ID, off)).scripts[0]!.reel!;
     expect((await first()).changed).toBe(false);
-    expect((await first()).run).toBeUndefined();
-    mkdirSync(join(run.dir, "reel"), { recursive: true });
-    for (const [file, text] of [["manifest.json", "{\"files\":[]}"], ["transcript.json", "{\"video\":{\"durationMs\":1},\"steps\":[]}"], ["events.json", "{\"events\":[]}"]]) writeFileSync(join(run.dir, "reel", file!), text!);
-    expect((await first()).run).toBe(`shop/${basename(run.dir)}`);
     writeFileSync(join(root, "reels/a.reel.ts"), "two");
     expect((await first()).changed).toBe(true);
   });

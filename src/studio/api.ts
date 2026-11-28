@@ -5,7 +5,7 @@
 export const STUDIO_API_VERSION = 1;
 
 /** The screens of the studio, each at its own path. */
-export const SCREENS = ["workspaces", "scripts", "run", "reels", "reel"] as const;
+export const SCREENS = ["workspaces", "run", "reels"] as const;
 export type Screen = typeof SCREENS[number];
 
 /** `GET /api/hello`: the studio answering, and which flow-reel it is. */
@@ -141,8 +141,8 @@ export interface ScriptView {
   name: string;
   /** Its path in the scripts folder. */
   path: string;
-  /** Its last reel, when it has one: whether the script changed since, and the run that made it, while its files remain. */
-  reel?: ReelCounts & { at: string; changed: boolean; run?: string };
+  /** Its last reel, when it has one, and whether the script changed since. */
+  reel?: ReelCounts & { at: string; changed: boolean };
   /** Its last runs, newest first, at most 5. */
   runs: RunView[];
   /** Run again on save is on. */
@@ -189,12 +189,17 @@ export interface Score {
 /** A sound, an effect or a card on the score: when, for how long, and what it is. */
 export interface ScoreMark { lane: "sounds" | "effects" | "cards"; t: number; ms?: number; label: string }
 
-/** `GET /api/reel?run=<id>`: a run's own reel, on the video's clock (GH-140 decisions 001, 002); its files are at
- * `GET /api/reel-file?run=<id>&path=<path>`, with byte ranges. */
+/** `GET /api/reel?workspace=<id>&name=<script>`: a script's reel in the project's output folder, on the video's clock
+ * (GH-155 decision 001); its files are at `GET /api/reel-file?workspace=&name=&path=`, with byte ranges. */
 export interface ReelView extends Score {
-  /** The run's reel folder. */
+  /** The reel's folder. */
   folder: string;
+  /** The run that made it, while it still has its files: its steps' pictures are that run's. */
+  run?: string;
   files: { path: string; bytes: number }[];
   bytes: number;
   voice?: string;
 }
+
+/** `GET /api/reel/check?workspace=&name=`: the reel's files against its manifest, as `flow-reel verify` (GH-155 decision 003). */
+export interface ReelCheck { errors: string[]; differences: string[] }

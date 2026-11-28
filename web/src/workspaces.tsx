@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CleanPreview, Cleaned, RunView, TurnView, WorkspaceView } from "../../src/studio/api.ts";
 import { isGoing, send, shown, size, took, usePolled, when } from "./data.ts";
+import { chooseProject } from "./project.ts";
 import { navigate } from "./route.ts";
 
 const PHASES = 5;
@@ -51,7 +52,7 @@ function Card({ workspace: w, most, toast, refresh }: { workspace: WorkspaceView
   return (
     <div class="card ws">
       <div class="row">
-        <h3><a href={`/scripts/${w.slug}`}>{w.title}</a></h3>
+        <h3><a href="/reels" onClick={() => chooseProject(w.id)}>{w.title}</a></h3>
         {latest ? <span class={`st ${shown(latest)}`}>{label(latest)}</span> : <span class="faint small">no runs yet</span>}
       </div>
       <div class="path" title={w.root}>{w.missing ? <span class="why">folder gone: {w.root}</span> : w.root} · {w.slug}</div>
@@ -156,7 +157,7 @@ function EveryRun({ runs, workspaces }: { runs?: RunView[]; workspaces: Workspac
   const q = query.trim().toLowerCase();
   const rows = (runs ?? []).filter((run) => (filter === "all" || (filter === "going" ? isGoing(run) : filter === "failed" ? run.state === "failed" : !!run.resume))
     && `${run.id} ${run.script} ${titles.get(run.workspace) ?? ""}`.toLowerCase().includes(q));
-  const open = (run: RunView) => `/${run.state === "done" ? "reel" : "run"}/${run.id}`;
+  const open = (run: RunView) => `/run/${run.id}`;
   return <>
     <div class="hd">
       <h2>Every run</h2><span class="sp" />

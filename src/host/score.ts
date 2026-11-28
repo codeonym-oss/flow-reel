@@ -7,7 +7,6 @@ import { CUES_FILE, STEP_PICTURES_DIR, stepPictureFile } from "../composer/schem
 import type { Manifest } from "../composer/schema/manifest.ts";
 import type { Transcript } from "../composer/schema/transcript.ts";
 import { MANIFEST } from "../reel.ts";
-import { reelDir } from "./reel.ts";
 import { resultDir } from "./results.ts";
 
 export interface ScoreMark { lane: "sounds" | "effects" | "cards"; t: number; ms?: number; label: string }
@@ -51,9 +50,9 @@ export function stepPicture(runDir: string, index: number): string | undefined {
   return existsSync(file) ? file : undefined;
 }
 
-/** A run's own reel, as the Reel screen plays it (GH-140 decisions 001, 002): on the video's clock. */
+/** A reel, as its page plays it (GH-140 decisions 001, 002; GH-155 decision 001): on the video's clock. */
 export interface ReelScore extends Score {
-  /** The run's reel folder. */
+  /** The reel's folder. */
   folder: string;
   files: { path: string; bytes: number }[];
   bytes: number;
@@ -62,18 +61,17 @@ export interface ReelScore extends Score {
 
 const readJson = <T>(file: string): T => JSON.parse(readFileSync(file, "utf8")) as T;
 
-/** The run's reel, if it made one and still has it. */
-export function reelOf(runDir: string): ReelScore | undefined {
-  const dir = reelDir(runDir);
+/** The reel in this folder, if it is complete; its steps have pictures when `run`, the run that made it, still has them. */
+export function reelOf(dir: string, run?: string): ReelScore | undefined {
   if (!existsSync(join(dir, MANIFEST))) return undefined;
   const manifest = readJson<Manifest>(join(dir, MANIFEST));
   const transcript = readJson<Transcript>(join(dir, "transcript.json"));
   const log = readJson<EventLog>(join(dir, "events.json"));
-  const pictures = join(resultDir(runDir, "record"), STEP_PICTURES_DIR);
+  const pictures = run && join(resultDir(run, "record"), STEP_PICTURES_DIR);
   return {
     durationMs: transcript.video.durationMs,
     steps: transcript.steps.map((step) => ({ index: step.index, ...(step.comment === undefined ? {} : { comment: step.comment }),
-      startMs: Math.round(step.startMs), endMs: Math.round(step.endMs), picture: existsSync(join(pictures, stepPictureFile(step.index))) })),
+      startMs: Math.round(step.startMs), endMs: Math.round(step.endMs), picture: !!pictures && existsSync(join(pictures, stepPictureFile(step.index))) })),
     marks: log.events.flatMap((event) => markOf(event) ?? []).map((mark) => ({ ...mark, t: Math.max(0, Math.round(mark.t)) })),
     folder: dir,
     files: manifest.files.map(({ path, bytes }) => ({ path, bytes })),
@@ -83,8 +81,7 @@ export function reelOf(runDir: string): ReelScore | undefined {
 }
 
 /** One of the reel's files, only if its manifest lists it. */
-export function reelFile(runDir: string, path: string): string | undefined {
-  const dir = reelDir(runDir);
+export function reelFile(dir: string, path: string): string | undefined {
   if (!existsSync(join(dir, MANIFEST))) return undefined;
   const listed = readJson<Manifest>(join(dir, MANIFEST)).files.some((file) => file.path === path);
   return listed && existsSync(join(dir, path)) ? join(dir, path) : undefined;

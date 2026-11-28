@@ -18,10 +18,10 @@ import { sendCommand, watchPictures } from "../host/control.ts";
 import { newestOnly } from "../host/screen.ts";
 import { resumeRun } from "../host/new-run.ts";
 import { runState } from "../host/owner.ts";
-import { reelFile, reelOf, scoreOf, stepPicture } from "../host/score.ts";
+import { scoreOf, stepPicture } from "../host/score.ts";
 import { type FoundRun, findRun, followRun, liveRun, logTail } from "./live.ts";
 import { OnSave } from "./on-save.ts";
-import { openScript, reels, scriptOf, scripts, source, workspaceOf } from "./scripts.ts";
+import { checkReel, openScript, reelFileOf, reelView, reels, scriptOf, scripts, source, workspaceOf } from "./scripts.ts";
 import { Refused, addWorkspace, clean, cleanPreview, runs, today, workspaces } from "./workspaces.ts";
 
 const TYPES: Record<string, string> = {
@@ -188,11 +188,8 @@ async function api(request: IncomingMessage, url: URL, { data, version, onSave, 
       return { on: onSave.isOn(file) };
     }
     case "GET /api/log": return logTail(findRun(data, text(url.searchParams.get("run"), "run")).run.dir);
-    case "GET /api/reel": {
-      const reel: ReelView | undefined = reelOf(findRun(data, text(url.searchParams.get("run"), "run")).run.dir);
-      if (!reel) throw new Refused(404, "this run has no reel: it didn't finish, or its files were cleaned");
-      return reel;
-    }
+    case "GET /api/reel": return reelView(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"));
+    case "GET /api/reel/check": return checkReel(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"));
     case "GET /api/score": {
       const score: Score | undefined = scoreOf(findRun(data, text(url.searchParams.get("run"), "run")).run.dir);
       if (!score) throw new Refused(404, "this run has no recording yet");
@@ -253,18 +250,16 @@ export async function startStudio({ port, key, web, data, version, start = start
     if (!verdict.allow) return refuse(response, verdict);
     const url = new URL(request.url ?? "/", "http://studio");
     const { pathname } = url;
-    // A step's picture and a reel's files are the API's answers that aren't JSON (GH-139 decision 003, GH-140 decision 001).
+    // A step's picture and a reel's files are the API's answers that aren't JSON (GH-139 decision 003, GH-155 decision 001).
     if ((pathname === "/api/step-picture" || pathname === "/api/reel-file") && request.method === "GET") {
       try {
-        const { dir } = findRun(data, text(url.searchParams.get("run"), "run")).run;
         if (pathname === "/api/step-picture") {
-          const file = stepPicture(dir, Number(url.searchParams.get("step")));
+          const file = stepPicture(findRun(data, text(url.searchParams.get("run"), "run")).run.dir, Number(url.searchParams.get("step")));
           if (!file) throw new Refused(404, `step ${url.searchParams.get("step")} has no picture`);
           sendFile(request, response, file, "image/jpeg");
         } else {
-          const path = text(url.searchParams.get("path"), "path");
-          const file = reelFile(dir, path);
-          if (!file) throw new Refused(404, `the run's reel has no ${path}`);
+          const file = reelFileOf(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"),
+            text(url.searchParams.get("path"), "path"));
           sendFile(request, response, file, REEL_TYPES[extname(file)] ?? "application/octet-stream");
         }
       } catch (error) { problem(response, error instanceof Refused ? error.status : 500, (error as Error).message); }
