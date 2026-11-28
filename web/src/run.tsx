@@ -2,7 +2,7 @@
 // and journal; once it failed or stopped, what went wrong first. Cancel, Resume and Run again. Closing the page closes only
 // the socket: the run goes on.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ClientMessage, FailedPage, LiveRun, RunEntry, RunLog, ServerMessage, StartedRun } from "../../src/studio/api.ts";
+import type { ClientMessage, FailedPage, Fix, LiveRun, RunEntry, RunLog, ServerMessage, StartedRun } from "../../src/studio/api.ts";
 import { send, took, when } from "./data.ts";
 import { navigate } from "./route.ts";
 import { Score } from "./score.tsx";
@@ -160,6 +160,7 @@ function WentWrong({ run, steps, entries }: { run: LiveRun; steps: Step[]; entri
         onError={() => setPicture(false)} />}
     </div>
     {showed && <Showed run={run} page={showed} />}
+    {showed && <FixToTry run={run} />}
     {run.why && run.why.includes("\n") && <pre class="err">{run.why}</pre>}
     <Phases run={run} />
     <div class="card panel"><section><h3 class="label">Steps</h3><Steps steps={steps} run={run} /></section></div>
@@ -185,6 +186,44 @@ function Showed({ run, page }: { run: LiveRun; page: FailedPage }) {
         ? page.elements.map(({ name }) => <span class="mono name">{name || "(no name)"}</span>)
         : <span class="faint">nothing of that role</span>}</dd></>}
     </dl>
+  </section></div>;
+}
+
+/** A fix to try (GH-171): proposed, never applied. */
+function FixToTry({ run }: { run: LiveRun }) {
+  const [fix, setFix] = useState<Fix | null>();
+  const [said, setSaid] = useState<string>();
+  useEffect(() => {
+    fetch(`/api/fix?run=${encodeURIComponent(run.id)}`).then(async (r) => setFix(r.ok ? await r.json() as Fix : null)).catch(() => setFix(null));
+  }, [run.id]);
+  if (fix === undefined) return null;
+  const slug = run.id.split("/")[0];
+  const copy = async () => {
+    const text = `In ${fix!.script}, line ${fix!.line}: the step looks for "${fix!.was}", which the app now calls "${fix!.now}". Change\n` +
+      `  ${fix!.before.trim()}\nto\n  ${fix!.after?.trim() ?? `the same, naming "${fix!.now}"`}\n` +
+      `${fix!.comment ? `The step's comment names "${fix!.was}" too: say "${fix!.now}" there.\n` : ""}` +
+      `Then check it again: flow-reel check ${fix!.script}`;
+    try { await navigator.clipboard.writeText(text); setSaid("Copied: paste it to your agent."); } catch { setSaid(text); }
+  };
+  const appBug = async () => {
+    try { await send("/api/runs/app-bug", { run: run.id }); setSaid("Noted: a bug in the app. The reel stays as it is."); }
+    catch (error) { setSaid((error as Error).message); }
+  };
+  return <div class="card panel fix"><section>
+    <h3 class="label">A fix to try</h3>
+    {fix ? <>
+      <p class="small">"{fix.was}" is gone; {fix.by === "place" ? "where the reel clicked it, the page now has" : "the nearest name on the page is"} "{fix.now}".
+        Line {fix.line} of {fix.script}:</p>
+      <pre class="diff"><span class="del">- {fix.before.trim()}</span>{fix.after && <span class="ins">+ {fix.after.trim()}</span>}</pre>
+      {fix.comment && <p class="small">The step's comment names "{fix.was}" too.</p>}
+      <p class="faint small">flow-reel never edits a script: you or your agent do.</p>
+    </> : <p class="faint small">No fix to propose: nothing on the page is where the reel acted, or close to that name.</p>}
+    <div class="row">
+      {fix && <button class="btn primary sm" onClick={copy}>Copy the fix for your agent</button>}
+      <a class="btn sm" href={`/reels/${slug}/${run.script}`}>Open the script</a>
+      {run.kind === "check" && !run.appBug && <button class="btn sm" onClick={appBug}>It's a bug in the app</button>}
+    </div>
+    {said && <p class="small" role="status">{said}</p>}
   </section></div>;
 }
 

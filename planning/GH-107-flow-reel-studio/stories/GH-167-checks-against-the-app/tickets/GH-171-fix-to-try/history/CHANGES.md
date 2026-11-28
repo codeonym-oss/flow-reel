@@ -1,2 +1,3 @@
 - 2026-11-28: drafted by the story's global pass.
 - 2026-11-28: tracked as #171.
+- 2026-11-28: ticket pass: decision 001 (the reel is the last good run); impl.md; built.

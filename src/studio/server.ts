@@ -5,7 +5,7 @@ import { type IncomingMessage, type ServerResponse, createServer } from "node:ht
 import type { AddressInfo } from "node:net";
 import { extname, join, resolve, sep } from "node:path";
 import type { Duplex } from "node:stream";
-import { type AddWorkspace, type Hello, type ClientMessage, type OnSaveSwitch, type Problem, type ReelView, type ResumeRun, type Score, STUDIO_API_VERSION, type ServerMessage, type StartRun,
+import { type AddWorkspace, type AppBug, type Hello, type ClientMessage, type OnSaveSwitch, type Problem, type ReelView, type ResumeRun, type Score, STUDIO_API_VERSION, type ServerMessage, type StartRun,
   type StartedRun } from "./api.ts";
 import { type Verdict, check as checkLock } from "./locks.ts";
 import { type Connection, accept, isUpgrade } from "./websocket.ts";
@@ -19,6 +19,7 @@ import { sendCommand, watchPictures } from "../host/control.ts";
 import { newestOnly } from "../host/screen.ts";
 import { resumeRun } from "../host/new-run.ts";
 import { runState } from "../host/owner.ts";
+import { fixFor, markAppBug } from "../host/fix.ts";
 import { failedPage } from "../host/results.ts";
 import { scoreOf, stepPicture } from "../host/score.ts";
 import { type FoundRun, findRun, followRun, liveRun, logTail } from "./live.ts";
@@ -204,6 +205,18 @@ async function api(request: IncomingMessage, url: URL, { data, version, onSave, 
       const score: Score | undefined = scoreOf(findRun(data, text(url.searchParams.get("run"), "run")).run.dir);
       if (!score) throw new Refused(404, "this run has no recording yet");
       return score;
+    }
+    case "GET /api/fix": {
+      const fix = fixFor(findRun(data, text(url.searchParams.get("run"), "run")).run.dir);
+      if (!fix) throw new Refused(404, "no fix to propose");
+      return fix;
+    }
+    case "POST /api/runs/app-bug": {
+      const found = findRun(data, text((await body(request) as Partial<AppBug> | null)?.run, "run"));
+      const state = runState(found.run.dir);
+      if (state?.kind !== "check" || state.state !== "failed") throw new Refused(409, `${found.id} isn't a failed check`);
+      markAppBug(found.run.dir);
+      return { run: found.id };
     }
     case "POST /api/runs/resume": {
       const found = findRun(data, text((await body(request) as Partial<ResumeRun> | null)?.run, "run"));

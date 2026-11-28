@@ -1,3 +1,4 @@
 - 2026-11-28: drafted by the story's global pass.
 - 2026-11-28: tracked as #170.
 - 2026-11-28: ticket pass: decision 001 (the integration shows the page); impl.md; built.
+- 2026-11-29: merged as #178; done.

@@ -393,3 +393,8 @@ details.fold .today { min-width: 0 } .spent { max-width: 560px }
 .showed dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0 }
 .showed dt { color: var(--ink-3) } .showed dd { margin: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 6px }
 .showed .name { padding: 1px 6px; border: 1px solid var(--rule); border-radius: 4px }
+
+/* A fix to try (GH-171) */
+.fix .diff { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; overflow-x: auto; display: grid; gap: 2px }
+.fix .diff { font: 12.5px var(--mono) } .fix .del { color: var(--fail) } .fix .ins { color: var(--run-ink) }
+.fix .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
