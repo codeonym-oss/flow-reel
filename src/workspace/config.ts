@@ -28,7 +28,15 @@ export interface Config extends ConfiguredSettings {
   limits?: Partial<Limits>;
   /** How many finished runs of each script keep their heavy files. */
   keepRuns?: number;
+  /** When the studio checks the reels against the app (GH-172): every night at 02:00 by default. */
+  checks?: Partial<Checks>;
 }
+
+/** When the studio checks a workspace's reels: every night or week (on Mondays) at a time, or never. */
+export interface Checks { every: "night" | "week" | "never"; at: string }
+export const CHECKS: Checks = { every: "never", at: "02:00" };
+const EVERY = ["night", "week", "never"] as const;
+const AT = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** A `flow-reel.json` from before 0.8: it sat beside the scripts and had no workspace. */
 export interface LegacyConfig extends ConfiguredSettings { version: 1; brand?: Brand }
@@ -80,7 +88,7 @@ export function folderProblem(key: string, value: unknown): string | undefined {
 export function validateConfig(value: unknown): string[] {
   if (!isObject(value)) return ["must be a JSON object"];
   const errors: string[] = [];
-  const extra = unknownKey("", value, ["version", "workspace", "scripts", "output", "integration", "voice", "brand", "limits", "keepRuns"]);
+  const extra = unknownKey("", value, ["version", "workspace", "scripts", "output", "integration", "voice", "brand", "limits", "keepRuns", "checks"]);
   if (extra) errors.push(extra);
   if (value.version !== CONFIG_VERSION) errors.push(`version must be ${CONFIG_VERSION}`);
   if (!isObject(value.workspace)) errors.push("workspace must be an object");
@@ -99,7 +107,17 @@ export function validateConfig(value: unknown): string[] {
     const [scripts, output] = [value.scripts, value.output].map((path) => posix.normalize(`${path as string}/`));
     if (scripts.startsWith(output)) errors.push("output must not be the scripts folder or hold it; it can be inside it");
   }
-  return [...errors, ...validateLimits(value.limits), ...validateKeepRuns(value.keepRuns), ...validateSettings(value)];
+  return [...errors, ...validateLimits(value.limits), ...validateKeepRuns(value.keepRuns), ...validateChecks(value.checks),
+    ...validateSettings(value)];
+}
+
+function validateChecks(value: unknown): string[] {
+  if (value === undefined) return [];
+  if (!isObject(value)) return ["checks must be an object"];
+  const extra = unknownKey("checks: ", value, ["every", "at"]);
+  return [...(extra ? [extra] : []),
+    ...(value.every === undefined || EVERY.includes(value.every as Checks["every"]) ? [] : [`checks.every must be ${EVERY.join(", ")}`]),
+    ...(value.at === undefined || (typeof value.at === "string" && AT.test(value.at)) ? [] : ["checks.at must be a time as HH:MM, 00:00 to 23:59"])];
 }
 
 function validateLimits(value: unknown): string[] {

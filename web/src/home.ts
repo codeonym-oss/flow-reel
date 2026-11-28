@@ -58,3 +58,22 @@ export function trends(reels: ScriptsView[], runs: RunView[], now = new Date(), 
   const medianSeconds = took.length ? (took.length % 2 ? took[Math.floor(middle)]! : (took[middle - 1]! + took[middle]!) / 2) : undefined;
   return { needYou: needYou.length, others: others.length, noReel: noReel.length, perDay, ...(medianSeconds === undefined ? {} : { medianSeconds }) };
 }
+
+/** What a workspace's last scheduled checks found (GH-172): how many are still going, worked, failed, and were skipped. */
+export function checkSummary({ checked }: WorkspaceView, runs: RunView[]): { at: string; going: number; worked: number; failed: string[]; skipped: string[] } | undefined {
+  if (!checked) return undefined;
+  const byId = new Map(runs.map((run) => [run.id, run]));
+  const states = checked.runs.map(({ script, run }) => ({ script, run: byId.get(run) }));
+  return { at: checked.at, going: states.filter(({ run }) => run && isGoing(run)).length,
+    worked: states.filter(({ run }) => run?.state === "done").length,
+    failed: states.filter(({ run }) => run?.state === "failed" && !run.appBug).map(({ script }) => script),
+    skipped: checked.skipped.map(({ script }) => script) };
+}
+
+/** The summary in words: "14 of 15 still work, invite-team doesn't". */
+export function checkWords({ going, worked, failed, skipped }: NonNullable<ReturnType<typeof checkSummary>>): string {
+  const checked = worked + failed.length;
+  const parts = [checked ? `${worked} of ${checked} still work${failed.length ? `, ${failed.join(", ")} ${failed.length === 1 ? "doesn't" : "don't"}` : ""}` : "",
+    going ? `${going} still checking` : "", skipped.length ? `skipped ${skipped.join(", ")}: the app didn't answer` : ""];
+  return parts.filter(Boolean).join(" · ") || "nothing to check";
+}

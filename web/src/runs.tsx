@@ -11,7 +11,7 @@ import { going } from "./shell.ts";
 
 /** How many phases a run has: a check has one (GH-168). */
 const phases = (run: RunView) => (run.kind === "check" ? 1 : 5);
-const FROM: Record<NonNullable<RunView["from"]>, string> = { terminal: "terminal", studio: "studio", save: "on save" };
+const FROM: Record<NonNullable<RunView["from"]>, string> = { terminal: "terminal", studio: "studio", save: "on save", schedule: "schedule" };
 const DOING: Record<string, string> = { record: "Recording", voice: "Voicing", plan: "Planning", render: "Rendering", publish: "Publishing" };
 const midnight = () => { const day = new Date(); day.setHours(0, 0, 0, 0); return day.getTime(); };
 

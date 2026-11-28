@@ -27,11 +27,14 @@ describe("flow-reel.json", () => {
       voice: { adapter: "a", speaker: "b", language: "c" } })).toEqual([]);
     expect(validateConfig([])).toEqual(["must be a JSON object"]);
     expect(validateConfig({ ...config, version: 3 })).toEqual(["version must be 2"]);
-    expect(validateConfig({ ...config, env: ["KEY"] })).toEqual(['unknown key "env"; it takes version, workspace, scripts, output, integration, voice, brand, limits, keepRuns']);
+    expect(validateConfig({ ...config, env: ["KEY"] })).toEqual(['unknown key "env"; it takes version, workspace, scripts, output, integration, voice, brand, limits, keepRuns, checks']);
     expect(validateConfig({ ...config, voice: { seed: 1 } })).toEqual(['voice: unknown key "seed"; it takes adapter, speaker, language, model, apiKeyEnv, baseUrl']);
     expect(validateConfig({ ...config, limits: { record: 90, render: 0.5 } })).toEqual([]);
     expect(validateConfig({ ...config, keepRuns: 1 })).toEqual([]);
     for (const keepRuns of [0, 1.5, "5"]) expect(validateConfig({ ...config, keepRuns })).toEqual(["keepRuns must be a whole number, at least 1"]);
+    expect(validateConfig({ ...config, checks: { every: "week", at: "23:59" } })).toEqual([]);
+    expect(validateConfig({ ...config, checks: { every: "hourly", at: "2:00", on: 1 } })).toEqual(['checks: unknown key "on"; it takes every, at',
+      "checks.every must be night, week, never", "checks.at must be a time as HH:MM, 00:00 to 23:59"]);
     expect(validateConfig({ ...config, limits: { record: 0, voice: "5", render: 2000, plan: 1 } })).toEqual(['limits: unknown key "plan"; it takes record, voice, render',
       ...["record", "voice", "render"].map((phase) => `limits.${phase} must be a number of minutes, more than 0 and at most 1440`)]);
     expect(validateConfig({ ...config, integration: 1, voice: { speaker: 2 } })).toEqual(["integration must be a string", "voice.speaker must be a string"]);

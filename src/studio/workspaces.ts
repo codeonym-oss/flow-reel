@@ -19,6 +19,7 @@ import type { AddWorkspace, AddedWorkspace, CleanPreview, Cleaned, RunView, Turn
 
 /** A request the person can fix: the server answers it with 400 or 409 and this message. */
 import { isAppBug } from "../host/fix.ts";
+import { readScheduled } from "./schedule.ts";
 
 export class Refused extends Error {
   readonly status: number;
@@ -55,11 +56,12 @@ export async function workspaces(data: string, now = Date.now()): Promise<Worksp
     const root = known.roots.find((root) => holds(root, known.id));
     const config = root && holds(root, known.id);
     const latest = tracked[0] && await view(known, tracked[0]);
+    const checked = readScheduled(data, known.id);
     return { id: known.id, slug: localSlug(known), title: known.title, root: root ?? known.roots[0] ?? "", missing: !config,
       scripts: config ? listScripts(workspaceAt(root!, config)).length : 0, runs: tracked.length, ...(latest ? { latest } : {}),
       last: tracked.slice(0, 12).reverse().map(({ state, startedAt, endedAt }) =>
         ({ state: state.state, seconds: Math.round(((endedAt ? Date.parse(endedAt) : now) - Date.parse(startedAt)) / 1000) })),
-      bytes: tracked.reduce((sum, { dir }) => sum + heavyBytes(dir), 0) };
+      bytes: tracked.reduce((sum, { dir }) => sum + heavyBytes(dir), 0), ...(checked ? { checked } : {}) };
   }));
 }
 

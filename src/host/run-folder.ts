@@ -12,7 +12,7 @@ import { copyFile, copyTree, describeFiles, listFiles, sha256, slashes, treeHash
 
 /** What was asked of a run. It never changes, and holds no key. */
 /** How a run was started: `flow-reel compose` (a person or an agent), the studio's Run, or Run again on save. */
-export type StartedFrom = "terminal" | "studio" | "save";
+export type StartedFrom = "terminal" | "studio" | "save" | "schedule";
 
 export interface RunRequest {
   version: 1;
