@@ -24,6 +24,7 @@ import { failedPage } from "../host/results.ts";
 import { scheduleChecks } from "./schedule.ts";
 import { compare, versions } from "./versions.ts";
 import { addNote, notesOf, resolveNote } from "./notes.ts";
+import { exportMarkdown, exportsOf } from "./exports.ts";
 import { scoreOf, stepPicture } from "../host/score.ts";
 import { type FoundRun, findRun, followRun, liveRun, logTail } from "./live.ts";
 import { OnSave } from "./on-save.ts";
@@ -217,6 +218,14 @@ async function api(request: IncomingMessage, url: URL, { data, version, onSave, 
       const fix = fixFor(findRun(data, text(url.searchParams.get("run"), "run")).run.dir);
       if (!fix) throw new Refused(404, "no fix to propose");
       return fix;
+    }
+    case "GET /api/exports": return exportsOf(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"));
+    case "POST /api/exports": {
+      const asked = await body(request) as { workspace?: unknown; name?: unknown; format?: unknown } | null;
+      if (asked?.format !== "md") throw new Refused(400, "format is md");
+      const [id, name] = [text(asked.workspace, "workspace"), text(asked.name, "name")];
+      exportMarkdown(data, id, name);
+      return exportsOf(data, id, name);
     }
     case "GET /api/notes": return notesOf(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"));
     case "POST /api/notes": {

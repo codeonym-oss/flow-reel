@@ -145,6 +145,15 @@ no copy left to play: its reel stays in the output folder.
 
 The studio needs no account and no internet: its fonts and code come with flow-reel.
 
+## `export`
+
+```sh
+npx flow-reel export reels/settings.reel.ts --md
+```
+
+Writes a file made from the script's reel beside it in the output folder: `--md`, `settings.md`, the video and what
+is said, timed, with paths relative to the file. Exporting again replaces it. The reel itself is never changed.
+
 ## `notes`
 
 ```sh

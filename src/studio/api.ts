@@ -274,6 +274,10 @@ export interface NoteView {
  * takes `{workspace, name, ms, text}`; `POST /api/notes/resolve` takes `{workspace, name, id, resolved}`. */
 export interface NotesView { notes: NoteView[]; version?: number; request?: string }
 
+/** `GET /api/exports?workspace=&name=` (GH-186): the reel's folder, and the exports written beside it; `older` when
+ * the reel was made again since. `POST /api/exports` takes `{workspace, name, format}` and answers the same. */
+export interface ExportsView { folder: string; files: { format: "md"; path: string; at: string; older?: true }[] }
+
 /** `GET /api/reel/check?workspace=&name=`: the reel's files against its manifest, as `flow-reel verify` (GH-155 decision 003). */
 export interface ReelCheck { errors: string[]; differences: string[] }
 

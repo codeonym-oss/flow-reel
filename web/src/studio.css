@@ -417,3 +417,7 @@ details.fold .today { min-width: 0 } .spent { max-width: 560px }
 .notes-list { padding: 14px 16px } .notes-list .hd { display: flex; align-items: center; gap: 8px } .notes-list h2 { margin: 0 }
 .note { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--rule) } .note .what { display: grid; gap: 2px; flex: 1; min-width: 0 }
 .note.done .what { opacity: .65 } .notes-list summary { cursor: pointer; padding: 8px 0 }
+.share { padding: 4px 16px; max-width: 860px }
+.share-row { display: flex; gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid var(--rule); flex-wrap: wrap } .share-row:first-child { border-top: 0 }
+.share-row .what { display: grid; gap: 2px; flex: 1; min-width: 0 } .share-row .mono { overflow-wrap: anywhere }
+.share-row .older { color: var(--fail) }
