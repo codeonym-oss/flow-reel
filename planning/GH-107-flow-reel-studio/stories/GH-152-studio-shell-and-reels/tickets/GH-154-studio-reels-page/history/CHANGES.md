@@ -1,2 +1,4 @@
 - 2026-11-28: drafted.
 - 2026-11-28: issue GH-154 created.
+- 2026-11-28: ticket pass: decisions 001 to 003, impl.md; building on feat/154-reels-page.
+- 2026-11-28: built; draft updated to decisions 001 to 003; checked in the studio (groups, stills, selection, light and dark). Recomposing two was not run live: the kit's app was down.

@@ -5,7 +5,7 @@
 export const STUDIO_API_VERSION = 1;
 
 /** The screens of the studio, each at its own path. */
-export const SCREENS = ["workspaces", "scripts", "run", "reel"] as const;
+export const SCREENS = ["workspaces", "scripts", "run", "reels", "reel"] as const;
 export type Screen = typeof SCREENS[number];
 
 /** `GET /api/hello`: the studio answering, and which flow-reel it is. */
@@ -141,8 +141,8 @@ export interface ScriptView {
   name: string;
   /** Its path in the scripts folder. */
   path: string;
-  /** Its last reel, when it has one. */
-  reel?: ReelCounts & { at: string };
+  /** Its last reel, when it has one: whether the script changed since, and the run that made it, while its files remain. */
+  reel?: ReelCounts & { at: string; changed: boolean; run?: string };
   /** Its last runs, newest first, at most 5. */
   runs: RunView[];
   /** Run again on save is on. */
