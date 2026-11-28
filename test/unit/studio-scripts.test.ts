@@ -1,6 +1,6 @@
 // What the studio's Scripts screen reads and does (GH-136), against workspaces and runs made here.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
 import { rememberWorkspace } from "../../src/host/data.ts";
@@ -82,7 +82,7 @@ describe("the Scripts screen's data", () => {
     expect((await first()).run).toBeUndefined();
     mkdirSync(join(run.dir, "reel"), { recursive: true });
     for (const [file, text] of [["manifest.json", "{\"files\":[]}"], ["transcript.json", "{\"video\":{\"durationMs\":1},\"steps\":[]}"], ["events.json", "{\"events\":[]}"]]) writeFileSync(join(run.dir, "reel", file!), text!);
-    expect((await first()).run).toBe(`shop/${run.dir.split("/").at(-1)}`);
+    expect((await first()).run).toBe(`shop/${basename(run.dir)}`);
     writeFileSync(join(root, "reels/a.reel.ts"), "two");
     expect((await first()).changed).toBe(true);
   });
