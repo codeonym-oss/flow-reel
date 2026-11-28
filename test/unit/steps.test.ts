@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ComposerEvent } from "../../src/composer/schema/events.ts";
-import { stepTimer } from "../../src/composer/steps.ts";
+import { StepFailed, scriptLine, stepTimer } from "../../src/composer/steps.ts";
 
 // A clock that only moves when something sleeps, so timings are exact.
 const fake = (idle: () => boolean = () => true) => {
@@ -89,6 +89,13 @@ it("names the failing step and keeps its cause", async () => {
   expect(error).toMatchObject({ message: 'step 0 ("Save.") failed: no such button', cause });
   const plain = await fake().timer.action(async () => { throw cause; }).catch((e: Error) => e);
   expect(plain).toMatchObject({ message: "step 0 failed: no such button" });
+  expect(error).toBeInstanceOf(StepFailed);
+  expect((error as StepFailed).step).toEqual({ index: 0, comment: "Save." });
+});
+
+it("finds the script's line in a stack (GH-170)", () => {
+  expect(scriptLine("Error\n    at action (file:///app/steps.ts:9:3)\n    at body (file:///scripts/admin/refund.reel.ts:12:44)")).toBe(12);
+  expect(scriptLine("Error\n    at action (file:///app/steps.ts:9:3)")).toBeUndefined();
 });
 
 it("warns and goes on when the app is still loading", async () => {

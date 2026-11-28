@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { makeResult, resultProblem } from "../../src/host/results.ts";
+import { failedPage, makeResult, resultProblem } from "../../src/host/results.ts";
 import { type Run, createRun, readRun, runsDir, scriptsHash } from "../../src/host/run-folder.ts";
 import { resolveSettings } from "../../src/settings.ts";
 import type { Config } from "../../src/workspace/config.ts";
@@ -119,5 +119,19 @@ describe("a phase's result", () => {
     expect(existsSync(join(run, "plan"))).toBe(false);
     await makeResult(run, "plan", async (dir) => { expect(readdirSync(dir)).toEqual([]); writeFileSync(join(dir, "plan.json"), "whole"); });
     expect(await resultProblem(run, "plan")).toBeUndefined();
+  });
+
+  it("keeps what the app showed when a phase fails, until the next phase starts (GH-170)", async () => {
+    const run = await made();
+    const page = { version: 1, script: "a.reel.ts", step: { index: 1, line: 5 }, elements: [], viewport: [960, 540], message: "gone" };
+    await expect(makeResult(run, "record", async (dir) => {
+      mkdirSync(join(dir, "failed"));
+      writeFileSync(join(dir, "failed/failed.json"), JSON.stringify(page));
+      writeFileSync(join(dir, "failed/page.jpg"), "jpeg");
+      throw new Error("gone");
+    })).rejects.toThrow("gone");
+    expect(failedPage(run)).toEqual({ page, picture: join(run, "failed/page.jpg") });
+    await makeResult(run, "record", async () => {});
+    expect(failedPage(run)).toBeUndefined();
   });
 });

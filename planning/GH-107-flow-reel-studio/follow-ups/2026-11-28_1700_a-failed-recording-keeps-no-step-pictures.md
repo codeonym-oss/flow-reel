@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 from: agent
 found-while: GH-158
-resolved-by:
+resolved-by: GH-170
 ---
 
 # A recording that fails keeps no pictures of its steps

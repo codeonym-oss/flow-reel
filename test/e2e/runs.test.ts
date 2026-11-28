@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { planReel } from "../../src/composer/phases/plan.ts";
 import { readJournal } from "../../src/host/journal.ts";
 import { runState } from "../../src/host/owner.ts";
+import { failedPage } from "../../src/host/results.ts";
 import { readCues, readPlan, readVoiced } from "../../src/host/reel.ts";
 import type { Phase } from "../../src/run/phases.ts";
 import type { Config } from "../../src/workspace/config.ts";
@@ -207,5 +208,8 @@ describe("a check (GH-168)", () => {
     expect(stderr).toMatch(/failed: [\s\S]*Save view/);
     expect(stderr).toContain("flow-reel check");
     expect(runState(lastRun(project))).toMatchObject({ state: "failed", kind: "check", ended: { phase: "check" } });
+    // What the app showed (GH-170).
+    expect(failedPage(lastRun(project))?.page).toMatchObject({ script: "demo.reel.ts", step: { index: 1, comment: "Save it.", line: 5 },
+      target: expect.stringContaining("Save view"), elements: [{ name: "Save" }] });
   }, 180_000);
 });

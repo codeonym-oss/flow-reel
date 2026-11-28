@@ -19,6 +19,7 @@ import { sendCommand, watchPictures } from "../host/control.ts";
 import { newestOnly } from "../host/screen.ts";
 import { resumeRun } from "../host/new-run.ts";
 import { runState } from "../host/owner.ts";
+import { failedPage } from "../host/results.ts";
 import { scoreOf, stepPicture } from "../host/score.ts";
 import { type FoundRun, findRun, followRun, liveRun, logTail } from "./live.ts";
 import { OnSave } from "./on-save.ts";
@@ -194,6 +195,11 @@ async function api(request: IncomingMessage, url: URL, { data, version, onSave, 
     case "GET /api/log": return logTail(findRun(data, text(url.searchParams.get("run"), "run")).run.dir);
     case "GET /api/reel": return reelView(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"));
     case "GET /api/reel/check": return checkReel(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"));
+    case "GET /api/failed": {
+      const failed = failedPage(findRun(data, text(url.searchParams.get("run"), "run")).run.dir);
+      if (!failed) throw new Refused(404, "this run kept nothing of what the app showed");
+      return failed.page;
+    }
     case "GET /api/score": {
       const score: Score | undefined = scoreOf(findRun(data, text(url.searchParams.get("run"), "run")).run.dir);
       if (!score) throw new Refused(404, "this run has no recording yet");
@@ -255,9 +261,13 @@ export async function startStudio({ port, key, web, data, version, start = start
     const url = new URL(request.url ?? "/", "http://studio");
     const { pathname } = url;
     // A step's picture and a reel's files are the API's answers that aren't JSON (GH-139 decision 003, GH-155 decision 001).
-    if ((pathname === "/api/step-picture" || pathname === "/api/reel-file") && request.method === "GET") {
+    if ((pathname === "/api/step-picture" || pathname === "/api/failed-picture" || pathname === "/api/reel-file") && request.method === "GET") {
       try {
-        if (pathname === "/api/step-picture") {
+        if (pathname === "/api/failed-picture") {
+          const failed = failedPage(findRun(data, text(url.searchParams.get("run"), "run")).run.dir);
+          if (!failed) throw new Refused(404, "this run kept no picture of the app");
+          sendFile(request, response, failed.picture, "image/jpeg");
+        } else if (pathname === "/api/step-picture") {
           const file = stepPicture(findRun(data, text(url.searchParams.get("run"), "run")).run.dir, Number(url.searchParams.get("step")));
           if (!file) throw new Refused(404, `step ${url.searchParams.get("step")} has no picture`);
           sendFile(request, response, file, "image/jpeg");

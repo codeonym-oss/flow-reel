@@ -10,3 +10,7 @@ export const STEPS_FILE = "steps.json";
 /** One small picture per step, in the record result (GH-139 decision 003). */
 export const STEP_PICTURES_DIR = "steps";
 export const stepPictureFile = (index: number): string => `${String(index).padStart(3, "0")}.jpg`;
+/** What the app showed as a step failed (GH-170): a folder a failed record or check leaves, which its run keeps. */
+export const FAILED_DIR = "failed";
+export const FAILED_FILE = "failed.json";
+export const FAILED_PICTURE = "page.jpg";

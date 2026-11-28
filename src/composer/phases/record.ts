@@ -8,6 +8,7 @@ import { type Brand, checkBrandFiles } from "../cards/brand.ts";
 import { overlayRequest } from "../cards/overlays.ts";
 import { cardRequest, cardWords } from "../cards/words.ts";
 import { zoomOutEvent, zoomOutSettings } from "../effects.ts";
+import { keepFailed } from "../failed.ts";
 import { screenFor, startDisplay } from "../media/display.ts";
 import { FPS, durationMs, firstFrameOfColour, startRecording, videoFrames } from "../media/recording.ts";
 import type { Integration, Session, Stage } from "../ports.ts";
@@ -56,7 +57,10 @@ export async function record({ scriptsDir, script: path, brand, out }: RecordJob
   try {
     const session = await script.open();
     try { replayed = await replay(session, { capture, viewport, scriptsDir, dir: dirname(file), brand, report }); }
-    finally { await session.close(); }
+    catch (error) {
+      await keepFailed(error, session, out, path, viewport);
+      throw error;
+    } finally { await session.close(); }
   } finally {
     display.kill();
   }

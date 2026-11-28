@@ -4,6 +4,7 @@
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { checkBrandFiles } from "../cards/brand.ts";
+import { keepFailed } from "../failed.ts";
 import { startDisplay } from "../media/display.ts";
 import type { Integration } from "../ports.ts";
 import type { Report } from "../progress.ts";
@@ -34,6 +35,9 @@ export async function check({ scriptsDir, script: path, brand, out }: RecordJob,
     try {
       await session.run(stageOf({ clock, events, timer, scriptsDir, dir: dirname(file), brand }));
       await timer.finish();
+    } catch (error) {
+      await keepFailed(error, session, out, path, script.viewport);
+      throw error;
     } finally { await session.close(); }
   } finally {
     display.kill();

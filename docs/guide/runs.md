@@ -58,7 +58,9 @@ to see that they still work. It takes about as long as the script itself, and pu
 npx flow-reel check reels/settings.reel.ts
 ```
 
-A check that fails names the step whose target is gone. Watch, wait, cancel and the history work as for any run. A
+A check that fails names the step whose target is gone, and keeps a picture of the page as it failed; the studio shows
+it on the run's page, with what the step looked for and what was there instead. A recording that fails at a step keeps
+one too. Watch, wait, cancel and the history work as for any run. A
 check takes its turn like a recording, keeps its files for as many runs as `keepRuns` says, apart from the composes,
 and is limited by `limits.record`.
 
