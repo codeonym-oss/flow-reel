@@ -2,3 +2,4 @@
 - 2026-11-28: issue GH-156 created.
 - 2026-11-28: ticket pass: decisions 001, 002, impl.md.
 - 2026-11-28: built; checked in the studio (Needs you, Made lately, What happened, the fold, the side bar's count).
+- 2026-11-28: merged in #164; done.

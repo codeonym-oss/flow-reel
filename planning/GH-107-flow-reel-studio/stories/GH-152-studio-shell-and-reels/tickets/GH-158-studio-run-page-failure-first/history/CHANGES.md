@@ -2,3 +2,4 @@
 - 2026-11-28: issue GH-158 created.
 - 2026-11-28: ticket pass: decision 001, impl.md.
 - 2026-11-28: built; checked in the studio with two failed runs of the kit.
+- 2026-11-28: merged in #165; done.

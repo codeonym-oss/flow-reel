@@ -1,3 +1,4 @@
 - 2026-11-28: drafted the story and its six tickets from the approved product mockup.
 - 2026-11-28: issue GH-152 created.
 - 2026-11-28: decision 007: Runs ships before Home.
+- 2026-11-28: every ticket merged into studio (#160 to #165); done.

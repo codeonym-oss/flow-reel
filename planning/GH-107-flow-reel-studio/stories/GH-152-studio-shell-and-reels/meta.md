@@ -3,7 +3,7 @@ kind: story
 title: The studio, by what you need
 key: GH-152
 parent: GH-107
-status: tracked
+status: done
 branch:
 tracker-url: https://github.com/codeonym-oss/flow-reel/issues/152
 mr:
