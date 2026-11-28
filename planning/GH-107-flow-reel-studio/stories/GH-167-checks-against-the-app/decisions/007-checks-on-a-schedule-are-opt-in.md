@@ -1,4 +1,4 @@
-# 006: Checks on a schedule are off until a workspace turns them on
+# 007: Checks on a schedule are off until a workspace turns them on
 
 **Date:** 2026-11-28 (asked of the person, who chose opt-in)
 

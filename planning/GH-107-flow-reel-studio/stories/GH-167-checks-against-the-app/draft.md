@@ -16,7 +16,7 @@ current and which the app has outgrown, and proposes the fix to try when a step 
 - **What the page showed** (003): a failed step, in a check or a compose, keeps a picture of the page and the
   elements near what it looked for.
 - **A fix to try** (004): the line of the script before and after, to copy to an agent; never applied by flow-reel.
-- **Checks on a schedule** (005, 006): each night or week while the studio runs, off until `flow-reel.json` turns them on.
+- **Checks on a schedule** (005, 007): each night or week while the studio runs, off until `flow-reel.json` turns them on.
 
 ## Rules every ticket keeps
 
@@ -35,4 +35,4 @@ current and which the app has outgrown, and proposes the fix to try when a step 
 4. #171 A failed step comes with a fix to try.
 5. #172 Checks every night.
 
-Decisions 001 to 006.
+Decisions 001 to 007.
