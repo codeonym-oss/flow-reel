@@ -80,7 +80,7 @@ it("rejects invalid audio before replacing a previous successful clip set", asyn
   await voiceSteps(steps, dir, adapter);
   await expect(voiceSteps(steps, dir, { voice, async synthesize(jobs) {
     jobs.forEach((job) => writeFileSync(job.file, "not a WAV"));
-  } })).rejects.toThrow(/step 0.*audio/i);
+  } })).rejects.toThrow(/step 1.*audio/i);
   expect(readFileSync(join(dir, "000.wav"))).toEqual(WAV);
   expect(readdirSync(dir)).toEqual(["000.wav"]);
 });

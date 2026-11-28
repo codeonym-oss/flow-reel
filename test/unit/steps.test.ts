@@ -86,9 +86,9 @@ it("names the failing step and keeps its cause", async () => {
   const cause = new Error("no such button");
   timer.comment("Save.");
   const error = await timer.action(async () => { throw cause; }).catch((e: Error) => e);
-  expect(error).toMatchObject({ message: 'step 0 ("Save.") failed: no such button', cause });
+  expect(error).toMatchObject({ message: 'step 1 ("Save.") failed: no such button', cause });
   const plain = await fake().timer.action(async () => { throw cause; }).catch((e: Error) => e);
-  expect(plain).toMatchObject({ message: "step 0 failed: no such button" });
+  expect(plain).toMatchObject({ message: "step 1 failed: no such button" });
   expect(error).toBeInstanceOf(StepFailed);
   expect((error as StepFailed).step).toEqual({ index: 0, comment: "Save." });
 });
@@ -103,7 +103,7 @@ it("warns and goes on when the app is still loading", async () => {
   timer.comment("Busy.");
   await timer.action(async () => {});
   await timer.finish();
-  expect(warnings).toEqual(Array(2).fill("step 0: the page was still loading after 10 s; going on"));
+  expect(warnings).toEqual(Array(2).fill("step 1: the page was still loading after 10 s; going on"));
   expect(timer.steps).toHaveLength(1);
 });
 
@@ -154,7 +154,7 @@ describe("speedUp (GH-61 decisions 001, 004 and 005)", () => {
     const error = await timer.speedUp(4, async () => {
       await timer.action(async () => { throw new Error("timed out"); });
     }, []).catch((e: Error) => e);
-    expect(error).toMatchObject({ message: 'step 0 ("Wait.") failed: timed out' });
+    expect(error).toMatchObject({ message: 'step 1 ("Wait.") failed: timed out' });
     expect(() => timer.comment("Next.")).not.toThrow();
   });
 });
@@ -211,7 +211,7 @@ describe("skip (GH-62 decisions 002 and 004)", () => {
     const error = await timer.skip(async () => {
       await timer.action(async () => { throw new Error("timed out"); });
     }, undefined, []).catch((e: Error) => e);
-    expect(error).toMatchObject({ message: 'step 0 ("Build.") failed: timed out' });
+    expect(error).toMatchObject({ message: 'step 1 ("Build.") failed: timed out' });
   });
 });
 

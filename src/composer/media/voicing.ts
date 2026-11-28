@@ -48,7 +48,7 @@ function clipMetadata(job: ClipRequest, audioDir: string) {
       sha256: sha256(readFileSync(job.file)),
     };
   } catch (error) {
-    throw new Error(`step ${job.index} audio is invalid: ${(error as Error).message}`, { cause: error });
+    throw new Error(`step ${job.index + 1} audio is invalid: ${(error as Error).message}`, { cause: error });
   }
 }
 
