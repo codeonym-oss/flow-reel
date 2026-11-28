@@ -6,7 +6,7 @@ import { isGoing, send, usePolled, when } from "./data.ts";
 import { useProject } from "./project.ts";
 import { reelUrl } from "./reel.tsx";
 import { OpenScript, ReelPage } from "./script.tsx";
-import { groupReels, type ReelItem } from "./reels.ts";
+import { checkedAt, groupReels, type ReelItem } from "./reels.ts";
 
 const key = ({ workspace, script }: ReelItem) => `${workspace.id}/${script.name}`;
 const length = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.round(ms / 1000) % 60).padStart(2, "0")}`;
@@ -24,10 +24,10 @@ function List({ toast }: { toast: (text: string) => void }) {
   const { needYou, others, noReel } = groupReels(view.data ?? []);
   const all = [...needYou, ...others, ...noReel];
   const many = (view.data?.length ?? 0) > 1;
-  const compose = async (items: ReelItem[]) => {
+  const compose = async (items: ReelItem[], kind?: "check") => {
     setBusy(true);
     for (const { workspace, script } of items) {
-      try { toast(`${(await send<StartedRun>("/api/runs", { workspace: workspace.id, name: script.name })).id} started.`); }
+      try { toast(`${(await send<StartedRun>("/api/runs", { workspace: workspace.id, name: script.name, ...(kind ? { kind } : {}) })).id} started.`); }
       catch (error) { toast(`${script.name}: ${(error as Error).message}`); }
     }
     setPicked(new Set());
@@ -48,6 +48,9 @@ function List({ toast }: { toast: (text: string) => void }) {
         {view.data && <span class="sub">{others.length + needYou.filter(({ script }) => script.reel).length} made · {needYou.length} need you</span>}
         <span class="sp" />
         <OpenScript toast={toast} />
+        {picked.size === 0 && all.some(({ script }) => script.reel) &&
+          <button class="btn" disabled={busy} title="Each reel's steps in the app, with no voice or video, one at a time"
+            onClick={() => compose(all.filter(({ script }) => script.reel), "check")}>Check all now</button>}
         {picked.size > 0 && <>
           <button class="btn" onClick={() => setPicked(new Set())}>Clear</button>
           <button class="btn primary" disabled={busy} onClick={() => compose(all.filter((item) => picked.has(key(item))))}>
@@ -76,8 +79,11 @@ export function Card({ item: { workspace, script, why }, many, picked = false, p
   const last = script.runs[0];
   const page = `/reels/${workspace.slug}/${script.name}`;
   const going = last && isGoing(last) ? last : undefined;
+  const checking = script.check && isGoing(script.check) ? script.check : undefined;
+  const checked = checkedAt(script);
   const action = going ? <a class="btn sm" href={`/run/${going.id}`}>Watch the run</a>
-    : typeof why === "object" ? <a class="btn sm primary" href={`/run/${last!.id}`}>See why</a>
+    : checking ? <a class="btn sm" href={`/run/${checking.id}`}>Watch the check</a>
+    : typeof why === "object" ? <a class="btn sm primary" href={`/run/${"app" in why ? why.check.id : last!.id}`}>See why</a>
     : why === "changed" ? <button class="btn sm primary" disabled={busy} onClick={compose}>Recompose</button>
     : <a class="btn sm" href={page}>Watch</a>;
   return (
@@ -90,9 +96,12 @@ export function Card({ item: { workspace, script, why }, many, picked = false, p
       <div class="body">
         <div class="row"><h3><a href={page}>{script.name}</a></h3>{many && <span class="faint small">{workspace.title}</span>}</div>
         {going ? <span class={`st ${going.waiting ? "waiting" : "running"}`}>{going.waiting ? "waiting its turn" : `composing · ${going.phase ?? "starting"}`}</span>
+          : checking ? <span class="st running">checking against the app</span>
+          : typeof why === "object" && "app" in why ? <span class="st changed clip" title={why.app}>App changed: {why.app}</span>
           : typeof why === "object" ? <span class="st failed clip" title={why.failed}>Last run failed: {why.failed}</span>
           : why === "changed" ? <span class="st changed">Script changed since this reel</span>
-          : <span class="faint small">{reel ? `made ${when(reel.at)} · ${reel.steps === 1 ? "1 step" : `${reel.steps} steps`}` : ""}</span>}
+          : why === "unchecked" ? <span class="st stopped">Not checked since {checked ? when(checked) : "it was made"}</span>
+          : <span class="faint small">{reel ? `${why === "current" ? "Current · " : ""}${checked && checked !== reel.at ? `checked ${when(checked)}` : `made ${when(reel.at)}`}` : ""}</span>}
         <div class="row">{action}</div>
       </div>
     </div>

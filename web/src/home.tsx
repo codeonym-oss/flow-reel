@@ -83,6 +83,12 @@ function NeedRow({ need, many, titles, busy, compose, toast, refresh }: {
       {run.resume ? <button class="btn sm primary" disabled={working} onClick={() => resume(run)}>Resume from {run.resume}</button>
         : <a class="btn sm primary" href={`/run/${run.id}`}>See why</a>}</div>;
   }
+  if (need.kind === "app") {
+    const { run } = need;
+    return <div class="need"><span class="st changed">App changed</span>
+      <span class="what"><a href={page}>{item.script.name}</a>{where(item.workspace.id)}<span class="why clip" title={run.why}>{run.why?.split("\n")[0]}</span></span>
+      <a class="btn sm primary" href={`/run/${run.id}`}>See why</a></div>;
+  }
   return <div class="need"><span class="st changed">Changed</span>
     <span class="what"><a href={page}>{item.script.name}</a>{where(item.workspace.id)}<span class="faint small">its script changed since the reel</span></span>
     <button class="btn sm primary" disabled={busy} onClick={() => compose(item.workspace.id, item.script.name)}>Recompose</button></div>;

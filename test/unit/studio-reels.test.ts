@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunView, ScriptView, ScriptsView } from "../../src/studio/api.ts";
-import { groupReels } from "../../web/src/reels.ts";
+import { checkedAt, groupReels, stateOf } from "../../web/src/reels.ts";
 
 const workspace = { id: "w", slug: "shop", title: "Shop", root: "/shop", scripts: "reels" };
 const reel = (at: string, changed = false) => ({ steps: 1, comments: 0, sounds: 0, effects: 0, cards: 0, ms: 1000, at, changed });
@@ -28,5 +28,41 @@ describe("the Reels page's groups", () => {
   it("doesn't ask for a changed script that is being composed again", () => {
     const views = [{ workspace, scripts: [script("a", { reel: reel("2026-11-01T00:00:00Z", true), runs: [run("running", "2026-11-28T00:00:00Z")] })] }];
     expect(names(groupReels(views).others)).toEqual(["a"]);
+  });
+});
+
+describe("a reel's state from its checks (GH-169)", () => {
+  const now = Date.parse("2026-11-28T12:00:00Z");
+  const check = (state: RunView["state"], startedAt: string, why?: string): RunView =>
+    ({ ...run(state, startedAt, why), kind: "check", ...(state === "done" ? { endedAt: startedAt } : {}) });
+  const made = reel("2026-11-25T00:00:00Z");
+
+  it("is current for 7 days after its reel, then not checked", () => {
+    expect(stateOf(script("a", { reel: made }), now)).toBe("current");
+    expect(stateOf(script("a", { reel: reel("2026-11-20T00:00:00Z") }), now)).toBe("unchecked");
+    expect(checkedAt(script("a", { reel: made }))).toBe(made.at);
+  });
+
+  it("stays current while its checks work", () => {
+    const old = script("a", { reel: reel("2026-11-01T00:00:00Z"), check: check("done", "2026-11-27T02:00:00Z") });
+    expect(stateOf(old, now)).toBe("current");
+    expect(checkedAt(old)).toBe("2026-11-27T02:00:00Z");
+  });
+
+  it("says the app changed when its last check after the reel failed, and needs you", () => {
+    const broken = script("a", { reel: made, check: check("failed", "2026-11-27T02:00:00Z", "step 2 (\"Save it.\") failed: timeout\nmore") });
+    expect(stateOf(broken, now)).toMatchObject({ app: "step 2 (\"Save it.\") failed: timeout" });
+    expect(names(groupReels([{ workspace, scripts: [broken] }], now).needYou)).toEqual(["a"]);
+  });
+
+  it("forgets a check from before its reel, and a check doesn't count as a failed compose", () => {
+    expect(stateOf(script("a", { reel: made, check: check("failed", "2026-11-24T00:00:00Z", "gone") }), now)).toBe("current");
+    expect(stateOf(script("a", { reel: made, runs: [run("done", "2026-11-25T00:00:00Z")] }), now)).toBe("current");
+  });
+
+  it("a changed script or a failed compose wins over its checks", () => {
+    const failing = check("failed", "2026-11-27T00:00:00Z", "gone");
+    expect(stateOf(script("a", { reel: reel("2026-11-25T00:00:00Z", true), check: failing }), now)).toBe("changed");
+    expect(stateOf(script("a", { reel: made, check: failing, runs: [run("failed", "2026-11-28T00:00:00Z", "no")] }), now)).toEqual({ failed: "no" });
   });
 });

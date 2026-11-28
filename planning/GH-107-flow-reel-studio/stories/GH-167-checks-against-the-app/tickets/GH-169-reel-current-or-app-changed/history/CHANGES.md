@@ -1,2 +1,3 @@
 - 2026-11-28: drafted by the story's global pass.
 - 2026-11-28: tracked as #169.
+- 2026-11-28: ticket pass: decisions 001 (state in the page), 002 (started like a compose); impl.md; built.
