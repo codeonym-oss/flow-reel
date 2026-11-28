@@ -6,7 +6,8 @@ import { isAbsolute, join } from "node:path";
 import { type KnownWorkspace, knownWorkspaces, localSlug, rememberWorkspace } from "../host/data.ts";
 import { sha256Text } from "../host/files.ts";
 import { readRunIn } from "../host/run-folder.ts";
-import { trackedRuns } from "../host/tracker.ts";
+import { reelOf } from "../host/score.ts";
+import { type Tracked, trackedRuns } from "../host/tracker.ts";
 import { readConfig } from "../workspace/config.ts";
 import { type Workspace, type WorkspaceScript, findScript, listScripts, reelFolder, workspaceAt } from "../workspace/workspace.ts";
 import type { OpenedScript, ReelCounts, ScriptSource, ScriptsView, ScriptView } from "./api.ts";
@@ -49,14 +50,25 @@ function counts(reel: string): (ReelCounts & { at: string; script: string }) | u
     at: statSync(join(reel, "manifest.json")).mtime.toISOString(), script: manifest.script.sha256 };
 }
 
+/** The finished run of this script that ran it as it was at `sha256`, newest first. */
+function madeBy(tracked: Tracked[], name: string, sha256: string): { tracked: Tracked; run: NonNullable<ReturnType<typeof readRunIn>> } | undefined {
+  for (const one of tracked) {
+    const run = one.state.state === "done" ? readRunIn(one.dir) : undefined;
+    if (run?.request.script.name === name && run.request.script.sha256 === sha256) return { tracked: one, run };
+  }
+  return undefined;
+}
+
 export async function scripts(data: string, id: string, onSave: Pick<OnSave, "isOn" | "failure">): Promise<ScriptsView> {
   const { known, workspace } = workspaceOf(data, id);
   const tracked = trackedRuns(data, id);
   const list = await Promise.all(listScripts(workspace).map(async (script): Promise<ScriptView> => {
     const reel = counts(reelFolder(workspace, script));
     const runs = await Promise.all(tracked.filter((run) => run.script === script.name).slice(0, 5).map((run) => view(known, run)));
+    const made = reel && madeBy(tracked, script.name, reel.script);
     return { name: script.name, path: script.path, ...(reel ? { reel: { steps: reel.steps, comments: reel.comments, sounds: reel.sounds,
-      effects: reel.effects, cards: reel.cards, ms: reel.ms, at: reel.at } } : {}), runs, onSave: onSave.isOn(script.file),
+      effects: reel.effects, cards: reel.cards, ms: reel.ms, at: reel.at, changed: reel.script !== sha256Text(readFileSync(script.file, "utf8")),
+      ...(made && reelOf(made.tracked.dir) ? { run: `${localSlug(known)}/${made.tracked.number}` } : {}) } } : {}), runs, onSave: onSave.isOn(script.file),
       ...(onSave.failure(script.file) ? { onSaveFailed: onSave.failure(script.file) } : {}) };
   }));
   const { workspace: identity, scripts: folder } = workspace.config;
@@ -94,16 +106,12 @@ export function source(data: string, id: string, name: string): ScriptSource {
   if (!reel) return { ...base, changed: [], noReel: true };
   if (reel.script === sha256Text(text)) return { ...base, changed: [] };
   // The run that made the reel copied the script as it was then.
-  for (const { dir, state } of trackedRuns(data, id)) {
-    const run = state.state === "done" ? readRunIn(dir) : undefined;
-    if (run?.request.script.name !== name || run.request.script.sha256 !== reel.script) continue;
-    const copy = join(dir, "scripts", run.request.script.path);
-    if (!existsSync(copy)) break;
-    const before = readFileSync(copy, "utf8").split(/\r?\n/);
-    if (before.length > LONGEST_DIFF || lines.length > LONGEST_DIFF) break;
-    return { ...base, changed: changedLines(before, lines) };
-  }
-  return { ...base, changed: "unknown" };
+  const made = madeBy(trackedRuns(data, id), name, reel.script);
+  const copy = made && join(made.tracked.dir, "scripts", made.run.request.script.path);
+  if (!copy || !existsSync(copy)) return { ...base, changed: "unknown" };
+  const before = readFileSync(copy, "utf8").split(/\r?\n/);
+  if (before.length > LONGEST_DIFF || lines.length > LONGEST_DIFF) return { ...base, changed: "unknown" };
+  return { ...base, changed: changedLines(before, lines) };
 }
 
 /** Opens a script by its full path (decision 005): its workspace is remembered, as `compose` does. */
@@ -114,4 +122,12 @@ export function openScript(data: string, path: string): OpenedScript {
   try { found = findScript(file); } catch (error) { throw new Refused(400, (error as Error).message); }
   const known = rememberWorkspace(data, found.workspace);
   return { workspace: known.id, slug: localSlug(known), name: found.script.name };
+}
+
+/** The scripts and reels of one workspace, or of every workspace whose folder is still there (GH-154 decision 002). */
+export async function reels(data: string, id: string | undefined, onSave: Pick<OnSave, "isOn" | "failure">): Promise<ScriptsView[]> {
+  if (id) return [await scripts(data, id, onSave)];
+  const all = await Promise.all(knownWorkspaces(data).map((known) => scripts(data, known.id, onSave)
+    .catch((error: Error) => { if (error instanceof Refused) return undefined; throw error; })));
+  return all.filter((one) => one !== undefined);
 }

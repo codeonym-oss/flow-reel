@@ -18,8 +18,8 @@ A reel is found through its script on the Scripts screen, and nothing says which
 - Editing a script moves its reel to "Need you" as "Script changed" on the next load.
 - A failed run moves its script's reel to "Need you" with the run's reason.
 - Recomposing two reels starts two runs, the second waiting its turn.
-- The Scripts screen's list is gone; nothing it could do is lost.
+- The Reel screen's list of reels is replaced by this page; the Scripts screen stays until GH-155 (decision 003).
 
-## For the ticket pass
+## Settled in the ticket pass
 
-- Where the card's still comes from: a step picture of the reel's run, or a frame of the video.
+- The still is the reel's own video (decision 001); one list for the chosen project or all (decision 002).

@@ -21,7 +21,7 @@ import { runState } from "../host/owner.ts";
 import { reelFile, reelOf, scoreOf, stepPicture } from "../host/score.ts";
 import { type FoundRun, findRun, followRun, liveRun, logTail } from "./live.ts";
 import { OnSave } from "./on-save.ts";
-import { openScript, scriptOf, scripts, source, workspaceOf } from "./scripts.ts";
+import { openScript, reels, scriptOf, scripts, source, workspaceOf } from "./scripts.ts";
 import { Refused, addWorkspace, clean, cleanPreview, runs, today, workspaces } from "./workspaces.ts";
 
 const TYPES: Record<string, string> = {
@@ -169,6 +169,7 @@ async function api(request: IncomingMessage, url: URL, { data, version, onSave, 
       return addWorkspace(data, { path: text(asked?.path, "path"), ...(asked?.init ? { init: { title: text(title, "title") } } : {}) });
     }
     case "GET /api/scripts": return scripts(data, text(url.searchParams.get("workspace"), "workspace"), onSave);
+    case "GET /api/reels": return reels(data, url.searchParams.get("workspace") || undefined, onSave);
     case "GET /api/script":
       return source(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"));
     case "POST /api/scripts/open": return openScript(data, text((await body(request) as { path?: unknown })?.path, "path"));

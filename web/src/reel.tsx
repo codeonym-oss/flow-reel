@@ -1,7 +1,8 @@
 // The Reel screen (GH-140): a run's own reel, played with its score, transcript, files and numbers (decisions 001 to 004).
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ReelView, RunView } from "../../src/studio/api.ts";
-import { size, usePolled, when } from "./data.ts";
+import type { ReelView } from "../../src/studio/api.ts";
+import { size } from "./data.ts";
+import { Reels } from "./reels.tsx";
 import { ScoreView, clock, withPictures } from "./score.tsx";
 
 const SPEEDS = [0.5, 1, 1.5, 2];
@@ -9,29 +10,9 @@ const SKIP_MS = 5000;
 
 export function Reel({ rest, toast }: { rest: string[]; toast: (text: string) => void }) {
   const id = rest.join("/");
-  return id ? <Replay key={id} id={id} toast={toast} /> : <Reels />;
+  return id ? <Replay key={id} id={id} toast={toast} /> : <Reels toast={toast} />;
 }
 
-/** Without a run in the path: the runs that made a reel and still have it. */
-function Reels() {
-  const runs = usePolled<RunView[]>("/api/runs");
-  const made = runs.data?.filter((run) => run.state === "done" && run.files) ?? [];
-  return (
-    <section class="screen" aria-labelledby="screen-title">
-      <div class="hd"><h1 id="screen-title">Reel</h1><span class="sub">Pick a reel to play</span></div>
-      {runs.data && !made.length && <div class="empty">No reels yet: a run that finishes makes one. Start one from <a href="/scripts">Scripts</a>.</div>}
-      {made.length > 0 && (
-        <div class="card choose">
-          <span class="label">Reels</span>
-          <ul>{made.map((run) => (
-            <li key={`${run.workspace}/${run.id}`} class="runline">
-              <a href={`/reel/${run.id}`}>{run.script}.reel <span class="faint">{run.id}</span></a>
-              <span class="faint mono">{when(run.endedAt ?? run.startedAt)}</span>
-            </li>))}</ul>
-        </div>)}
-    </section>
-  );
-}
 
 const url = (id: string, path: string) => `/api/reel-file?run=${encodeURIComponent(id)}&path=${encodeURIComponent(path)}`;
 
