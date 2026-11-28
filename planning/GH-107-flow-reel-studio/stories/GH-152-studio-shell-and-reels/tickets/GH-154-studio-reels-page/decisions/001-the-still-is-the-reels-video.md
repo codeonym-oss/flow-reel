@@ -7,3 +7,5 @@
 offers Recompose instead of Watch.
 
 - **Why:** no new file route, and the still is what the reel looks like, not a step picture of the recording.
+
+**Changed by GH-155 decision 001:** the still and Watch use the reel in the output folder, so every card has both.

@@ -1,4 +1,5 @@
 // Watching a run in the studio (GH-137): a run by its id, its socket of entries and state, cancel, resume and its log.
+import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -13,7 +14,7 @@ import { findRun, logTail } from "../../src/studio/live.ts";
 import { cookieName } from "../../src/studio/locks.ts";
 import { startStudio } from "../../src/studio/server.ts";
 import { findWorkspace } from "../../src/workspace/workspace.ts";
-import { folder, project, startRun } from "./runs.ts";
+import { CONFIG, folder, project, startRun } from "./runs.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -182,33 +183,41 @@ describe("a run in the studio", () => {
     } finally { await studio.close(); }
   });
 
-  it("answers its own reel, and serves only the manifest's files, in byte ranges (GH-140)", async () => {
-    const { data, run } = await setUp();
+  it("answers a script's reel by its name, checks it, and serves only the manifest's files, in byte ranges (GH-155)", async () => {
+    const { data, root } = await setUp();
     const studio = await studioOn(data);
     const get = (path: string, range?: string) => fetch(`http://127.0.0.1:${studio.port}${path}`,
       { headers: { cookie: `${cookieName(studio.port)}=${KEY}`, ...(range ? { range } : {}) } });
+    const at = `workspace=${CONFIG.workspace.id}&name=a`;
     try {
-      expect((await call(studio.port, "/api/reel?run=shop/1")).status).toBe(404);
-      const reel = join(run.dir, "reel");
-      mkdirSync(reel);
+      expect((await call(studio.port, `/api/reel?${at}`)).status).toBe(404);
+      const reel = join(root, "reels/out/a.reel");
+      mkdirSync(reel, { recursive: true });
       writeFileSync(join(reel, "video.mp4"), "0123456789");
       writeFileSync(join(reel, "secret.txt"), "no");
-      writeFileSync(join(reel, "manifest.json"), JSON.stringify({ files: [{ path: "video.mp4", bytes: 10, sha256: "x" }] }));
+      writeFileSync(join(reel, "manifest.json"), JSON.stringify({ version: 1, script: { file: "a.reel.ts", sha256: "0".repeat(64) }, composer: { version: "0.7.0", platform: "linux/amd64" }, integration: "playwright",
+        files: [{ path: "video.mp4", bytes: 10, sha256: createHash("sha256").update("0123456789").digest("hex") }] }));
       writeFileSync(join(reel, "transcript.json"), JSON.stringify({ video: { durationMs: 4000 }, voice: { adapter: "openai", voice: "nova" },
         steps: [{ index: 0, comment: "Look.", startMs: 100.4, actionEndMs: 900, endMs: 3000 }] }));
       writeFileSync(join(reel, "events.json"), JSON.stringify({ events: [{ t: 400, type: "sound", name: "open" }] }));
-      expect((await call(studio.port, "/api/reel?run=shop/1")).body).toEqual({ durationMs: 4000,
+      expect((await call(studio.port, `/api/reel?${at}`)).body).toEqual({ durationMs: 4000,
         steps: [{ index: 0, comment: "Look.", startMs: 100, endMs: 3000, picture: false }], marks: [{ lane: "sounds", t: 400, label: "open" }],
         folder: reel, files: [{ path: "video.mp4", bytes: 10 }], bytes: 10, voice: "openai · nova" });
-      const whole = await get("/api/reel-file?run=shop/1&path=video.mp4");
+      const whole = await get(`/api/reel-file?${at}&path=video.mp4`);
       expect([whole.status, whole.headers.get("content-type"), whole.headers.get("accept-ranges"), await whole.text()]).toEqual([200, "video/mp4", "bytes", "0123456789"]);
-      const part = await get("/api/reel-file?run=shop/1&path=video.mp4", "bytes=2-5");
+      const part = await get(`/api/reel-file?${at}&path=video.mp4`, "bytes=2-5");
       expect([part.status, part.headers.get("content-range"), await part.text()]).toEqual([206, "bytes 2-5/10", "2345"]);
-      const tail = await get("/api/reel-file?run=shop/1&path=video.mp4", "bytes=-3");
+      const tail = await get(`/api/reel-file?${at}&path=video.mp4`, "bytes=-3");
       expect([tail.status, await tail.text()]).toEqual([206, "789"]);
-      expect((await get("/api/reel-file?run=shop/1&path=video.mp4", "bytes=20-")).status).toBe(416);
-      expect((await get("/api/reel-file?run=shop/1&path=secret.txt")).status).toBe(404);
-      expect((await get("/api/reel-file?run=shop/1&path=../journal.jsonl")).status).toBe(404);
+      expect((await get(`/api/reel-file?${at}&path=video.mp4`, "bytes=20-")).status).toBe(416);
+      expect((await get(`/api/reel-file?${at}&path=secret.txt`)).status).toBe(404);
+      expect((await get(`/api/reel-file?${at}&path=../../a.reel.ts`)).status).toBe(404);
+      expect((await call(studio.port, `/api/reel/check?${at}`)).body).toEqual({ errors: [], differences: ["events.json is not in the manifest",
+        "secret.txt is not in the manifest", "transcript.json is not in the manifest"] });
+      writeFileSync(join(reel, "video.mp4"), "tampered!!");
+      expect((await call(studio.port, `/api/reel/check?${at}`)).body).toEqual({ errors: [],
+        differences: ["events.json is not in the manifest", "secret.txt is not in the manifest", "transcript.json is not in the manifest",
+          "video.mp4 changed"] });
     } finally { await studio.close(); }
   });
 });

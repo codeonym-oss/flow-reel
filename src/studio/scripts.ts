@@ -6,11 +6,12 @@ import { isAbsolute, join } from "node:path";
 import { type KnownWorkspace, knownWorkspaces, localSlug, rememberWorkspace } from "../host/data.ts";
 import { sha256Text } from "../host/files.ts";
 import { readRunIn } from "../host/run-folder.ts";
-import { reelOf } from "../host/score.ts";
+import { reelFile, reelOf } from "../host/score.ts";
+import { verifyReel } from "../reel.ts";
 import { type Tracked, trackedRuns } from "../host/tracker.ts";
 import { readConfig } from "../workspace/config.ts";
 import { type Workspace, type WorkspaceScript, findScript, listScripts, reelFolder, workspaceAt } from "../workspace/workspace.ts";
-import type { OpenedScript, ReelCounts, ScriptSource, ScriptsView, ScriptView } from "./api.ts";
+import type { OpenedScript, ReelCheck, ReelCounts, ReelView, ScriptSource, ScriptsView, ScriptView } from "./api.ts";
 import type { OnSave } from "./on-save.ts";
 import { Refused, view } from "./workspaces.ts";
 
@@ -65,10 +66,9 @@ export async function scripts(data: string, id: string, onSave: Pick<OnSave, "is
   const list = await Promise.all(listScripts(workspace).map(async (script): Promise<ScriptView> => {
     const reel = counts(reelFolder(workspace, script));
     const runs = await Promise.all(tracked.filter((run) => run.script === script.name).slice(0, 5).map((run) => view(known, run)));
-    const made = reel && madeBy(tracked, script.name, reel.script);
     return { name: script.name, path: script.path, ...(reel ? { reel: { steps: reel.steps, comments: reel.comments, sounds: reel.sounds,
-      effects: reel.effects, cards: reel.cards, ms: reel.ms, at: reel.at, changed: reel.script !== sha256Text(readFileSync(script.file, "utf8")),
-      ...(made && reelOf(made.tracked.dir) ? { run: `${localSlug(known)}/${made.tracked.number}` } : {}) } } : {}), runs, onSave: onSave.isOn(script.file),
+      effects: reel.effects, cards: reel.cards, ms: reel.ms, at: reel.at, changed: reel.script !== sha256Text(readFileSync(script.file, "utf8")) } } : {}),
+      runs, onSave: onSave.isOn(script.file),
       ...(onSave.failure(script.file) ? { onSaveFailed: onSave.failure(script.file) } : {}) };
   }));
   const { workspace: identity, scripts: folder } = workspace.config;
@@ -130,4 +130,30 @@ export async function reels(data: string, id: string | undefined, onSave: Pick<O
   const all = await Promise.all(knownWorkspaces(data).map((known) => scripts(data, known.id, onSave)
     .catch((error: Error) => { if (error instanceof Refused) return undefined; throw error; })));
   return all.filter((one) => one !== undefined);
+}
+
+/** A script's reel folder in the project's output folder (GH-155 decision 001). */
+function reelFolderOf(data: string, id: string, name: string) {
+  const { known, workspace } = workspaceOf(data, id);
+  return { known, dir: reelFolder(workspace, scriptOf(workspace, name)) };
+}
+
+export function reelView(data: string, id: string, name: string): ReelView {
+  const { known, dir } = reelFolderOf(data, id, name);
+  const sha256 = counts(dir)?.script;
+  const made = sha256 ? madeBy(trackedRuns(data, id), name, sha256) : undefined;
+  const reel = reelOf(dir, made?.tracked.dir);
+  if (!reel) throw new Refused(404, `${name} has no reel yet`);
+  return { ...reel, ...(made && reel.steps.some(({ picture }) => picture) ? { run: `${localSlug(known)}/${made.tracked.number}` } : {}) };
+}
+
+export function reelFileOf(data: string, id: string, name: string, path: string): string {
+  const file = reelFile(reelFolderOf(data, id, name).dir, path);
+  if (!file) throw new Refused(404, `${name}'s reel has no ${path}`);
+  return file;
+}
+
+export function checkReel(data: string, id: string, name: string): ReelCheck {
+  const { errors, differences } = verifyReel(reelFolderOf(data, id, name).dir);
+  return { errors, differences };
 }

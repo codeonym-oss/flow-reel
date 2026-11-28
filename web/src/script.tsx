@@ -1,0 +1,185 @@
+// A reel's page (GH-155): Watch the reel, its Script (the source with the lines changed since the reel, Run again on
+// save, the last runs), and its Files checked against the manifest. A script with no reel yet opens on its Script.
+import { useEffect, useState } from "preact/hooks";
+import type { OpenedScript, ReelCheck, ReelView, ScriptSource, ScriptsView, ScriptView, StartedRun, WorkspaceView } from "../../src/studio/api.ts";
+import { isGoing, send, shown, size, usePolled, when } from "./data.ts";
+import { Replay, reelUrl } from "./reel.tsx";
+import { navigate } from "./route.ts";
+
+type Tab = "watch" | "script" | "files";
+const TABS: Record<Tab, string> = { watch: "Watch", script: "Script", files: "Files" };
+const length = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.round(ms / 1000) % 60).padStart(2, "0")}`;
+
+export function ReelPage({ slug, name, toast }: { slug: string; name: string; toast: (text: string) => void }) {
+  const list = usePolled<WorkspaceView[]>("/api/workspaces");
+  const workspace = list.data?.filter((one) => one.slug === slug).sort((a, b) => Number(a.missing) - Number(b.missing))[0];
+  if (list.error && !list.data) return <section class="screen"><div class="problem" role="alert">{list.error}</div></section>;
+  if (!list.data) return null;
+  if (!workspace || workspace.missing) {
+    return <section class="screen"><div class="problem" role="alert">{workspace ? `${workspace.title}'s folder is gone: ${workspace.root}` : `There is no project ${slug} on this computer.`} <a href="/reels">All reels</a></div></section>;
+  }
+  return <Page key={`${workspace.id}/${name}`} workspace={workspace} name={name} toast={toast} />;
+}
+
+function Page({ workspace, name, toast }: { workspace: WorkspaceView; name: string; toast: (text: string) => void }) {
+  const view = usePolled<ScriptsView>(`/api/scripts?workspace=${workspace.id}`);
+  const script = view.data?.scripts.find((one) => one.name === name);
+  const [tab, setTab] = useState<Tab>();
+  const [starting, setStarting] = useState(false);
+  if (view.error && !view.data) return <section class="screen"><div class="problem" role="alert">{view.error}</div></section>;
+  if (!view.data) return null;
+  if (!script) return <section class="screen"><div class="problem" role="alert">{workspace.title} has no script {name}. <a href="/reels">All reels</a></div></section>;
+  const shownTab: Tab = script.reel ? tab ?? "watch" : "script";
+  const last = script.runs[0];
+  const going = last && isGoing(last) ? last : undefined;
+  const run = async () => {
+    setStarting(true);
+    try { toast(`${(await send<StartedRun>("/api/runs", { workspace: workspace.id, name })).id} started.`); view.refresh(); }
+    catch (error) { toast((error as Error).message); }
+    setStarting(false);
+  };
+  return (
+    <section class="screen" aria-labelledby="screen-title">
+      <div class="hd">
+        <h1 id="screen-title">{name}</h1>
+        <span class="sub">{workspace.title}{script.reel ? ` · ${length(script.reel.ms)} · made ${when(script.reel.at)}` : " · no reel yet"}</span>
+        {last?.state === "failed" ? <a class="st failed" href={`/run/${last.id}`}>Last run failed</a>
+          : script.reel?.changed ? <span class="st changed">Script changed since this reel</span> : null}
+        <span class="sp" />
+        {going ? <a class="btn primary" href={`/run/${going.id}`}>Watch the run</a>
+          : <button class={`btn ${script.reel && !script.reel.changed ? "" : "primary"}`} disabled={starting} onClick={run}>
+            {starting ? "Starting…" : script.reel ? "Recompose" : "Make the reel"}</button>}
+      </div>
+      {starting && <p class="faint small">The first run on this computer pulls the composer's image: it can take minutes.</p>}
+      <div class="pagetabs" role="tablist" aria-label={`${name}, its reel`}>
+        {(Object.keys(TABS) as Tab[]).filter((one) => script.reel || one === "script").map((one) => (
+          <button role="tab" id={`tab-${one}`} aria-selected={one === shownTab} aria-controls="tab-panel" onClick={() => setTab(one)}>{TABS[one]}</button>
+        ))}
+      </div>
+      <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${shownTab}`} class="tabpanel">
+        {shownTab === "watch" ? <Replay workspace={workspace.id} name={name} />
+          : shownTab === "script" ? <ScriptTab id={workspace.id} script={script} toast={toast} refresh={view.refresh} />
+          : <Files workspace={workspace.id} name={name} toast={toast} />}
+      </div>
+    </section>
+  );
+}
+
+function ScriptTab({ id, script, toast, refresh }: { id: string; script: ScriptView; toast: (text: string) => void; refresh: () => void }) {
+  const flip = async () => {
+    try {
+      const { on } = await send<{ on: boolean }>("/api/on-save", { workspace: id, name: script.name, on: !script.onSave });
+      if (on) toast(`Run again on save is on for ${script.path}.`);
+      refresh();
+    } catch (error) { toast((error as Error).message); }
+  };
+  return (
+    <div class="sel">
+      <div class="card actions">
+        <div class="toggle">
+          <button class="sw" role="switch" aria-checked={script.onSave ? "true" : "false"} aria-labelledby="onsave-label" onClick={flip} />
+          <span id="onsave-label"><b>Run again on save</b><br />
+            <span class="muted small">{script.onSave
+              ? `On. Saving ${script.path} starts a run; if one is going on, the new one waits for it.`
+              : "Off. When on, every save of this file repeats the script's real actions in your app."}</span>
+            {script.onSaveFailed && <><br /><span class="why small">The last one couldn't start: {script.onSaveFailed}</span></>}
+          </span>
+        </div>
+        {script.runs.length > 0 && <div class="runs">
+          <span class="label">Last runs</span>
+          {script.runs.map((one) => (
+            <a key={one.id} class="runline" href={`/run/${one.id}`}>
+              <span class={`st ${shown(one)}`}>{one.id}</span><span class="faint mono">{when(one.startedAt)}</span>
+            </a>
+          ))}
+        </div>}
+      </div>
+      <Source id={id} name={script.name} />
+    </div>
+  );
+}
+
+function Source({ id, name }: { id: string; name: string }) {
+  const [source, setSource] = useState<ScriptSource | { error: string }>();
+  const polled = usePolled<ScriptSource>(`/api/script?workspace=${id}&name=${encodeURIComponent(name)}`);
+  useEffect(() => { if (polled.data) setSource(polled.data); else if (polled.error) setSource({ error: polled.error }); }, [polled.data, polled.error]);
+  if (!source) return null;
+  if ("error" in source) return <div class="problem" role="alert">{source.error}</div>;
+  const changed = new Set(source.changed === "unknown" ? [] : source.changed);
+  return (
+    <div class="card src">
+      <div class="src-hd">
+        <span class="mono small">{source.path}</span>
+        <span class="sp" />
+        <span class="faint small">{source.noReel ? "no reel to compare with"
+          : source.changed === "unknown" ? "changed since its reel (that run's files were cleaned)"
+          : changed.size ? `${changed.size === 1 ? "1 line" : `${changed.size} lines`} changed since its reel` : "as in its reel"}</span>
+      </div>
+      <pre class="code" aria-label={`${source.path}, read only`}>
+        {source.lines.map((line, i) => <div key={i} class={changed.has(i + 1) ? "chg" : undefined}><span class="ln">{i + 1}</span><span>{line || " "}</span></div>)}
+      </pre>
+    </div>
+  );
+}
+
+/** The reel's files with their sizes, checked against the manifest when the tab opens (decision 003). */
+function Files({ workspace, name, toast }: { workspace: string; name: string; toast: (text: string) => void }) {
+  const [reel, setReel] = useState<ReelView>();
+  const [check, setCheck] = useState<ReelCheck | "checking">("checking");
+  useEffect(() => {
+    const query = `workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}`;
+    fetch(`/api/reel?${query}`).then((response) => response.ok ? response.json() as Promise<ReelView> : undefined).then(setReel, () => {});
+    fetch(`/api/reel/check?${query}`).then((response) => response.json() as Promise<ReelCheck>)
+      .then(setCheck, () => setCheck({ errors: ["the studio doesn't answer"], differences: [] }));
+  }, [workspace, name]);
+  if (!reel) return null;
+  const off = check === "checking" ? [] : check.differences;
+  const wrong = (path: string) => off.find((line) => line.startsWith(`${path} `));
+  const copy = () => navigator.clipboard?.writeText(reel.folder).then(() => toast("Copied the reel's folder."), () => toast(reel.folder));
+  return (
+    <div class="card filelist">
+      <div class="src-hd">
+        <span class="mono small clip" title={reel.folder}>{reel.folder}</span><span class="sp" />
+        <button class="btn sm" onClick={copy}>Copy the folder</button>
+      </div>
+      <div class="checkline" role="status">
+        {check === "checking" ? <span class="faint small">Checking the files against the manifest…</span>
+          : check.errors.length ? <span class="why">{check.errors.join("; ")}</span>
+          : off.length ? <span class="why">{off.length === 1 ? "1 file doesn't" : `${off.length} files don't`} match the manifest</span>
+          : <span class="st done">Every file matches the manifest</span>}
+      </div>
+      {reel.files.map((file) => (
+        <div class="row" key={file.path}>
+          <a href={reelUrl(workspace, name, file.path)} download={file.path.split("/").at(-1)}>{file.path}</a>
+          {wrong(file.path) && <span class="why">{wrong(file.path)!.slice(file.path.length + 1)}</span>}
+          <span class="sp" /><span class="faint mono">{size(file.bytes)}</span>
+        </div>
+      ))}
+      {off.filter((line) => !reel.files.some((file) => line.startsWith(`${file.path} `))).map((line) => <div class="row why" key={line}>{line}</div>)}
+    </div>
+  );
+}
+
+/** Opens a script by its full path, as an agent's message names it. */
+export function OpenScript({ toast }: { toast: (text: string) => void }) {
+  const [path, setPath] = useState("");
+  const [busy, setBusy] = useState(false);
+  const open = async (event: Event) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const opened = await send<OpenedScript>("/api/scripts/open", { path: path.trim() });
+      setPath("");
+      navigate(`/reels/${opened.slug}/${opened.name}`);
+    } catch (error) { toast((error as Error).message); }
+    setBusy(false);
+  };
+  return (
+    <form class="open" onSubmit={open}>
+      <label class="sr" for="open-path">Open a script by its path</label>
+      <input id="open-path" class="field mono" placeholder="/path/to/reels/tour.reel.ts" value={path}
+        onInput={(event) => setPath((event.target as HTMLInputElement).value)} />
+      <button class="btn sm" disabled={busy || !path.trim()}>Open</button>
+    </form>
+  );
+}

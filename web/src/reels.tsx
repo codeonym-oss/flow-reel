@@ -4,13 +4,19 @@ import { useState } from "preact/hooks";
 import type { ScriptsView, StartedRun } from "../../src/studio/api.ts";
 import { isGoing, send, usePolled, when } from "./data.ts";
 import { useProject } from "./project.ts";
+import { reelUrl } from "./reel.tsx";
+import { OpenScript, ReelPage } from "./script.tsx";
 import { groupReels, type ReelItem } from "./reels.ts";
 
 const key = ({ workspace, script }: ReelItem) => `${workspace.id}/${script.name}`;
 const length = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.round(ms / 1000) % 60).padStart(2, "0")}`;
-const still = (run: string) => `/api/reel-file?run=${encodeURIComponent(run)}&path=video.mp4#t=0.5`;
 
-export function Reels({ toast }: { toast: (text: string) => void }) {
+export function Reels({ rest, toast }: { rest: string[]; toast: (text: string) => void }) {
+  const [slug, ...name] = rest;
+  return slug && name.length ? <ReelPage slug={slug} name={name.join("/")} toast={toast} /> : <List toast={toast} />;
+}
+
+function List({ toast }: { toast: (text: string) => void }) {
   const project = useProject();
   const view = usePolled<ScriptsView[]>(`/api/reels${project ? `?workspace=${encodeURIComponent(project)}` : ""}`);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -41,6 +47,7 @@ export function Reels({ toast }: { toast: (text: string) => void }) {
         <h1 id="screen-title">Reels</h1>
         {view.data && <span class="sub">{others.length + needYou.filter(({ script }) => script.reel).length} made · {needYou.length} need you</span>}
         <span class="sp" />
+        <OpenScript toast={toast} />
         {picked.size > 0 && <>
           <button class="btn" onClick={() => setPicked(new Set())}>Clear</button>
           <button class="btn primary" disabled={busy} onClick={() => compose(all.filter((item) => picked.has(key(item))))}>
@@ -66,25 +73,26 @@ function Card({ item: { workspace, script, why }, many, picked, pick, busy, comp
 }) {
   const reel = script.reel;
   const last = script.runs[0];
+  const page = `/reels/${workspace.slug}/${script.name}`;
   const going = last && isGoing(last) ? last : undefined;
   const action = going ? <a class="btn sm" href={`/run/${going.id}`}>Watch the run</a>
     : typeof why === "object" ? <a class="btn sm primary" href={`/run/${last!.id}`}>See why</a>
-    : why === "changed" || !reel?.run ? <button class="btn sm primary" disabled={busy} onClick={compose}>Recompose</button>
-    : <a class="btn sm" href={`/reel/${reel.run}`}>Watch</a>;
+    : why === "changed" ? <button class="btn sm primary" disabled={busy} onClick={compose}>Recompose</button>
+    : <a class="btn sm" href={page}>Watch</a>;
   return (
     <div class={`card reelcard ${picked ? "picked" : ""}`}>
       <div class="still">
-        {reel?.run ? <video src={still(reel.run)} preload="metadata" muted playsInline aria-hidden="true" /> : <span class="faint small">{reel ? "its run's files were cleaned" : "no reel"}</span>}
+        {reel && <video src={`${reelUrl(workspace.id, script.name, "video.mp4")}#t=0.5`} preload="metadata" muted playsInline aria-hidden="true" />}
         {reel && <span class="len mono">{length(reel.ms)}</span>}
         <label class="tick" title="Select to recompose"><input type="checkbox" checked={picked} onChange={pick} aria-label={`Select ${script.name}`} /></label>
       </div>
       <div class="body">
-        <div class="row"><h3>{script.name}</h3>{many && <span class="faint small">{workspace.title}</span>}</div>
+        <div class="row"><h3><a href={page}>{script.name}</a></h3>{many && <span class="faint small">{workspace.title}</span>}</div>
         {going ? <span class={`st ${going.waiting ? "waiting" : "running"}`}>{going.waiting ? "waiting its turn" : `composing · ${going.phase ?? "starting"}`}</span>
           : typeof why === "object" ? <span class="st failed clip" title={why.failed}>Last run failed: {why.failed}</span>
           : why === "changed" ? <span class="st changed">Script changed since this reel</span>
           : <span class="faint small">{reel ? `made ${when(reel.at)} · ${reel.steps === 1 ? "1 step" : `${reel.steps} steps`}` : ""}</span>}
-        <div class="row">{action}<a class="faint small" href={`/scripts/${workspace.slug}/${script.name}`}>Script</a></div>
+        <div class="row">{action}</div>
       </div>
     </div>
   );
@@ -105,7 +113,7 @@ function NoReel({ items, many, busy, compose, toast, root }: {
       <div class="card norel">
         {items.map((item) => (
           <div class="row" key={key(item)}>
-            <span><b>{item.script.name}</b> <span class="faint mono xs">{item.script.path}</span>{many && <span class="faint small"> · {item.workspace.title}</span>}</span>
+            <span><a href={`/reels/${item.workspace.slug}/${item.script.name}`}><b>{item.script.name}</b></a> <span class="faint mono xs">{item.script.path}</span>{many && <span class="faint small"> · {item.workspace.title}</span>}</span>
             <button class="btn sm" disabled={busy} onClick={() => compose([item])}>Make the reel</button>
           </div>
         ))}

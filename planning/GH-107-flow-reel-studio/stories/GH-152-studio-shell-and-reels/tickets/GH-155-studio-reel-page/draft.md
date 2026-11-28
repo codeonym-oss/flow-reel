@@ -6,12 +6,13 @@ The Reel screen replays a run's reel, but the script that makes it is on another
 
 ## Change
 
-- A reel's page, at the reel's own path: the player and the transcript, with Recompose and a menu (open the script file,
-  copy the folder).
+- A reel's page at `/reels/<project>/<script>`, playing the reel in the project's output folder (decision 001): the
+  player and the transcript, with Recompose.
 - A Script tab: the source with the lines changed since the reel, Run, and Run again on save.
-- A Files tab: download the video and the captions, with sizes; every file checked against the manifest.
+- A Files tab: every file with its size, to download; checked against the manifest (decision 003); copy the folder.
 - The score folds under the player ("What happens when").
-- The Scripts screen goes.
+- The Scripts and Reel screens go; a script with no reel yet opens on its Script tab, and opening a script by its path
+  moves to Reels (decision 002).
 
 ## Done when
 

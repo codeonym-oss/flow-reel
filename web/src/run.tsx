@@ -89,7 +89,7 @@ function Choose() {
   return (
     <section class="screen" aria-labelledby="screen-title">
       <div class="hd"><h1 id="screen-title">Run</h1><span class="sub">Pick a run to watch</span></div>
-      {runs.data && !runs.data.length && <div class="empty">No runs yet: run a script from <a href="/scripts">Scripts</a>, or with <code>flow-reel compose</code>.</div>}
+      {runs.data && !runs.data.length && <div class="empty">No runs yet: make a reel from <a href="/reels">Reels</a>, or with <code>flow-reel compose</code>.</div>}
       {[["Going on now", going], ["Latest", latest]].map(([title, list]) => (list as RunView[]).length > 0 && (
         <div class="card choose" key={title as string}>
           <span class="label">{title as string}</span>
@@ -192,7 +192,7 @@ function Actions({ run, cancel, toast }: { run: LiveRun; cancel: () => void; toa
   }
   return (
     <span class="confirm">
-      {run.state === "done" && <a class="btn primary" href={`/reel/${run.id}`}>Open the reel</a>}
+      {run.state === "done" && <a class="btn primary" href={`/reels/${run.id.replace(/\/\d+$/, "")}/${run.script}`}>Open the reel</a>}
       {run.resume && <button class="btn primary" disabled={busy} onClick={resume}>{busy ? "Starting…" : `Resume from ${DOING[run.resume] ?? run.resume}`}</button>}
       {(run.state === "failed" || run.state === "cancelled" || run.lost) &&
         <button class={`btn ${run.resume ? "" : "primary"}`} disabled={busy} onClick={again}>Run again</button>}

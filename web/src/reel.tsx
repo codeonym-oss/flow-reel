@@ -1,22 +1,19 @@
-// The Reel screen (GH-140): a run's own reel, played with its score, transcript, files and numbers (decisions 001 to 004).
+// A reel's page (GH-155): the reel in the project's output folder played with its transcript and its score (GH-140
+// decisions 001 to 004), the script that makes it, and its files checked against the manifest.
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ReelView } from "../../src/studio/api.ts";
 import { size } from "./data.ts";
-import { Reels } from "./reels.tsx";
 import { ScoreView, clock, withPictures } from "./score.tsx";
 
 const SPEEDS = [0.5, 1, 1.5, 2];
 const SKIP_MS = 5000;
 
-export function Reel({ rest, toast }: { rest: string[]; toast: (text: string) => void }) {
-  const id = rest.join("/");
-  return id ? <Replay key={id} id={id} toast={toast} /> : <Reels toast={toast} />;
-}
+/** One of the reel's files (GH-155 decision 001). */
+export const reelUrl = (workspace: string, name: string, path: string) =>
+  `/api/reel-file?workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}&path=${encodeURIComponent(path)}`;
 
-
-const url = (id: string, path: string) => `/api/reel-file?run=${encodeURIComponent(id)}&path=${encodeURIComponent(path)}`;
-
-function Replay({ id, toast }: { id: string; toast: (text: string) => void }) {
+export function Replay({ workspace, name }: { workspace: string; name: string }) {
+  const url = (path: string) => reelUrl(workspace, name, path);
   const [reel, setReel] = useState<ReelView | undefined>();
   const [problem, setProblem] = useState<string | undefined>();
   const video = useRef<HTMLVideoElement>(null);
@@ -28,11 +25,11 @@ function Replay({ id, toast }: { id: string; toast: (text: string) => void }) {
   const lines = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch(`/api/reel?run=${encodeURIComponent(id)}`).then(async (response) => {
+    fetch(`/api/reel?workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}`).then(async (response) => {
       if (response.ok) setReel(await response.json() as ReelView);
       else setProblem(((await response.json().catch(() => ({}))) as { error?: string }).error ?? `the studio answered ${response.status}`);
     }, () => setProblem("the studio doesn't answer"));
-  }, [id]);
+  }, [workspace, name]);
 
   // The playhead follows the video, a few times a frame at most.
   useEffect(() => {
@@ -50,7 +47,7 @@ function Replay({ id, toast }: { id: string; toast: (text: string) => void }) {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  const steps = reel ? withPictures(id, reel.steps) : [];
+  const steps = reel ? (reel.run ? withPictures(reel.run, reel.steps) : reel.steps.map(({ picture: _, ...step }) => step)) : [];
   const duration = reel?.durationMs ?? 0;
   const at = steps.findLast((step) => step.startMs <= t + 1);
   const looped = steps.find((step) => step.index === loop);
@@ -103,34 +100,18 @@ function Replay({ id, toast }: { id: string; toast: (text: string) => void }) {
     return () => removeEventListener("keydown", onKey);
   });
 
-  if (!reel) {
-    return (
-      <section class="screen" aria-labelledby="screen-title">
-        <div class="hd"><h1 id="screen-title">{id}</h1></div>
-        {problem ? <div class="problem" role="alert">{problem}. <a href={`/run/${id}`}>Open the run</a>.</div> : <div class="empty">Opening the reel of {id}…</div>}
-      </section>
-    );
-  }
+  if (!reel) return problem ? <div class="problem" role="alert">{problem}</div> : <div class="empty">Opening the reel…</div>;
 
-  const script = id.replace(/\/\d+$/, "");
   const vtt = reel.files.some((file) => file.path === "captions.vtt");
-  const copy = (text: string, what: string) => navigator.clipboard?.writeText(text).then(() => toast(`Copied ${what}.`), () => toast(text));
   return (
-    <section class="screen" aria-labelledby="screen-title">
-      <div class="hd">
-        <h1 id="screen-title">{script}.reel</h1>
-        <span class="sub">made by <a href={`/run/${id}`}>{id}</a>{reel.voice ? <> · <span class="mono">{reel.voice}</span></> : null}</span>
-        <span class="sp" />
-        <button class="btn" onClick={() => copy(reel.folder, "the reel's folder")}>Copy folder</button>
-        <button class="btn" onClick={() => copy(clock(t), "the time")}>Copy time</button>
-      </div>
+    <>
       <div class="stage">
         <div class="under">
           <div class="frame player">
-            <video ref={video} src={url(id, "video.mp4")} preload="auto" playsInline onClick={toggle}
+            <video ref={video} src={url("video.mp4")} preload="auto" playsInline onClick={toggle}
               onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
-              aria-label={`${script}.reel`}>
-              {vtt && <track kind="captions" src={url(id, "captions.vtt")} srclang="en" label="Captions" default />}
+              aria-label={`${name}.reel`}>
+              {vtt && <track kind="captions" src={url("captions.vtt")} srclang="en" label="Captions" default />}
             </video>
             <div class="frame-bar">
               <span class="chip">{clock(t)}</span>
@@ -159,19 +140,16 @@ function Replay({ id, toast }: { id: string; toast: (text: string) => void }) {
               <div><b>{size(reel.bytes)}</b><span>size</span></div>
               <div><b>{steps.length}</b><span>steps</span></div>
             </div>
-            <Level src={url(id, "video.mp4")} duration={duration} t={t} seek={seek} />
-          </section>
-          <section>
-            <span class="label">Files</span>
-            <div class="files">{reel.files.map((file) => (
-              <div key={file.path}><a href={url(id, file.path)} target="_blank" rel="noreferrer">{file.path}</a><span>{size(file.bytes)}</span></div>))}
-            </div>
+            <Level src={url("video.mp4")} duration={duration} t={t} seek={seek} />
           </section>
         </div>
       </div>
-      <ScoreView steps={steps} marks={reel.marks} duration={duration} playhead={t} current={at?.index} voiced
-        empty="No steps" note="· on the reel's clock · click to go there" onSeek={(ms) => seek(ms)} />
-    </section>
+      <details class="fold">
+        <summary>What happens when <span class="faint small">the score: steps, comments, sounds, effects and cards</span></summary>
+        <ScoreView steps={steps} marks={reel.marks} duration={duration} playhead={t} current={at?.index} voiced
+          empty="No steps" note="· on the reel's clock · click to go there" onSeek={(ms) => seek(ms)} />
+      </details>
+    </>
   );
 }
 
