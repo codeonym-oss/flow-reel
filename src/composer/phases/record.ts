@@ -10,7 +10,7 @@ import { cardRequest, cardWords } from "../cards/words.ts";
 import { zoomOutEvent, zoomOutSettings } from "../effects.ts";
 import { screenFor, startDisplay } from "../media/display.ts";
 import { FPS, durationMs, firstFrameOfColour, startRecording, videoFrames } from "../media/recording.ts";
-import type { Integration, Session } from "../ports.ts";
+import type { Integration, Session, Stage } from "../ports.ts";
 import type { Report } from "../progress.ts";
 import type { CueSheet } from "../schema/cues.ts";
 import type { ComposerEvent } from "../schema/events.ts";
@@ -76,6 +76,33 @@ export async function record({ scriptsDir, script: path, brand, out }: RecordJob
   catch (error) { console.warn(`flow-reel: no step pictures: ${(error as Error).message}`); }
 }
 
+/** The words a script's run is given, on a clock, its steps timed by `timer`: a recording's and a check's are the same. */
+export function stageOf({ clock, events, timer, scriptsDir, dir, brand }: { clock: { now(): number }; events: ComposerEvent[];
+  timer: ReturnType<typeof stepTimer>; scriptsDir: string; dir: string; brand: Brand }): Stage {
+  return { clock, events, fps: FPS, comment: timer.comment, action: timer.action,
+    sound: soundLogger(clock, events),
+    speedUp: (factor, run) => timer.speedUp(factor, run, events),
+    skip: (run, options) => timer.skip(run, options, events),
+    checkEffect: timer.outsideSkip,
+    // A card is an action of its step, inserted into the video (GH-76 decision 002).
+    card: cardWords(async (word, args) => {
+      timer.outsideStretch(`card.${word}`);
+      const request = cardRequest(word, args, { root: scriptsDir, dir }, brand);
+      await timer.action(async () => { events.push({ t: clock.now(), ...request }); });
+    }),
+    // An overlay is an action of its step, shown until the script's next action (GH-76 decision 007).
+    async overlay(kind, props, options, bounds) {
+      const word = `${kind}()`;
+      const request = overlayRequest(kind, word, props, options, brand);
+      await timer.overlay(kind, (t) => ({ t, type: "overlay", overlay: kind, ...request, durationMs: 0 }), events, bounds && (async () => {
+        const box = await bounds();
+        if (!box) throw new Error(`${word}: the element has no box on the page; is it visible?`);
+        return { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) };
+      }));
+    },
+  };
+}
+
 /** Replays the open script while capturing; its times come back on the video's clock, `cutMs` into the capture. */
 async function replay(session: Session, { capture, viewport, scriptsDir, dir, brand, report }: { capture: string;
   viewport: [number, number]; scriptsDir: string; dir: string; brand: Brand; report: Report }) {
@@ -105,28 +132,7 @@ async function replay(session: Session, { capture, viewport, scriptsDir, dir, br
     report({ type: "step", ...step, t: Math.max(0, startMs - CUT_MS) }) });
   let ranMs = 0;
   try {
-    await session.run({ clock: recording, events, fps: FPS, comment: timer.comment, action: timer.action,
-      sound: soundLogger(recording, events),
-      speedUp: (factor, run) => timer.speedUp(factor, run, events),
-      skip: (run, options) => timer.skip(run, options, events),
-      checkEffect: timer.outsideSkip,
-      // A card is an action of its step, inserted into the video (GH-76 decision 002).
-      card: cardWords(async (word, args) => {
-        timer.outsideStretch(`card.${word}`);
-        const request = cardRequest(word, args, { root: scriptsDir, dir }, brand);
-        await timer.action(async () => { events.push({ t: recording.now(), ...request }); });
-      }),
-      // An overlay is an action of its step, shown until the script's next action (GH-76 decision 007).
-      async overlay(kind, props, options, bounds) {
-        const word = `${kind}()`;
-        const request = overlayRequest(kind, word, props, options, brand);
-        await timer.overlay(kind, (t) => ({ t, type: "overlay", overlay: kind, ...request, durationMs: 0 }), events, bounds && (async () => {
-          const box = await bounds();
-          if (!box) throw new Error(`${word}: the element has no box on the page; is it visible?`);
-          return { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) };
-        }));
-      },
-    });
+    await session.run(stageOf({ clock: recording, events, timer, scriptsDir, dir, brand }));
     // A zoom the script never zoomed out of eases out as the script ends (story decision 011).
     const lastZoom = events.findLast((e) => e.type === "zoom");
     if (lastZoom?.type === "zoom" && lastZoom.zoom === "in") {

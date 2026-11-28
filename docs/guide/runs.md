@@ -49,6 +49,19 @@ first, and made again if a file changed.
 **A recording is never repeated by itself**, because your script may have changed data in the app. If the recording is
 missing, `resume` refuses, and says which `compose` starts a new run.
 
+## Check a script against the app
+
+A **check** is a run with one phase: it replays the script's steps in the app, with no capture, no voice and no video,
+to see that they still work. It takes about as long as the script itself, and publishes nothing.
+
+```sh
+npx flow-reel check reels/settings.reel.ts
+```
+
+A check that fails names the step whose target is gone. Watch, wait, cancel and the history work as for any run. A
+check takes its turn like a recording, keeps its files for as many runs as `keepRuns` says, apart from the composes,
+and is limited by `limits.record`.
+
 ## Several runs at once
 
 A recording, a render and the local voice each need most of a computer, so runs take turns at them, in the order they

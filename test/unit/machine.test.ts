@@ -9,6 +9,26 @@ const created: RunEvent = { type: "created" };
 const recording: RunEvent[] = [created, { type: "phase-started", phase: "record" }];
 const done: RunEvent = { type: "done", reel: "/out/a.reel" };
 
+describe("a check (GH-168)", () => {
+  const checking: RunEvent = { type: "created", kind: "check" };
+  it("has one phase, check, and is done with no reel", () => {
+    expect(todo(run(checking))).toEqual({ do: "phase", phase: "check" });
+    expect(() => run(checking, { type: "phase-started", phase: "record" })).toThrow("its next phase is check");
+    const checked = run(checking, ...through("check"));
+    expect(todo(checked)).toEqual({ do: "finish" });
+    expect(run(checking, ...through("check"), { type: "done" })).toEqual({ state: "done", kind: "check", finished: ["check"], holding: false, cancelling: false });
+  });
+  it("stays a check once it fails and goes on", () => {
+    const failed = run(checking, { type: "phase-started", phase: "check" }, { type: "failed", phase: "check", message: "no button" });
+    expect(failed).toMatchObject({ state: "failed", kind: "check" });
+    expect(next(failed, { type: "resumed" })).toMatchObject({ state: "queued", kind: "check", finished: [] });
+  });
+  it("can be held before a step, as a recording can", () => {
+    const held = run(checking, { type: "phase-started", phase: "check" }, { type: "hold" }, { type: "held", gate: { before: "step", step: 1 } });
+    expect(held).toMatchObject({ state: "held", kind: "check" });
+  });
+});
+
 /** A run in each situation that takes events differently. */
 const SITUATIONS: Record<string, RunState> = {
   "new": run(created),

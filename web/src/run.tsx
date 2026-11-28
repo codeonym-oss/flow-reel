@@ -7,8 +7,13 @@ import { send, took, when } from "./data.ts";
 import { navigate } from "./route.ts";
 import { Score } from "./score.tsx";
 
-const PHASES = [["record", "Recording"], ["voice", "Voicing"], ["plan", "Planning"], ["render", "Rendering"], ["publish", "Publishing"]] as const;
-const DOING: Record<string, string> = Object.fromEntries(PHASES.map(([phase, name]) => [phase, name.toLowerCase()]));
+const COMPOSE = [["record", "Recording"], ["voice", "Voicing"], ["plan", "Planning"], ["render", "Rendering"], ["publish", "Publishing"]] as const;
+const CHECK = [["check", "Checking"]] as const;
+/** A run's phases and their names: a check has one (GH-168). */
+const phasesOf = (run: Pick<LiveRun, "kind">): readonly (readonly [string, string])[] => run.kind === "check" ? CHECK : COMPOSE;
+const DOING: Record<string, string> = Object.fromEntries([...COMPOSE, ...CHECK].map(([phase, name]) => [phase, name.toLowerCase()]));
+/** The phases that replay the script, so report its steps. */
+const replays = (phase?: string) => phase === "record" || phase === "check";
 const AGAIN_MS = 2000;
 
 /** The live picture's newest JPEG, as an object URL, and who shows it: a picture doesn't re-render the screen. */
@@ -125,7 +130,7 @@ function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
           </div></section>
         </div>
       </div>}
-      <Score run={run} entries={entries} snapshots={live ? pictures : undefined} />
+      {run.kind !== "check" && <Score run={run} entries={entries} snapshots={live ? pictures : undefined} />}
     </section>
   );
 }
@@ -135,7 +140,7 @@ function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
 function WentWrong({ run, steps, entries }: { run: LiveRun; steps: Step[]; entries: RunEntry[] }) {
   const during = run.phase ? DOING[run.phase] ?? run.phase : "the run";
   const reason = run.why?.split("\n")[0];
-  const at = run.phase === "record" ? steps.at(-1) : undefined;
+  const at = replays(run.phase) ? steps.at(-1) : undefined;
   const [picture, setPicture] = useState(true);
   return <>
     <div class={`card wrong ${run.state === "failed" ? "bad" : ""}`} role="alert">
@@ -193,7 +198,7 @@ export function Actions({ run, cancel, toast }: { run: LiveRun; cancel: () => vo
   }
   return (
     <span class="confirm">
-      {run.state === "done" && <a class="btn primary" href={`/reels/${run.id.replace(/\/\d+$/, "")}/${run.script}`}>Open the reel</a>}
+      {run.state === "done" && run.kind !== "check" && <a class="btn primary" href={`/reels/${run.id.replace(/\/\d+$/, "")}/${run.script}`}>Open the reel</a>}
       {run.resume && <button class="btn primary" disabled={busy} onClick={resume}>{busy ? "Starting…" : `Resume from ${DOING[run.resume] ?? run.resume}`}</button>}
       {(run.state === "failed" || run.state === "cancelled" || run.lost) &&
         <button class={`btn ${run.resume ? "" : "primary"}`} disabled={busy} onClick={again}>Run again</button>}
@@ -271,9 +276,10 @@ export function Stage({ run, steps, pictures, target }: { run: LiveRun; steps: n
   } else if (run.state === "queued") {
     title = "Starting"; text = "The run's process is starting.";
   } else if (run.state === "running" || run.state === "held") {
-    title = run.cancelling ? "Cancelling" : `${PHASES.find(([phase]) => phase === run.phase)?.[1] ?? "Working"}`;
-    text = run.phase === "record" ? `Step ${Math.max(1, steps)} of the script. The app shows here as soon as its first picture arrives.`
-      : `${run.finished.length} of ${PHASES.length} phases done.`;
+    title = run.cancelling ? "Cancelling" : `${phasesOf(run).find(([phase]) => phase === run.phase)?.[1] ?? "Working"}`;
+    text = run.phase === "check" ? `Step ${Math.max(1, steps)} of the script, in the app, with no voice or video.`
+      : run.phase === "record" ? `Step ${Math.max(1, steps)} of the script. The app shows here as soon as its first picture arrives.`
+      : `${run.finished.length} of ${phasesOf(run).length} phases done.`;
   } else if (run.state === "failed") {
     title = `It failed during ${DOING[run.phase ?? ""] ?? "the run"}`; text = run.why ?? "";
   } else if (run.state === "stopped") {
@@ -282,7 +288,7 @@ export function Stage({ run, steps, pictures, target }: { run: LiveRun; steps: n
     text = run.resume ? `${kept ? `${kept[0]!.toUpperCase()}${kept.slice(1)}: done and kept. ` : ""}Resume goes on from ${DOING[run.resume]}${run.resume === "record" ? "" : "; it never records again"}.`
       : run.lost ? `It can't go on: ${run.lost}. Run again starts a new run.` : run.why ?? "";
   } else if (run.state === "done") {
-    title = "The reel is ready"; text = run.reel ?? "";
+    title = run.kind === "check" ? "Every step worked in the app" : "The reel is ready"; text = run.reel ?? "";
   } else {
     title = "Cancelled"; text = "Run again starts a new run of the script.";
   }
@@ -294,11 +300,12 @@ export function Stage({ run, steps, pictures, target }: { run: LiveRun; steps: n
 }
 
 export function Phases({ run }: { run: LiveRun }) {
-  const at = PHASES.findIndex(([phase]) => phase === (run.waiting?.phase ?? run.phase));
+  const phases = phasesOf(run);
+  const at = phases.findIndex(([phase]) => phase === (run.waiting?.phase ?? run.phase));
   return (
     <div class="trans" aria-label="Phases">
       <div class="tline">
-        {PHASES.map(([phase], i) => {
+        {phases.map(([phase], i) => {
           const done = run.state === "done" || run.finished.includes(phase);
           const here = i === at && !done;
           const going = here && (run.state === "running" || run.state === "held") && !run.waiting;
@@ -306,7 +313,7 @@ export function Phases({ run }: { run: LiveRun }) {
         })}
       </div>
       <div class="tlab">
-        {PHASES.map(([phase, name], i) => (
+        {phases.map(([phase, name], i) => (
           <span key={phase} class={i === at && (run.state === "running" || run.state === "held") ? "now" : undefined}>
             {name}{i === at && run.state === "failed" ? " · failed" : i === at && run.state === "stopped" ? " · stopped" : ""}
           </span>))}
@@ -323,15 +330,15 @@ export function stepsOf(entries: RunEntry[], run: LiveRun): Step[] {
   let ended: number | undefined;
   for (const entry of entries) {
     const what = entry.what as { type?: string; index?: number; comment?: string } | undefined;
-    if (entry.type === "phase-started" && entry.phase === "record") { steps.length = 0; ended = undefined; }
-    if (entry.type === "progress" && entry.phase === "record" && what?.type === "step" && typeof what.index === "number") {
+    if (entry.type === "phase-started" && replays(entry.phase)) { steps.length = 0; ended = undefined; }
+    if (entry.type === "progress" && replays(entry.phase) && what?.type === "step" && typeof what.index === "number") {
       steps.push({ index: what.index, ...(what.comment ? { comment: what.comment } : {}), at: Date.parse(entry.at) });
     }
-    if ((entry.type === "phase-finished" && entry.phase === "record") || ((entry.type === "failed" || entry.type === "stopped" || entry.type === "cancelled") && ended === undefined && steps.length)) {
+    if ((entry.type === "phase-finished" && replays(entry.phase)) || ((entry.type === "failed" || entry.type === "stopped" || entry.type === "cancelled") && ended === undefined && steps.length)) {
       ended ??= Date.parse(entry.at);
     }
   }
-  const failedHere = run.state === "failed" && run.phase === "record";
+  const failedHere = run.state === "failed" && replays(run.phase);
   return steps.map((step, i) => {
     const until = steps[i + 1]?.at ?? ended;
     const last = i === steps.length - 1;

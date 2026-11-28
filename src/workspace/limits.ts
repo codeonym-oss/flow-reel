@@ -17,8 +17,16 @@ export const DEFAULT_KEEP_RUNS = 5;
 
 const DOING: Record<LimitedPhase, string> = { record: "recording", voice: "voicing", render: "rendering" };
 
-export const limitMs = (limits: Limits, phase: Phase): number | undefined =>
-  (LIMITED as readonly Phase[]).includes(phase) ? limits[phase as LimitedPhase] * 60_000 : undefined;
+/** The limit a phase keeps: a check replays the script as a recording does, so it keeps the recording's (GH-168 decision 002). */
+export const limitedAs = (phase: Phase): LimitedPhase | undefined =>
+  phase === "check" ? "record" : (LIMITED as readonly Phase[]).includes(phase) ? phase as LimitedPhase : undefined;
 
-export const overLimit = (limits: Limits, phase: LimitedPhase): string =>
-  `${DOING[phase]} took longer than its limit of ${limits[phase]} minutes (limits.${phase} in flow-reel.json)`;
+export const limitMs = (limits: Limits, phase: Phase): number | undefined => {
+  const as = limitedAs(phase);
+  return as === undefined ? undefined : limits[as] * 60_000;
+};
+
+export const overLimit = (limits: Limits, phase: Phase): string => {
+  const as = limitedAs(phase)!;
+  return `${phase === "check" ? "checking" : DOING[as]} took longer than its limit of ${limits[as]} minutes (limits.${as} in flow-reel.json)`;
+};

@@ -20,20 +20,23 @@ export interface ComposeAsk {
   env?: NodeJS.ProcessEnv;
   say: (message: string) => void;
   from: StartedFrom;
+  /** A check of the script's steps instead of a compose (GH-168). */
+  kind?: "check";
 }
 
 export interface Started { id: string; run: Run; workspace: Workspace; settings: Settings }
 
 /** Starts a run of a script, and returns once its process owns it. */
-export async function startCompose(data: string, { path, out, sound = true, flags = {}, env = process.env, say, from }: ComposeAsk): Promise<Started> {
+export async function startCompose(data: string, { path, out, sound = true, flags = {}, env = process.env, say, from, kind }: ComposeAsk): Promise<Started> {
   const { workspace, script } = findScript(path);
   const known = rememberWorkspace(data, workspace);
   const settings = resolveSettings(workspace.config, flags);
-  const credentials = credentialsFor(settings, env);
+  // A check speaks nothing, so it needs no key.
+  const credentials = kind === "check" ? [] : credentialsFor(settings, env);
   const version = packageVersion();
   const engine = detectEngine();
   const image = await ensureImage(engine, version, targetFor(settings.voice.adapter), say);
-  const run = await createRun(data, { workspace, script, settings, sound, reel: reelFolder(workspace, script, out), credentials, flowReel: version, from });
+  const run = await createRun(data, { workspace, script, settings, sound, reel: reelFolder(workspace, script, out), credentials, flowReel: version, from, ...(kind ? { kind } : {}) });
   await startProcess(run, { engine, image });
   return { id: `${localSlug(known)}/${run.number}`, run, workspace, settings };
 }

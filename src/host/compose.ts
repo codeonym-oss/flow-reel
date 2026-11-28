@@ -1,4 +1,4 @@
-// Runs a run's phases. Recording, voicing and rendering happen in containers; planning and publishing in this process.
+// Runs a run's phases. Recording, checking, voicing and rendering happen in containers; planning and publishing in this process.
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,7 +22,7 @@ export interface Composing {
 
 const containerRequest = ({ request }: Run, phase: ContainerRequest["phase"]): ContainerRequest => {
   const { script, settings, brand } = request;
-  if (phase === "record") return { phase, script: script.path, brand, integration: settings.integration };
+  if (phase === "record" || phase === "check") return { phase, script: script.path, brand, integration: settings.integration };
   return phase === "voice" ? { phase, voice: settings.voice } : { phase, brand };
 };
 
@@ -30,7 +30,7 @@ const containerRequest = ({ request }: Run, phase: ContainerRequest["phase"]): C
 export async function runPhase(phase: Phase, { run, engine, image }: Composing, hooks: PhaseHooks): Promise<Published | void> {
   const { dir, request } = run;
   switch (phase) {
-    case "record": case "voice": case "render":
+    case "record": case "voice": case "render": case "check":
       return makeResult(dir, phase, (out) => runContainer({ engine, image, name: `flow-reel-${phase}-${randomUUID()}`, runDir: dir, out,
         request: containerRequest(run, phase), credentials: request.credentials,
         uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000 }, hooks));

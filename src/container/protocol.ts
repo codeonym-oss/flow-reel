@@ -8,6 +8,8 @@ import type { VoiceSettings } from "../settings.ts";
 /** The phases that need the browser, the voice or ffmpeg, so a container. */
 export type ContainerRequest =
   | { phase: "record"; script: string; brand: Brand; integration: string }
+  /** The script's steps in the app, with no capture (GH-168 decision 002). */
+  | { phase: "check"; script: string; brand: Brand; integration: string }
   | { phase: "voice"; voice: VoiceSettings }
   | { phase: "render"; brand: Brand };
 
@@ -27,6 +29,7 @@ export type Mount = keyof typeof MOUNTS;
 /** The mounts each phase gets, besides `out`. */
 export const READS: Record<ContainerRequest["phase"], readonly Exclude<Mount, "out">[]> = {
   record: ["scripts"],
+  check: ["scripts"],
   voice: ["record", "previous"],
   render: ["scripts", "record", "voice", "plan"],
 };

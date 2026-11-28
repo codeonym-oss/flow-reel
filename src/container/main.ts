@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { chromiumPainter } from "../adapters/chromium/painter.ts";
 import { playwright } from "../adapters/playwright/integration.ts";
 import { type Pictures, startPictures } from "../composer/media/pictures.ts";
+import { check } from "../composer/phases/check.ts";
 import { record } from "../composer/phases/record.ts";
 import { render } from "../composer/phases/render.ts";
 import { voice } from "../composer/phases/voice.ts";
@@ -33,6 +34,9 @@ async function run(request: ContainerRequest): Promise<void> {
   switch (request.phase) {
     case "record":
       return record({ scriptsDir: MOUNTS.scripts, script: request.script, brand: request.brand, out: MOUNTS.out },
+        INTEGRATIONS[request.integration], report);
+    case "check":
+      return check({ scriptsDir: MOUNTS.scripts, script: request.script, brand: request.brand, out: MOUNTS.out },
         INTEGRATIONS[request.integration], report);
     case "voice":
       return voice({ cues: readJson<CueSheet>(join(MOUNTS.record, CUES_FILE), validateCues), previous: MOUNTS.previous, out: MOUNTS.out },

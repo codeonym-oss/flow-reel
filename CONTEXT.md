@@ -107,15 +107,20 @@ has the local voice, and the smaller **cloud image**, for a cloud voice; the voi
 _Avoid:_ runner, recorder.
 
 **Run**
-One compose of one script, from start to end: its request, its copy of the scripts folder, its phases' results and its
+One compose or one check of one script, from start to end: its request, its copy of the scripts folder, its phases' results and its
 reel, in one numbered folder of the data folder. A run works on one version of the scripts, whatever changes meanwhile.
 _Avoid:_ job, build, session, execution.
 
 **Phase**
 One part of a run: **record** replays the script and captures it, **voice** speaks the comments, **plan** decides the
 timeline, **render** makes the video, **publish** puts the reel in the output folder. Each reads earlier results and
-leaves its own.
+leaves its own. A check has one phase, **check**.
 _Avoid:_ stage, stretch (a sped-up or skipped part of a script).
+
+**Check**
+A run that replays a script's steps in the app, with no capture, voice or video, to see that they still work. The verb
+is **check**. It publishes nothing.
+_Avoid:_ test, dry run, rehearsal.
 
 **State**
 What a run is doing now: **queued**, **running**, **held** (waiting for a person), or ended: **done**, **failed** (an error in

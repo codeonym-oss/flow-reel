@@ -12,7 +12,8 @@ export function groupReels(views: ScriptsView[]): Grouped {
   const grouped: Grouped = { needYou: [], others: [], noReel: [] };
   for (const { workspace, scripts } of views) {
     for (const script of scripts) {
-      const last = script.runs[0];
+      // A check says nothing of a reel's own runs; GH-169 gives checks their meaning.
+      const last = script.runs.find((run) => !run.kind);
       if (last?.state === "failed") grouped.needYou.push({ workspace, script, why: { failed: last.why?.split("\n")[0] ?? "it failed" } });
       else if (script.reel?.changed && !(last && isGoing(last))) grouped.needYou.push({ workspace, script, why: "changed" });
       else (script.reel ? grouped.others : grouped.noReel).push({ workspace, script });

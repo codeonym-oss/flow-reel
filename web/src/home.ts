@@ -17,9 +17,9 @@ export type Need =
 /** Most urgent first: failed runs, runs that stopped and can go on, changed scripts, then projects to clean. */
 export function needs(reels: ScriptsView[], runs: RunView[], workspaces: WorkspaceView[]): Need[] {
   const { needYou } = groupReels(reels);
-  const failed = needYou.flatMap((item): Need[] => typeof item.why === "object" ? [{ kind: "failed", item, run: item.script.runs[0]! }] : []);
+  const failed = needYou.flatMap((item): Need[] => typeof item.why === "object" ? [{ kind: "failed", item, run: item.script.runs.find((run) => !run.kind)! }] : []);
   const newest = new Map<string, RunView>();
-  for (const run of [...runs].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))) {
+  for (const run of runs.filter((one) => !one.kind).sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))) {
     if (!newest.has(`${run.workspace}/${run.script}`)) newest.set(`${run.workspace}/${run.script}`, run);
   }
   const stopped = [...newest.values()].filter((run) => run.state === "stopped" && run.resume).map((run): Need => ({ kind: "stopped", run }));

@@ -34,6 +34,8 @@ export interface RunRequest {
   credentials: string[];
   /** How it was started; runs made before GH-157 don't say. */
   from?: StartedFrom;
+  /** A check; a compose says nothing (GH-168 decision 001). */
+  kind?: "check";
   startedAt: string;
 }
 
@@ -72,10 +74,11 @@ export interface RunOrder {
   credentials: string[];
   flowReel: string;
   from: StartedFrom;
+  kind?: "check";
 }
 
 /** Makes a run's folder, complete, and gives it the next number. */
-export async function createRun(data: string, { workspace, script, settings, sound, reel, credentials, flowReel, from }: RunOrder): Promise<Run> {
+export async function createRun(data: string, { workspace, script, settings, sound, reel, credentials, flowReel, from, kind }: RunOrder): Promise<Run> {
   const runs = runsDir(data, workspace.config.workspace.id);
   mkdirSync(runs, { recursive: true });
   // Built under a name that isn't a number, then renamed: a run is whole or isn't there.
@@ -92,7 +95,7 @@ export async function createRun(data: string, { workspace, script, settings, sou
         folder: treeHash(await describeFiles(scripts, listFiles(scripts))) },
       scripts: workspace.config.scripts, settings, brand: workspace.config.brand ?? {}, sound,
       limits: { ...DEFAULT_LIMITS, ...workspace.config.limits }, keepRuns: workspace.config.keepRuns ?? DEFAULT_KEEP_RUNS,
-      reel, credentials, from, startedAt: new Date().toISOString() };
+      reel, credentials, from, ...(kind ? { kind } : {}), startedAt: new Date().toISOString() };
     writeDurable(join(building, REQUEST_FILE), `${JSON.stringify(request, null, 2)}\n`);
     for (;;) {
       const number = Math.max(0, ...runNumbers(runs)) + 1;

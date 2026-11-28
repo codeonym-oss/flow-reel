@@ -6,6 +6,7 @@ flow-reel init [folder] --alias <name>
 flow-reel compose <script.reel.ts> [--detach] [--out <dir>] [--no-sound] [--integration <name>] [--voice <name>]
                                    [--speaker <name>] [--language <name>] [--model <id>]
                                    [--api-key-env <variable>] [--base-url <url>] [--save-config]
+flow-reel check <script.reel.ts> [--detach] [--integration <name>]
 flow-reel runs [--all]
 flow-reel watch <run or script>
 flow-reel wait <run or script>
@@ -77,6 +78,21 @@ npx flow-reel compose reels/settings.reel.ts --out /tmp/reels
 npx flow-reel compose reels/settings.reel.ts --voice openai --speaker nova --detach
 npx flow-reel compose reels/settings.reel.ts --voice openai-compatible --base-url http://localhost:8880/v1 --model kokoro
 npx flow-reel compose reels/settings.reel.ts --speaker Serena --language english --save-config
+```
+
+## `check`
+
+Checks a script against the app: a [run](../guide/runs.md#check-a-script-against-the-app) that replays its steps in the
+app, in the composer image, with no capture, no voice and no video. It writes no reel and needs no voice key. It ends
+done when every step worked, and failed at the first step that didn't.
+
+| Flag | Does |
+|---|---|
+| `--detach` | Starts the check and returns. |
+| `--integration <name>` | The E2E tool that runs the script: `playwright`. |
+
+```sh
+npx flow-reel check reels/settings.reel.ts
 ```
 
 ## `runs`, `watch`, `wait`, `logs`, `cancel`, `resume`, `clean`

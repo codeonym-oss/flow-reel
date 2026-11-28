@@ -8,7 +8,7 @@ import { whatNext } from "../../src/host/resume.ts";
 import { replay } from "../../src/run/journal.ts";
 import type { RunState } from "../../src/run/machine.ts";
 import { PHASES, type Phase } from "../../src/run/phases.ts";
-import { doPhase, folder, startRun } from "./runs.ts";
+import { doPhase, folder, project, startRun } from "./runs.ts";
 
 const working = (run: Run, work: Partial<Work> = {}): Work => ({ phase: (phase) => doPhase(run, phase), log() {}, ...work });
 const types = (run: Run) => readJournal(run.dir).map((entry) => "phase" in entry && entry.phase ? `${entry.type} ${entry.phase}` : entry.type);
@@ -80,6 +80,30 @@ describe("driving a run", () => {
     // At every moment, reading the journal gives the state the driver held.
     const entries = readJournal(run.dir);
     expect(states).toEqual(entries.slice(1).map((_, i) => replay(entries.slice(0, i + 2))));
+  });
+
+  it("checks a script in one phase, and ends done with no reel (GH-168)", async () => {
+    const run = await startRun(folder(), project(), "check");
+    expect(run.request.kind).toBe("check");
+    const did: Phase[] = [];
+    const end = await drive(run, working(run, { async phase(phase, hooks) {
+      did.push(phase);
+      hooks.report({ type: "step", index: 0, comment: "Hello" });
+      await doPhase(run, phase);
+    } })).ended;
+    expect(did).toEqual(["check"]);
+    expect(end).toEqual({ state: "done", kind: "check", finished: ["check"], holding: false, cancelling: false });
+    expect(readJournal(run.dir)[0]).toMatchObject({ type: "created", kind: "check" });
+    expect(types(run)).toEqual(["created", "phase-started check", "progress check", "phase-finished check", "done"]);
+  });
+
+  it("lets a failed check go on only by checking again", async () => {
+    const run = await startRun(folder(), project(), "check");
+    const end = await drive(run, working(run, { phase: async () => { throw new Error("no button Save view"); } })).ended;
+    expect(end).toMatchObject({ state: "failed", kind: "check", ended: { phase: "check", message: "no button Save view" } });
+    expect(await whatNext(run, end)).toEqual({ resume: "check" });
+    const again = await drive(run, working(run)).ended;
+    expect(again).toMatchObject({ state: "done", kind: "check", finished: ["check"] });
   });
 
   it("ends failed, with the phase and what went wrong, and logs where", async () => {
