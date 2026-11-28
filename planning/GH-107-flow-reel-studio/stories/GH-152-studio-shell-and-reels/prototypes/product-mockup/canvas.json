@@ -1,0 +1,110 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-28T09:00:00Z"
+  },
+  "title": "flow-reel studio: product proposal",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1250,
+      "title": "Home: what needs me now (every visit)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Reels.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1300,
+      "title": "Reels: the ones that need me first (most visits)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "ReelDetail.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1250,
+      "title": "A reel: watch, notes, script, share (most visits)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Run.dc.html": {
+      "x": 0,
+      "y": 1500,
+      "w": 1440,
+      "h": 1300,
+      "title": "A failed run: the fix first (when something breaks)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Activity.dc.html": {
+      "x": 1520,
+      "y": 1500,
+      "w": 1440,
+      "h": 1250,
+      "title": "Runs: history and trends (now and then)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Settings.dc.html": {
+      "x": 3040,
+      "y": 1500,
+      "w": 1440,
+      "h": 1750,
+      "title": "Settings (once, then rarely)",
+      "expand": "fill",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Reels.dc.html",
+    "ReelDetail.dc.html",
+    "Run.dc.html",
+    "Activity.dc.html",
+    "Settings.dc.html"
+  ],
+  "notes": {
+    "title": {
+      "x": 0,
+      "y": -340,
+      "text": "flow-reel studio: what you need most is what you see first",
+      "kind": "title1",
+      "maxW": 4600
+    },
+    "tiers": {
+      "x": -760,
+      "y": 0,
+      "w": 640,
+      "size": "m",
+      "fill": "teal",
+      "text": "Ordered by how often you need it\n\nAlways visible: the run going now (top bar), what needs you (Home badge).\n\nEvery visit: Home's 3 things, the reels made lately.\n\nMost visits: Reels, a reel: watch, notes, share.\n\nWhen something breaks: a failed run, with the fix first.\n\nNow and then: Runs history, trends (folded).\n\nOnce: Settings; engine and defaults under Advanced."
+    },
+    "moved": {
+      "x": -760,
+      "y": 1500,
+      "w": 640,
+      "size": "m",
+      "fill": "yellow",
+      "text": "What moved, and why\n\nScripts page \u2192 a reel's Script tab: you think in reels, a script is how one is made.\n\nInbox page \u2192 Home's 'What happened' and the bell: it was a third copy of 'Needs you'.\n\nEngine box, counts on every menu item \u2192 gone; the engine shows up only when it's broken.\n\nCharts \u2192 folded under Home and Runs: they're for now and then, not every visit.\n\nOne yellow button per screen: the thing to do next."
+    },
+    "current": {
+      "x": -760,
+      "y": 760,
+      "w": 640,
+      "size": "m",
+      "fill": "pink",
+      "text": "What \"current\" promises\n\nTwo facts, both needed:\n1. Its script hasn't changed since the reel was made.\n2. Its steps still worked in the app at the last check.\n\nA check runs the steps only, no voice and no video: about 40 s per script. Nightly by default, or \"Check it\" on demand.\n\nA failed check puts the reel in \"Needs you\" as \"App changed\", with the same what-broke-and-the-fix page."
+    }
+  },
+  "designSystems": []
+}

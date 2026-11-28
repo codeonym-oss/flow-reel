@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.app{--paper:#0a0a0a;--sheet:#121212;--raised:#1a1a1a;--ink:#f5f5f0;--ink2:#b3b3ad;--ink3:#8f8f89;--rule:#2e2e2e;--rule2:#1f1f1f;--now:#ffd400;--nowsoft:rgba(255,212,0,.13);--you:#ffd400;--onyou:#0a0a0a;--fail:#ff7a6b;--failsoft:rgba(255,107,92,.14);--ok:#6fdc9c;--oksoft:rgba(95,211,141,.12);--stale:#8cbcff;--stalesoft:rgba(124,180,255,.13);--bar2:#55554f;background:var(--paper);color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:14px;line-height:1.45}
+.app.light{--paper:#fafaf7;--sheet:#ffffff;--raised:#f2f2ec;--ink:#0a0a0a;--ink2:#4a4a45;--ink3:#64645d;--rule:#dcdcd2;--rule2:#ecece4;--now:#7a6000;--nowsoft:rgba(255,212,0,.24);--fail:#b42318;--failsoft:rgba(198,40,40,.08);--ok:#17703d;--oksoft:rgba(27,122,67,.1);--stale:#1d57b0;--stalesoft:rgba(31,95,191,.1);--bar2:#b9b9b0}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.faint{color:var(--ink3)}.dim{color:var(--ink2)}
+.shell{display:flex;flex-wrap:wrap;align-items:stretch}
+.side{flex:1 1 220px;box-sizing:border-box;padding:20px 14px;border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:4px;background:var(--paper)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px;padding:4px 10px 18px}
+.side a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:9px;text-decoration:none;color:var(--ink2);font-weight:500}
+.side a:hover{background:var(--raised);color:var(--ink)}
+.side a.on{background:var(--raised);color:var(--ink)}
+.side a svg{width:18px;height:18px;flex:none}
+.side .n{margin-left:auto;font:500 12px "JetBrains Mono",monospace;color:var(--ink3)}
+.side .n.hot{background:var(--fail);color:#0a0a0a;border-radius:999px;padding:1px 8px}
+.side .n.live{color:var(--now)}
+.side .sp{flex:1;min-height:24px}
+.engine{margin-top:8px;padding:12px;border:1px solid var(--rule);border-radius:10px;font-size:12px;display:grid;gap:4px}
+.main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 32px;border-bottom:1px solid var(--rule)}
+.search{flex:1 1 260px;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border:1px solid var(--rule);border-radius:9px;background:var(--sheet);color:var(--ink3)}
+.search input{flex:1;background:none;border:0;color:var(--ink);font:inherit;outline:none;min-width:0}
+.kbd{font:500 11px "JetBrains Mono",monospace;border:1px solid var(--rule);border-radius:5px;padding:1px 6px;color:var(--ink3)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 14px;border-radius:9px;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);font:500 13px "IBM Plex Sans",sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--ink3)}
+.btn.pri{background:var(--you);color:var(--onyou);border-color:var(--you)}
+.btn.ghost{background:none;border-color:transparent;color:var(--ink2)}
+.btn.sm{min-height:32px;padding:0 10px;font-size:12px}
+.btn svg{width:16px;height:16px}
+.iconbtn{position:relative;width:40px;height:40px;padding:0}
+.iconbtn .dot{position:absolute;top:6px;right:6px;min-width:16px;height:16px;border-radius:999px;background:var(--fail);color:#0a0a0a;font:600 10px/16px "JetBrains Mono",monospace;text-align:center}
+.page{padding:28px 32px 48px;display:flex;flex-direction:column;gap:24px;max-width:1240px;width:100%;box-sizing:border-box}
+h1{font-size:28px;line-height:1.2;margin:0;font-weight:600;letter-spacing:-.015em}
+h2{font-size:16px;margin:0;font-weight:600}
+.label{font:500 11px/1.2 "JetBrains Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.card{background:var(--sheet);border:1px solid var(--rule);border-radius:14px;padding:20px;box-sizing:border-box;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.b-ok{background:var(--oksoft);color:var(--ok)}.b-stale{background:var(--stalesoft);color:var(--stale)}.b-fail{background:var(--failsoft);color:var(--fail)}.b-now{background:var(--nowsoft);color:var(--now)}.b-mute{background:var(--raised);color:var(--ink2)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.kpi b{display:block;font:500 30px/1.1 "JetBrains Mono",monospace;letter-spacing:-.02em;margin:10px 0 6px}
+.att{display:grid;gap:0}
+.att-item{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;padding:16px 0;border-top:1px solid var(--rule2)}
+.att-item:first-of-type{border-top:0}
+.sev{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:none}
+.sev svg{width:17px;height:17px}
+.att-body{flex:1 1 320px;min-width:0;display:grid;gap:4px}
+.att-body b{font-weight:600}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:150px;padding-top:8px;border-bottom:1px solid var(--rule)}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;min-width:0}
+.bar i{display:block;border-radius:3px 3px 0 0}
+.axis{display:flex;gap:6px;margin-top:6px}.axis span{flex:1;text-align:center;font:10px "JetBrains Mono",monospace;color:var(--ink3)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.hbar{display:grid;grid-template-columns:90px 1fr 70px;gap:10px;align-items:center;font-size:13px;padding:5px 0}
+.track{height:10px;border-radius:5px;background:var(--raised);overflow:hidden}
+.track i{display:block;height:100%;border-radius:5px}
+.stack{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px}
+.thumb{aspect-ratio:16/9;border-radius:10px;background:var(--raised);border:1px solid var(--rule);position:relative;overflow:hidden}
+.thumb .win{position:absolute;inset:12% 8% 14% 8%;background:#f6f6f3;border-radius:5px;display:grid;grid-template-columns:22% 1fr;gap:6%;padding:5%}
+.thumb .win span{display:block;background:#dcdce4;border-radius:3px}
+.thumb .win .c{display:grid;gap:8%;align-content:start}
+.thumb .win .acc{background:#4a63ff;height:100%}
+.thumb .len{position:absolute;right:8px;bottom:8px;font:500 11px "JetBrains Mono",monospace;background:rgba(0,0,0,.75);color:#fff;padding:2px 6px;border-radius:5px}
+.reels{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.reel{display:grid;gap:8px;text-decoration:none}
+.prog{height:6px;border-radius:3px;background:var(--raised);overflow:hidden}.prog i{display:block;height:100%;background:var(--now)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px}
+.livepill{display:inline-flex;align-items:center;gap:10px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--now);background:var(--nowsoft);text-decoration:none;font-size:13px;white-space:nowrap}
+.livepill b{font-weight:600}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--now);box-shadow:0 0 0 4px var(--nowsoft)}
+.more{min-height:32px}
+details.fold{border:1px solid var(--rule);border-radius:14px;background:var(--sheet);padding:0}
+details.fold>summary{list-style:none;cursor:pointer;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;font-weight:600}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary .faint{font-weight:400;font-size:13px}
+details.fold[open]>summary{border-bottom:1px solid var(--rule2)}
+details.fold>.in{padding:20px}
+.layout{display:flex;flex-wrap:wrap;gap:20px;align-items:stretch}
+.live{flex:999 1 520px;min-width:0;display:grid;gap:14px}
+.queue{flex:1 1 320px;min-width:0;display:grid;gap:12px;align-content:start}
+.phases{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.ph{display:grid;gap:6px;font-size:12px;color:var(--ink3)}
+.ph i{display:block;height:6px;border-radius:3px;background:var(--rule)}
+.ph.done i{background:var(--ok)}.ph.now i{background:var(--now)}.ph.now{color:var(--now)}
+.mini{aspect-ratio:16/9;border-radius:10px;background:#f6f6f3;border:1px solid var(--rule);position:relative;overflow:hidden}
+.mini .bar{position:absolute;left:0;right:0;top:0;height:12%;background:#eaeaef}
+.mini .ring{position:absolute;left:58%;top:30%;width:22%;height:12%;border:3px solid #ffd400;border-radius:6px}
+.gantt{display:grid;gap:8px}
+.gl{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center;font-size:12px;color:var(--ink2)}
+.gl .tr{position:relative;height:20px;border-radius:5px;background:var(--raised)}
+.gl .tr i{position:absolute;top:3px;bottom:3px;border-radius:4px}
+.hours{display:grid;grid-template-columns:120px 1fr;gap:12px;font:11px "JetBrains Mono",monospace;color:var(--ink3)}
+.hours div{display:flex;justify-content:space-between}
+.tablebox{overflow-x:auto;border:1px solid var(--rule);border-radius:14px;background:var(--sheet)}
+table{width:100%;border-collapse:collapse;min-width:760px}
+th{text-align:left;font:500 11px "JetBrains Mono",monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);padding:12px 14px;border-bottom:1px solid var(--rule)}
+td{padding:12px 14px;border-bottom:1px solid var(--rule2);font-size:13px}
+td b{font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--rule);background:none;color:var(--ink2);font:500 13px "IBM Plex Sans",sans-serif;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+</style>
+</helmet>
+<div class="app {{modeClass}}" style="width: 100%;">
+<div class="shell">
+<nav class="side" aria-label="Studio">
+  <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="7" fill="none" stroke="currentColor" stroke-width="1.6"></rect><path d="M6 17h4M12 17h8M6 13h10M6 9h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path><circle cx="17" cy="9" r="2" fill="#ffd400"></circle></svg>flow-reel</div>
+  <a href="Main.dc.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9l7-6 7 6v8H3z"></path><path d="M8 17v-5h4v5"></path></svg>Home<span class="n hot" aria-label="4 need you">4</span></a>
+  <a href="Reels.dc.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2"></rect><path d="M8.5 7.5v5l4-2.5z"></path></svg>Reels</a>
+  <a href="Activity.dc.html" class="on" aria-current="page"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10h4l2-6 4 12 2-6h4"></path></svg>Runs</a>
+  <div class="sp"></div>
+  <a href="Settings.dc.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="2.5"></circle><path d="M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8"></path></svg>Settings</a>
+</nav>
+<div class="main">
+  <header class="top">
+    <button class="btn" type="button" aria-label="Project: Orbit web">Orbit web <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+    <label class="search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5L14 14"></path></svg><input type="search" placeholder="Find a reel, or a line someone says in one" aria-label="Search"><span class="kbd">Ctrl K</span></label>
+    <a class="livepill" href="Activity.dc.html" aria-label="Running now: saved-views.reel, recording step 3 of 7, about 1:30 left; 1 more waiting"><span class="pulse" aria-hidden="true"></span><b>saved-views</b><span class="dim">recording 3/7 · 1:30 left</span><span class="faint">+1 waiting</span></a>
+    <a class="btn iconbtn" href="Main.dc.html#activity" aria-label="What happened, 2 new"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 8a5 5 0 0110 0v4l1.5 2.5h-13L5 12z"></path><path d="M8 17a2 2 0 004 0"></path></svg><span class="dot">2</span></a>
+    <a class="btn" href="Reels.dc.html#drafts"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg>New reel</a>
+  </header>
+  <div class="page">
+    <div class="row" style="justify-content: space-between; align-items: flex-end;">
+      <div style="display: grid; gap: 6px;"><h1>Runs</h1><span class="dim">Runs from the studio, the terminal and your agent, in one place.</span></div>
+    </div>
+
+    <div class="layout">
+      <section class="card live" aria-labelledby="now-h">
+        <div class="row" style="justify-content: space-between;"><div class="row" style="gap: 10px;"><span class="badge b-now">Live</span><h2 id="now-h">saved-views.reel</h2></div><span class="faint mono" style="font-size: 12px;">run 42 · 1:48 so far · about 1:30 left</span></div>
+        <div class="row" style="align-items: stretch; gap: 16px;">
+          <div class="mini" style="flex: 1 1 280px;" role="img" aria-label="The app right now: the filter menu, with Active outlined"><div class="bar"></div><div class="ring"></div></div>
+          <div style="flex: 1 1 220px; display: grid; gap: 10px; align-content: start;">
+            <span class="label">Step 3 of 7</span>
+            <span style="font-size: 15px;">"Pick the filters you use every day."</span>
+            <span class="faint" style="font-size: 12px;">clicks Active · sound: toggle</span>
+            <div class="row" style="gap: 8px;"><a class="btn sm" href="Run.dc.html">Open the run</a><button class="btn sm ghost" type="button">Cancel</button></div>
+          </div>
+        </div>
+        <div class="phases" role="img" aria-label="Recording now; voicing, planning, rendering and publishing to come">
+          <div class="ph now"><i></i>Recording</div><div class="ph"><i></i>Voicing</div><div class="ph"><i></i>Planning</div><div class="ph"><i></i>Rendering</div><div class="ph"><i></i>Publishing</div>
+        </div>
+      </section>
+
+      <section class="queue" aria-labelledby="q-h">
+        <h2 id="q-h">Waiting their turn</h2>
+        <div class="card" style="display: grid; gap: 8px; padding: 16px;">
+          <div class="row" style="justify-content: space-between;"><b style="font-weight: 600;">quick.reel</b><span class="badge b-mute">Next</span></div>
+          <span class="faint" style="font-size: 12px;">Started from the terminal 1 minute ago. Starts recording when saved-views is done with heavy work, in about 0:40.</span>
+          <div class="row" style="gap: 8px;"><button class="btn sm" type="button">Move first</button><button class="btn sm ghost" type="button">Cancel</button></div>
+        </div>
+        <div class="card" style="display: grid; gap: 8px; padding: 16px;">
+          <div class="row" style="justify-content: space-between;"><b style="font-weight: 600;">checkout.reel</b><span class="badge b-mute">Then</span></div>
+          <span class="faint" style="font-size: 12px;">Started by your agent from "Recompose out of date". About 4 minutes from now.</span>
+        </div>
+        
+      </section>
+    </div>
+
+
+    <div class="row" style="justify-content: space-between;">
+      <h2>History</h2>
+      <div class="chips" role="group" aria-label="Show">
+        <sc-for list="{{filters}}" as="f" hint-placeholder-count="4"><button class="chip" type="button" aria-pressed="{{f.on}}" onClick="{{f.pick}}">{{f.name}}</button></sc-for>
+      </div>
+    </div>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th scope="col">Run</th><th scope="col">Script</th><th scope="col">How it ended</th><th scope="col">Started by</th><th scope="col">When</th><th scope="col">Took</th><th scope="col">Files</th></tr></thead>
+        <tbody>
+          <sc-for list="{{shown}}" as="r" hint-placeholder-count="7">
+            <tr><td class="mono">{{r.id}}</td><td><b>{{r.script}}</b><div class="faint" style="font-size: 12px;">{{r.project}}</div></td><td><span class="badge {{r.cls}}">{{r.state}}</span><div class="faint" style="font-size: 12px; margin-top: 4px;">{{r.note}}</div></td><td class="dim">{{r.by}}</td><td class="dim">{{r.when}}</td><td class="mono dim">{{r.took}}</td><td class="mono faint">{{r.size}}</td></tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </div>
+    <details class="fold">
+      <summary>Trends <span class="faint">today 9 runs · 21 min of heavy work · median 3:12 to a reel</span></summary>
+    <div class="in" style="display: grid; gap: 20px;">
+      <span class="label">Today, run by run</span>
+      <div class="gantt" role="img" aria-label="Today's runs on a timeline from 9:00 to 15:00">
+        <div class="hours"><span></span><div><span>9:00</span><span>10:00</span><span>11:00</span><span>12:00</span><span>13:00</span><span>14:00</span><span>15:00</span></div></div>
+        <div class="gl"><span>onboarding</span><div class="tr"><i style="left: 4%; width: 6%; background: var(--ok);"></i><i style="left: 52%; width: 5%; background: var(--ok);"></i></div></div>
+        <div class="gl"><span>refund</span><div class="tr"><i style="left: 12%; width: 4%; background: var(--ok);"></i></div></div>
+        <div class="gl"><span>settings</span><div class="tr"><i style="left: 40%; width: 2%; background: var(--ink3);"></i><i style="left: 88%; width: 2%; background: var(--fail);"></i></div></div>
+        <div class="gl"><span>search</span><div class="tr"><i style="left: 61%; width: 3%; background: var(--ok);"></i><i style="left: 70%; width: 3%; background: var(--ok);"></i></div></div>
+        <div class="gl"><span>saved-views</span><div class="tr"><i style="left: 80%; width: 4%; background: var(--ok);"></i><i style="left: 93%; width: 5%; background: var(--now);"></i></div></div>
+      </div>
+      <div class="row faint" style="font-size: 12px; gap: 16px;"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--ok);margin-right:6px;"></i>done</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--fail);margin-right:6px;"></i>failed</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--ink3);margin-right:6px;"></i>cancelled</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--now);margin-right:6px;"></i>running</span></div>
+      <span class="label">Where a run's time goes, median</span>
+      <div class="gantt">
+        <div class="gl"><span>Recording</span><div class="tr"><i style="left: 0; width: 34%; background: var(--ink3);"></i></div></div>
+        <div class="gl"><span>Voicing</span><div class="tr"><i style="left: 0; width: 44%; background: var(--now);"></i></div></div>
+        <div class="gl"><span>Rendering</span><div class="tr"><i style="left: 0; width: 50%; background: var(--ink3);"></i></div></div>
+        <div class="gl"><span>Plan, publish</span><div class="tr"><i style="left: 0; width: 7%; background: var(--ink3);"></i></div></div>
+      </div>
+      <span class="faint" style="font-size: 12px;">Voicing is the slow part with the local voice. A cloud voice in Settings takes it to about 8 s.</span>
+    </div>
+    </details>
+  </div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1250}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { f: 'All' }; }
+  renderVals() {
+    const runs = [
+      ['41', 'settings.reel', 'Orbit web', 'Failed', 'at step 4: "Save view" not found', 'you, studio', '12 min ago', '0:42', '18 MB'],
+      ['40', 'saved-views.reel', 'Orbit web', 'Done', 'reel made, 0:20', 'you, terminal', '34 min ago', '2:51', '96 MB'],
+      ['39', 'onboarding.reel', 'Orbit web', 'Done', 'reel made, 1:04', 'your agent', '2 h ago', '4:12', '210 MB'],
+      ['38', 'settings.reel', 'Orbit web', 'Cancelled', 'by you, while voicing', 'you, studio', '3 h ago', '1:05', '31 MB'],
+      ['12', 'search.reel', 'Docs site', 'Done', 'reel made, 0:26', 'on save', '4 h ago', '2:20', '88 MB'],
+      ['11', 'search.reel', 'Docs site', 'Done', 'gone on after a crash, from rendering', 'on save', '5 h ago', '3:02', 'removed'],
+      ['27', 'refund.reel', 'Billing console', 'Done', 'reel made, 0:47', 'your agent', '6 h ago', '3:31', '140 MB']
+    ];
+    const cls = { Done: 'b-ok', Failed: 'b-fail', Cancelled: 'b-mute' };
+    const f = this.state.f;
+    return {
+      modeClass: (this.props.mode ?? 'dark') === 'light' ? 'light' : '',
+      filters: ['All', 'Failed', 'Done', 'Cancelled'].map((name) => ({ name, on: f === name ? 'true' : 'false', pick: () => this.setState({ f: name }) })),
+      shown: runs.filter((r) => f === 'All' || r[3] === f).map((r) => ({ id: r[0], script: r[1], project: r[2], state: r[3], cls: cls[r[3]], note: r[4], by: r[5], when: r[6], took: r[7], size: r[8] }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+- 2026-11-28: drafted.
+- 2026-11-28: issue GH-156 created.

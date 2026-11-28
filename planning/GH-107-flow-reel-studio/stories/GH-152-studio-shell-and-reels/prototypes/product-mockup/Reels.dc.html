@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reels</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.app{--paper:#0a0a0a;--sheet:#121212;--raised:#1a1a1a;--ink:#f5f5f0;--ink2:#b3b3ad;--ink3:#8f8f89;--rule:#2e2e2e;--rule2:#1f1f1f;--now:#ffd400;--nowsoft:rgba(255,212,0,.13);--you:#ffd400;--onyou:#0a0a0a;--fail:#ff7a6b;--failsoft:rgba(255,107,92,.14);--ok:#6fdc9c;--oksoft:rgba(95,211,141,.12);--stale:#8cbcff;--stalesoft:rgba(124,180,255,.13);--bar2:#55554f;background:var(--paper);color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:14px;line-height:1.45}
+.app.light{--paper:#fafaf7;--sheet:#ffffff;--raised:#f2f2ec;--ink:#0a0a0a;--ink2:#4a4a45;--ink3:#64645d;--rule:#dcdcd2;--rule2:#ecece4;--now:#7a6000;--nowsoft:rgba(255,212,0,.24);--fail:#b42318;--failsoft:rgba(198,40,40,.08);--ok:#17703d;--oksoft:rgba(27,122,67,.1);--stale:#1d57b0;--stalesoft:rgba(31,95,191,.1);--bar2:#b9b9b0}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.faint{color:var(--ink3)}.dim{color:var(--ink2)}
+.shell{display:flex;flex-wrap:wrap;align-items:stretch}
+.side{flex:1 1 220px;box-sizing:border-box;padding:20px 14px;border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:4px;background:var(--paper)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px;padding:4px 10px 18px}
+.side a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:9px;text-decoration:none;color:var(--ink2);font-weight:500}
+.side a:hover{background:var(--raised);color:var(--ink)}
+.side a.on{background:var(--raised);color:var(--ink)}
+.side a svg{width:18px;height:18px;flex:none}
+.side .n{margin-left:auto;font:500 12px "JetBrains Mono",monospace;color:var(--ink3)}
+.side .n.hot{background:var(--fail);color:#0a0a0a;border-radius:999px;padding:1px 8px}
+.side .n.live{color:var(--now)}
+.side .sp{flex:1;min-height:24px}
+.engine{margin-top:8px;padding:12px;border:1px solid var(--rule);border-radius:10px;font-size:12px;display:grid;gap:4px}
+.main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 32px;border-bottom:1px solid var(--rule)}
+.search{flex:1 1 260px;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border:1px solid var(--rule);border-radius:9px;background:var(--sheet);color:var(--ink3)}
+.search input{flex:1;background:none;border:0;color:var(--ink);font:inherit;outline:none;min-width:0}
+.kbd{font:500 11px "JetBrains Mono",monospace;border:1px solid var(--rule);border-radius:5px;padding:1px 6px;color:var(--ink3)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 14px;border-radius:9px;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);font:500 13px "IBM Plex Sans",sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--ink3)}
+.btn.pri{background:var(--you);color:var(--onyou);border-color:var(--you)}
+.btn.ghost{background:none;border-color:transparent;color:var(--ink2)}
+.btn.sm{min-height:32px;padding:0 10px;font-size:12px}
+.btn svg{width:16px;height:16px}
+.iconbtn{position:relative;width:40px;height:40px;padding:0}
+.iconbtn .dot{position:absolute;top:6px;right:6px;min-width:16px;height:16px;border-radius:999px;background:var(--fail);color:#0a0a0a;font:600 10px/16px "JetBrains Mono",monospace;text-align:center}
+.page{padding:28px 32px 48px;display:flex;flex-direction:column;gap:24px;max-width:1240px;width:100%;box-sizing:border-box}
+h1{font-size:28px;line-height:1.2;margin:0;font-weight:600;letter-spacing:-.015em}
+h2{font-size:16px;margin:0;font-weight:600}
+.label{font:500 11px/1.2 "JetBrains Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.card{background:var(--sheet);border:1px solid var(--rule);border-radius:14px;padding:20px;box-sizing:border-box;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.b-ok{background:var(--oksoft);color:var(--ok)}.b-stale{background:var(--stalesoft);color:var(--stale)}.b-fail{background:var(--failsoft);color:var(--fail)}.b-now{background:var(--nowsoft);color:var(--now)}.b-mute{background:var(--raised);color:var(--ink2)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.kpi b{display:block;font:500 30px/1.1 "JetBrains Mono",monospace;letter-spacing:-.02em;margin:10px 0 6px}
+.att{display:grid;gap:0}
+.att-item{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;padding:16px 0;border-top:1px solid var(--rule2)}
+.att-item:first-of-type{border-top:0}
+.sev{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:none}
+.sev svg{width:17px;height:17px}
+.att-body{flex:1 1 320px;min-width:0;display:grid;gap:4px}
+.att-body b{font-weight:600}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:150px;padding-top:8px;border-bottom:1px solid var(--rule)}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;min-width:0}
+.bar i{display:block;border-radius:3px 3px 0 0}
+.axis{display:flex;gap:6px;margin-top:6px}.axis span{flex:1;text-align:center;font:10px "JetBrains Mono",monospace;color:var(--ink3)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.hbar{display:grid;grid-template-columns:90px 1fr 70px;gap:10px;align-items:center;font-size:13px;padding:5px 0}
+.track{height:10px;border-radius:5px;background:var(--raised);overflow:hidden}
+.track i{display:block;height:100%;border-radius:5px}
+.stack{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px}
+.thumb{aspect-ratio:16/9;border-radius:10px;background:var(--raised);border:1px solid var(--rule);position:relative;overflow:hidden}
+.thumb .win{position:absolute;inset:12% 8% 14% 8%;background:#f6f6f3;border-radius:5px;display:grid;grid-template-columns:22% 1fr;gap:6%;padding:5%}
+.thumb .win span{display:block;background:#dcdce4;border-radius:3px}
+.thumb .win .c{display:grid;gap:8%;align-content:start}
+.thumb .win .acc{background:#4a63ff;height:100%}
+.thumb .len{position:absolute;right:8px;bottom:8px;font:500 11px "JetBrains Mono",monospace;background:rgba(0,0,0,.75);color:#fff;padding:2px 6px;border-radius:5px}
+.reels{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.reel{display:grid;gap:8px;text-decoration:none}
+.prog{height:6px;border-radius:3px;background:var(--raised);overflow:hidden}.prog i{display:block;height:100%;background:var(--now)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px}
+.livepill{display:inline-flex;align-items:center;gap:10px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--now);background:var(--nowsoft);text-decoration:none;font-size:13px;white-space:nowrap}
+.livepill b{font-weight:600}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--now);box-shadow:0 0 0 4px var(--nowsoft)}
+.more{min-height:32px}
+details.fold{border:1px solid var(--rule);border-radius:14px;background:var(--sheet);padding:0}
+details.fold>summary{list-style:none;cursor:pointer;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;font-weight:600}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary .faint{font-weight:400;font-size:13px}
+details.fold[open]>summary{border-bottom:1px solid var(--rule2)}
+details.fold>.in{padding:20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--rule);background:none;color:var(--ink2);font:500 13px "IBM Plex Sans",sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.chip .mono{font-size:11px}
+.thumb{aspect-ratio:16/9;border-radius:10px;background:var(--raised);border:1px solid var(--rule);position:relative;overflow:hidden}
+.thumb .win{position:absolute;inset:12% 8% 14% 8%;background:#f6f6f3;border-radius:5px;display:grid;grid-template-columns:22% 1fr;gap:6%;padding:5%}
+.thumb .win span{display:block;background:#dcdce4;border-radius:3px}
+.thumb .win .c{display:grid;gap:8%;align-content:start}
+.thumb .win .acc{background:#4a63ff}
+.thumb .len{position:absolute;right:8px;bottom:8px;font:500 11px "JetBrains Mono",monospace;background:rgba(0,0,0,.75);color:#fff;padding:2px 6px;border-radius:5px}
+.thumb .st{position:absolute;left:8px;top:8px}
+.thumb .pick{position:absolute;right:8px;top:8px;width:20px;height:20px;accent-color:#ffd400}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+.rc{display:grid;gap:10px;align-content:start}
+.rc h3{margin:0;font-size:15px;font-weight:600}
+.rc .why{font-size:12px;padding:8px 10px;border-radius:8px;background:var(--raised);color:var(--ink2)}
+.select-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 16px;border-radius:12px;background:var(--raised);border:1px solid var(--rule)}
+.draft{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 16px;border:1px dashed var(--rule);border-radius:12px}
+</style>
+</helmet>
+<div class="app {{modeClass}}" style="width: 100%;">
+<div class="shell">
+<nav class="side" aria-label="Studio">
+  <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="7" fill="none" stroke="currentColor" stroke-width="1.6"></rect><path d="M6 17h4M12 17h8M6 13h10M6 9h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path><circle cx="17" cy="9" r="2" fill="#ffd400"></circle></svg>flow-reel</div>
+  <a href="Main.dc.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9l7-6 7 6v8H3z"></path><path d="M8 17v-5h4v5"></path></svg>Home<span class="n hot" aria-label="4 need you">4</span></a>
+  <a href="Reels.dc.html" class="on" aria-current="page"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2"></rect><path d="M8.5 7.5v5l4-2.5z"></path></svg>Reels</a>
+  <a href="Activity.dc.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10h4l2-6 4 12 2-6h4"></path></svg>Runs</a>
+  <div class="sp"></div>
+  <a href="Settings.dc.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="2.5"></circle><path d="M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8"></path></svg>Settings</a>
+</nav>
+<div class="main">
+  <header class="top">
+    <button class="btn" type="button" aria-label="Project: Orbit web">Orbit web <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+    <label class="search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5L14 14"></path></svg><input type="search" placeholder="Find a reel, or a line someone says in one" aria-label="Search"><span class="kbd">Ctrl K</span></label>
+    <a class="livepill" href="Activity.dc.html" aria-label="Running now: saved-views.reel, recording step 3 of 7, about 1:30 left; 1 more waiting"><span class="pulse" aria-hidden="true"></span><b>saved-views</b><span class="dim">recording 3/7 · 1:30 left</span><span class="faint">+1 waiting</span></a>
+    <a class="btn iconbtn" href="Main.dc.html#activity" aria-label="What happened, 2 new"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 8a5 5 0 0110 0v4l1.5 2.5h-13L5 12z"></path><path d="M8 17a2 2 0 004 0"></path></svg><span class="dot">2</span></a>
+    <a class="btn" href="Reels.dc.html#drafts"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg>New reel</a>
+  </header>
+  <div class="page">
+    <div class="row" style="justify-content: space-between; align-items: flex-end;">
+      <div style="display: grid; gap: 6px;"><h1>Reels</h1><span class="dim">Current means: its script hasn't changed since the reel was made, and its steps still worked in the app at the last check.</span></div>
+      <div class="row">
+        <div class="chips" role="group" aria-label="Show">
+          <sc-for list="{{filters}}" as="f" hint-placeholder-count="3"><button class="chip" type="button" aria-pressed="{{f.on}}" onClick="{{f.pick}}">{{f.name}} <span class="mono">{{f.n}}</span></button></sc-for>
+        </div>
+        <button class="btn sm" type="button" onClick="{{toggleSel}}">{{selLabel}}</button>
+      </div>
+    </div>
+
+    <sc-if value="{{selecting}}" hint-placeholder-val="{{ false }}">
+      <div class="select-bar">
+        <b style="font-weight: 600;">2 selected</b>
+        <span style="flex: 1;"></span>
+        <button class="btn sm pri" type="button">Recompose</button>
+        <button class="btn sm" type="button">Export</button>
+        <button class="btn sm ghost" type="button">Compare</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{showNeeds}}" hint-placeholder-val="{{ true }}">
+      <section aria-labelledby="need-h" style="display: grid; gap: 12px;">
+        <h2 id="need-h">Need you <span class="faint" style="font-weight: 400;">· 5</span></h2>
+        <div class="grid">
+          <sc-for list="{{needs}}" as="r" hint-placeholder-count="4">
+            <article class="rc">
+              <a href="ReelDetail.dc.html" class="thumb" aria-label="Open {{r.name}}"><div class="win"><span></span><div class="c"><span style="height: 10px; width: 60%;"></span><span style="height: 40px;"></span><span style="height: 10px; width: 40%;" class="acc"></span></div></div><span class="st badge {{r.cls}}">{{r.status}}</span><span class="len">{{r.len}}</span></a>
+              <h3><a href="ReelDetail.dc.html" style="text-decoration: none;">{{r.name}}</a></h3>
+              <span class="why">{{r.why}}</span>
+              <div class="row" style="gap: 8px;"><a class="btn sm {{r.pcls}}" href="{{r.href}}">{{r.act}}</a><button class="btn sm ghost more" type="button" aria-label="More for {{r.name}}">···</button></div>
+            </article>
+          </sc-for>
+        </div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{showAll}}" hint-placeholder-val="{{ true }}">
+      <section aria-labelledby="all-h" style="display: grid; gap: 12px;">
+        <div class="row" style="justify-content: space-between;"><h2 id="all-h">Everything else <span class="faint" style="font-weight: 400;">· 10, all current</span></h2><div class="row" style="gap: 8px;"><span class="faint" style="font-size: 12px;">checked last night</span><button class="btn sm" type="button">Check all now · 11 min</button></div></div>
+        <div class="grid">
+          <sc-for list="{{current}}" as="r" hint-placeholder-count="4">
+            <article class="rc">
+              <a href="ReelDetail.dc.html" class="thumb" aria-label="Watch {{r.name}}"><div class="win"><span></span><div class="c"><span style="height: 10px; width: 60%;"></span><span style="height: 40px;"></span><span style="height: 10px; width: 40%;" class="acc"></span></div></div><span class="len">{{r.len}}</span></a>
+              <div class="row" style="justify-content: space-between; gap: 8px;"><h3><a href="ReelDetail.dc.html" style="text-decoration: none;">{{r.name}}</a></h3><button class="btn sm ghost more" type="button" aria-label="More for {{r.name}}">···</button></div>
+              <span class="faint" style="font-size: 12px;">{{r.meta}}</span>
+            </article>
+          </sc-for>
+        </div>
+      </section>
+    </sc-if>
+
+    <section id="drafts" aria-labelledby="dr-h" style="display: grid; gap: 12px;">
+      <h2 id="dr-h">No reel yet</h2>
+      <div class="draft"><div><b style="font-weight: 600;">dark-mode.reel.ts</b><div class="faint" style="font-size: 12px;">6 steps · written by your agent 20 minutes ago · about 3 minutes to make</div></div><div class="row" style="gap: 8px;"><button class="btn sm" type="button">Check it first</button><button class="btn sm pri" type="button">Make the reel</button></div></div>
+      <div class="draft"><div><b style="font-weight: 600;">A new reel</b><div class="faint" style="font-size: 12px;">Your agent writes the script: copy a request and say what the reel should show.</div></div><button class="btn sm" type="button">Copy a request for your agent</button></div>
+    </section>
+  </div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { filter: 'All', sel: false }; }
+  renderVals() {
+    const needs = [
+      { name: 'settings.reel', len: '0:38', status: 'Broken', cls: 'b-fail', why: 'Failed at step 4: "Save view" is called "Save" now', act: 'Copy the fix', href: 'Run.dc.html', pcls: 'pri' },
+      { name: 'onboarding.reel', len: '1:04', status: 'In review', cls: 'b-mute', why: '2 review notes waiting', act: 'Review', href: 'ReelDetail.dc.html', pcls: '' },
+      { name: 'invite-team.reel', len: '0:52', status: 'App changed', cls: 'b-now', why: 'Last night\'s check failed at step 5: "Members" is "People" now', act: 'See why', href: 'Run.dc.html', pcls: '' },
+      { name: 'checkout.reel', len: '1:12', status: 'Script changed', cls: 'b-stale', why: 'Script changed 3 days ago: 2 steps added', act: 'Recompose', href: 'Activity.dc.html', pcls: '' },
+      { name: 'export-csv.reel', len: '0:31', status: 'Script changed', cls: 'b-stale', why: 'Script changed yesterday: a comment reworded', act: 'Recompose', href: 'Activity.dc.html', pcls: '' }
+    ];
+    const current = [
+      { name: 'saved-views.reel', len: '0:20', meta: 'made 12 min ago · checked then' },
+      { name: 'refund.reel', len: '0:47', meta: 'made 2 days ago · checked last night' },
+      { name: 'search.reel', len: '0:26', meta: 'made 6 days ago · checked last night' },
+      { name: 'members.reel', len: '0:41', meta: 'made 30 days ago · checked last night' }
+    ];
+    const f = this.state.filter;
+    return {
+      modeClass: (this.props.mode ?? 'dark') === 'light' ? 'light' : '',
+      filters: [['All', 15], ['Need you', 5], ['Current', 11]].map((n) => ({ name: n[0], n: n[1], on: f === n[0] ? 'true' : 'false', pick: () => this.setState({ filter: n[0] }) })),
+      showNeeds: f !== 'Current', showAll: f !== 'Need you',
+      needs, current,
+      selecting: this.state.sel, selLabel: this.state.sel ? 'Done' : 'Select',
+      toggleSel: () => this.setState({ sel: !this.state.sel })
+    };
+  }
+}
+</script>
+</body>
+</html>

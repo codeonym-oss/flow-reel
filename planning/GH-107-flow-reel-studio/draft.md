@@ -63,6 +63,8 @@ Command and option names are proposals until their tickets settle them.
 1. **Workspaces and runs:** init, `*.reel.ts` scripts, the output folder, run data outside the project, the run engine, and
    the CLI commands around it.
 2. **The studio:** the local server and its Workspaces, Scripts, Run and Reel screens, drawn as a score.
+   Then **the studio, by what you need** (GH-152): Home, Reels, Runs, a reel and a run, grouped by how often each is
+   needed; checks against the app, and review and share, follow as their own stories.
 3. **Stepping in:** hold and step, the remote screen, `interrupt`, `redact`, and the page's clock.
 4. **Config and keys:** global and local configuration, the keychain, scopes, keys tied to servers, the Settings screen.
 5. **Voices:** one composer image, the optional voice server, and any OpenAI-compatible endpoint.
