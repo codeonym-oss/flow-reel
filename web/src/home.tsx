@@ -4,7 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { CleanPreview, Cleaned, RunView, ScriptsView, Seen, StartedRun, WorkspaceView } from "../../src/studio/api.ts";
 import { label, send, shown, size, took, when } from "./data.ts";
 import { groupReels } from "./reels.ts";
-import { type Need, happened, needs, trends } from "./home.ts";
+import { type Need, checkSummary, checkWords, happened, needs, trends } from "./home.ts";
 import { Card } from "./reels.tsx";
 
 const SHOWN = 3;
@@ -47,6 +47,12 @@ export function Home({ lists, project, toast }: { lists: Lists; project: string;
         {made.map((item) => <Card key={`${item.workspace.id}/${item.script.name}`} item={item} many={many} busy={busy}
           compose={() => compose(item.workspace.id, item.script.name)} />)}
       </div></div>}
+      {workspaces.some(({ checked }) => checked) && <div class="card checks"><h2>Last checks</h2>
+        {workspaces.flatMap((workspace) => {
+          const summary = checkSummary(workspace, runs);
+          return summary ? [<p class="small" key={workspace.id}>{many && <b>{workspace.title}: </b>}<span class="faint">{when(summary.at)} · </span>{checkWords(summary)}</p>] : [];
+        })}
+      </div>}
       <Happened runs={runs} seen={seen} titles={titles} many={many} />
       <Doing reels={reels} runs={runs} />
     </section>

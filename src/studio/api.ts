@@ -88,7 +88,7 @@ export interface RunView {
   files: boolean;
   bytes: number;
   /** How it was started (GH-157 decision 001). */
-  from?: "terminal" | "studio" | "save";
+  from?: "terminal" | "studio" | "save" | "schedule";
   /** A check (GH-168); a compose says nothing. */
   kind?: "check";
   /** A failed check the person said is a bug in the app (GH-171): its reel is still right. */
@@ -114,6 +114,16 @@ export interface WorkspaceView {
   last: { state: RunView["state"]; seconds: number }[];
   /** The size of its runs' heavy files. */
   bytes: number;
+  /** What its last scheduled checks started and skipped (GH-172). */
+  checked?: ScheduledChecks;
+}
+
+/** What a workspace's last scheduled checks did: the checks they started, and the reels they skipped and why. */
+export interface ScheduledChecks {
+  version: 1;
+  at: string;
+  runs: { script: string; run: string }[];
+  skipped: { script: string; why: string }[];
 }
 
 /** A run's turn at heavy work, or its wait for one (`GET /api/today?since=<ISO time>`). */

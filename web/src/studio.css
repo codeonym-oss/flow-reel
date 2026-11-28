@@ -398,3 +398,4 @@ details.fold .today { min-width: 0 } .spent { max-width: 560px }
 .fix .diff { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; overflow-x: auto; display: grid; gap: 2px }
 .fix .diff { font: 12.5px var(--mono) } .fix .del { color: var(--fail) } .fix .ins { color: var(--run-ink) }
 .fix .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
+.checks { padding: 14px 16px } .checks h2 { margin: 0 0 6px } .checks p { margin: 4px 0 }

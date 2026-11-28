@@ -27,7 +27,8 @@ composer starts.
     "exit": "fade"
   },
   "limits": { "record": 60, "voice": 60, "render": 120 },
-  "keepRuns": 5
+  "keepRuns": 5,
+  "checks": { "every": "night", "at": "02:00" }
 }
 ```
 
@@ -54,6 +55,8 @@ composer starts.
 | `brand.enter`, `brand.exit` | `fade`, `slide`, `wipe`, `zoom`, `blur`, `iris`, `cut` | `fade` |
 | `limits.record`, `limits.voice`, `limits.render` | minutes, at most 1440 | 60, 60, 120 |
 | `keepRuns` | how many finished runs of each script keep their [heavy files](../guide/runs.md#the-history) | 5 |
+| `checks.every` | `night`, `week` (Mondays) or `never`: when the studio [checks the reels](../guide/runs.md#check-a-script-against-the-app) while it runs | `night` |
+| `checks.at` | `HH:MM`, this computer's time | `02:00` |
 
 - A file with `apiKey` in it is refused: name the variable with `apiKeyEnv`.
 - Brand paths are relative to the scripts folder, and inside it.

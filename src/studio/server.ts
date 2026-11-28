@@ -21,6 +21,7 @@ import { resumeRun } from "../host/new-run.ts";
 import { runState } from "../host/owner.ts";
 import { fixFor, markAppBug } from "../host/fix.ts";
 import { failedPage } from "../host/results.ts";
+import { scheduleChecks } from "./schedule.ts";
 import { scoreOf, stepPicture } from "../host/score.ts";
 import { type FoundRun, findRun, followRun, liveRun, logTail } from "./live.ts";
 import { OnSave } from "./on-save.ts";
@@ -266,6 +267,7 @@ export async function startStudio({ port, key, web, data, version, start = start
   const root = resolve(web);
   const onSave = new OnSave({ start: async (file) => { await start(data, file, "save"); }, going: (file) => going(data, file) });
   const context: Context = { data, version, onSave, start: (file, kind) => start(data, file, "studio", kind), resume };
+  const checks = scheduleChecks(data, (file) => start(data, file, "schedule", "check"));
   const check = (request: IncomingMessage) => checkLock({ method: request.method ?? "GET", url: request.url ?? "/",
     host: request.headers.host, origin: request.headers.origin, cookie: request.headers.cookie }, lock);
   const server = createServer((request, response) => {
@@ -340,6 +342,7 @@ export async function startStudio({ port, key, web, data, version, start = start
     port: lock.port,
     close: () => new Promise((done) => {
       onSave.close();
+      checks.stop();
       server.close(() => done());
       server.closeAllConnections();
       for (const socket of upgraded) socket.destroy();

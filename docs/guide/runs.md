@@ -64,6 +64,17 @@ one too. Watch, wait, cancel and the history work as for any run. A
 check takes its turn like a recording, keeps its files for as many runs as `keepRuns` says, apart from the composes,
 and is limited by `limits.record`.
 
+While the studio runs, it checks every reel of a workspace each night at 02:00, one after the other. A reel whose app
+doesn't answer is skipped, and Home says so with what the checks found. A time missed while the studio was closed is not
+caught up: Reels' "Check all now" does it. `checks` in `flow-reel.json` changes when:
+
+```json
+{
+  // ...
+  "checks": { "every": "week", "at": "07:30" }
+}
+```
+
 ## Several runs at once
 
 A recording, a render and the local voice each need most of a computer, so runs take turns at them, in the order they
