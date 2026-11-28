@@ -5,7 +5,7 @@ import { groupReels } from "../../web/src/reels.ts";
 const workspace = { id: "w", slug: "shop", title: "Shop", root: "/shop", scripts: "reels" };
 const reel = (at: string, changed = false) => ({ steps: 1, comments: 0, sounds: 0, effects: 0, cards: 0, ms: 1000, at, changed });
 const run = (state: RunView["state"], startedAt: string, why?: string): RunView =>
-  ({ id: "shop/1", workspace: "w", script: "x", startedAt, state, finished: 0, files: true, ...(why ? { why } : {}) });
+  ({ id: "shop/1", workspace: "w", script: "x", startedAt, state, finished: 0, files: true, bytes: 0, ...(why ? { why } : {}) });
 const script = (name: string, more: Partial<ScriptView> = {}): ScriptView => ({ name, path: `${name}.reel.ts`, runs: [], onSave: false, ...more });
 const names = (items: { script: ScriptView }[]) => items.map(({ script }) => script.name);
 

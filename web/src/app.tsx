@@ -11,15 +11,16 @@ import { Switcher } from "./switcher.tsx";
 import { useTheme } from "./theme.ts";
 import { Reels } from "./reels.tsx";
 import { Run } from "./run.tsx";
+import { Runs } from "./runs.tsx";
 import { Workspaces } from "./workspaces.tsx";
 
-const TITLES: Record<Screen, string> = { workspaces: "Workspaces", run: "Run", reels: "Reels" };
-/** The side bar: the places that exist (GH-153). */
-const PLACES: Screen[] = ["workspaces", "run", "reels"];
+const TITLES: Record<Screen, string> = { workspaces: "Workspaces", reels: "Reels", runs: "Runs", run: "Run" };
+/** The side bar: the places that exist (GH-153); a run's page is under Runs. */
+const PLACES = ["workspaces", "reels", "runs"] as const satisfies Screen[];
 
-const ICONS: Record<Screen | "settings", ComponentChildren> = {
+const ICONS: Record<(typeof PLACES)[number] | "settings", ComponentChildren> = {
   workspaces: <><rect x="2.5" y="3" width="15" height="5" rx="1.5" /><rect x="2.5" y="11" width="15" height="6" rx="1.5" /></>,
-  run: <><circle cx="10" cy="10" r="7.5" /><circle cx="10" cy="10" r="2.5" fill="currentColor" /></>,
+  runs: <><circle cx="10" cy="10" r="7.5" /><circle cx="10" cy="10" r="2.5" fill="currentColor" /></>,
   reels: <><rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="M8.5 7.5v5l4-2.5z" fill="currentColor" /></>,
   settings: <><circle cx="10" cy="10" r="2.8" /><path d="M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8" /></>,
 };
@@ -69,7 +70,7 @@ export function App() {
       <nav class="rail" aria-label="Screens">
         <div class="logo" title={typeof server === "object" ? `flow-reel ${server.version}` : "flow-reel"}><Logo light={theme === "light"} /></div>
         {PLACES.map((s) => (
-          <a href={`/${s}`} aria-current={s === screen ? "page" : undefined}><svg viewBox="0 0 20 20" aria-hidden="true">{ICONS[s]}</svg>{TITLES[s]}</a>
+          <a href={`/${s}`} aria-current={s === screen || (s === "runs" && screen === "run") ? "page" : undefined}><svg viewBox="0 0 20 20" aria-hidden="true">{ICONS[s]}</svg>{TITLES[s]}</a>
         ))}
         <span class="spacer" />
         <a aria-disabled="true" title="Settings come later"><svg viewBox="0 0 20 20" aria-hidden="true">{ICONS.settings}</svg>Settings</a>
@@ -85,7 +86,7 @@ export function App() {
       </header>
       <main>
         {server === "gone" && <div class="banner" role="alert">The studio stopped. Run <code>flow-reel studio</code> again to reopen it.</div>}
-        {screen === "workspaces" ? <Workspaces toast={toast} /> : screen === "run" ? <Run rest={rest} toast={toast} /> : <Reels rest={rest} toast={toast} />}
+        {screen === "workspaces" ? <Workspaces toast={toast} /> : screen === "run" && rest.length ? <Run rest={rest} toast={toast} /> : screen === "run" || screen === "runs" ? <Runs toast={toast} /> : <Reels rest={rest} toast={toast} />}
       </main>
       <div class="toasts" role="status">{toasts.map((text) => <div class="toast" key={text}>{text}</div>)}</div>
     </div>

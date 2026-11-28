@@ -61,6 +61,7 @@ describe("the tracker", () => {
     const file = join(data, "tracker.db");
     const before = trackedRuns(data, ID);
     expect(states(data)).toEqual(["3 cancelled", "2 failed", "1 done"]);
+    expect(before.map(({ from }) => from)).toEqual(["terminal", "terminal", "terminal"]);
     rmSync(file);
     expect(trackedRuns(data, ID)).toEqual(before);
     writeFileSync(file, "not a database, and longer than a header of one hundred bytes ".repeat(4));

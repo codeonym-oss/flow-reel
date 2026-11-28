@@ -6,7 +6,7 @@ import { type Workspace, findScript, findWorkspace, reelFolder } from "../worksp
 import { localSlug, rememberWorkspace } from "./data.ts";
 import { detectEngine, ensureImage, packageVersion, targetFor } from "./engine.ts";
 import { whatNext } from "./resume.ts";
-import { type Run, createRun, scriptsHash } from "./run-folder.ts";
+import { type Run, type StartedFrom, createRun, scriptsHash } from "./run-folder.ts";
 import { startProcess } from "./start.ts";
 
 export interface ComposeAsk {
@@ -19,12 +19,13 @@ export interface ComposeAsk {
   /** Where the voice's key is: the environment of whoever starts the run. */
   env?: NodeJS.ProcessEnv;
   say: (message: string) => void;
+  from: StartedFrom;
 }
 
 export interface Started { id: string; run: Run; workspace: Workspace; settings: Settings }
 
 /** Starts a run of a script, and returns once its process owns it. */
-export async function startCompose(data: string, { path, out, sound = true, flags = {}, env = process.env, say }: ComposeAsk): Promise<Started> {
+export async function startCompose(data: string, { path, out, sound = true, flags = {}, env = process.env, say, from }: ComposeAsk): Promise<Started> {
   const { workspace, script } = findScript(path);
   const known = rememberWorkspace(data, workspace);
   const settings = resolveSettings(workspace.config, flags);
@@ -32,7 +33,7 @@ export async function startCompose(data: string, { path, out, sound = true, flag
   const version = packageVersion();
   const engine = detectEngine();
   const image = await ensureImage(engine, version, targetFor(settings.voice.adapter), say);
-  const run = await createRun(data, { workspace, script, settings, sound, reel: reelFolder(workspace, script, out), credentials, flowReel: version });
+  const run = await createRun(data, { workspace, script, settings, sound, reel: reelFolder(workspace, script, out), credentials, flowReel: version, from });
   await startProcess(run, { engine, image });
   return { id: `${localSlug(known)}/${run.number}`, run, workspace, settings };
 }

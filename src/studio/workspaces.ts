@@ -23,14 +23,14 @@ export class Refused extends Error {
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
 
-export async function view(known: KnownWorkspace, { number, dir, script, startedAt, endedAt, state }: Tracked): Promise<RunView> {
+export async function view(known: KnownWorkspace, { number, dir, script, startedAt, endedAt, from, state }: Tracked): Promise<RunView> {
   const run = isEnded(state) ? readRunIn(dir) : undefined;
   const next = run && await whatNext(run, state);
-  return { id: `${localSlug(known)}/${number}`, workspace: known.id, script, startedAt, ...(endedAt ? { endedAt } : {}),
+  return { id: `${localSlug(known)}/${number}`, workspace: known.id, script, startedAt, ...(endedAt ? { endedAt } : {}), ...(from ? { from } : {}),
     state: state.state, ...(state.phase ?? state.ended?.phase ? { phase: state.phase ?? state.ended?.phase } : {}), finished: state.finished.length,
     ...(state.waiting ? { waiting: state.waiting } : {}), ...(state.ended ? { why: state.ended.message } : {}),
     ...(next && "resume" in next ? { resume: next.resume } : {}), ...(next && "lost" in next ? { lost: next.lost } : {}),
-    files: hasHeavyFiles(dir) };
+    files: hasHeavyFiles(dir), bytes: heavyBytes(dir) };
 }
 
 /** Every run on this computer, newest first. */

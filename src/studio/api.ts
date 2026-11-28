@@ -5,7 +5,7 @@
 export const STUDIO_API_VERSION = 1;
 
 /** The screens of the studio, each at its own path. */
-export const SCREENS = ["workspaces", "run", "reels"] as const;
+export const SCREENS = ["workspaces", "reels", "runs", "run"] as const;
 export type Screen = typeof SCREENS[number];
 
 /** `GET /api/hello`: the studio answering, and which flow-reel it is. */
@@ -80,8 +80,11 @@ export interface RunView {
   /** It can go on from this phase, or can't, and why. */
   resume?: string;
   lost?: string;
-  /** Its heavy files are still there. */
+  /** Its heavy files are still there, and their size. */
   files: boolean;
+  bytes: number;
+  /** How it was started (GH-157 decision 001). */
+  from?: "terminal" | "studio" | "save";
 }
 
 /** A workspace on this computer (`GET /api/workspaces`). */

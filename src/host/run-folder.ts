@@ -11,6 +11,9 @@ import { workspaceDir } from "./data.ts";
 import { copyFile, copyTree, describeFiles, listFiles, sha256, slashes, treeHash, writeDurable } from "./files.ts";
 
 /** What was asked of a run. It never changes, and holds no key. */
+/** How a run was started: `flow-reel compose` (a person or an agent), the studio's Run, or Run again on save. */
+export type StartedFrom = "terminal" | "studio" | "save";
+
 export interface RunRequest {
   version: 1;
   /** The version of flow-reel that made the run. */
@@ -29,6 +32,8 @@ export interface RunRequest {
   reel: string;
   /** The environment variables that hold the voice's key. */
   credentials: string[];
+  /** How it was started; runs made before GH-157 don't say. */
+  from?: StartedFrom;
   startedAt: string;
 }
 
@@ -66,10 +71,11 @@ export interface RunOrder {
   reel: string;
   credentials: string[];
   flowReel: string;
+  from: StartedFrom;
 }
 
 /** Makes a run's folder, complete, and gives it the next number. */
-export async function createRun(data: string, { workspace, script, settings, sound, reel, credentials, flowReel }: RunOrder): Promise<Run> {
+export async function createRun(data: string, { workspace, script, settings, sound, reel, credentials, flowReel, from }: RunOrder): Promise<Run> {
   const runs = runsDir(data, workspace.config.workspace.id);
   mkdirSync(runs, { recursive: true });
   // Built under a name that isn't a number, then renamed: a run is whole or isn't there.
@@ -86,7 +92,7 @@ export async function createRun(data: string, { workspace, script, settings, sou
         folder: treeHash(await describeFiles(scripts, listFiles(scripts))) },
       scripts: workspace.config.scripts, settings, brand: workspace.config.brand ?? {}, sound,
       limits: { ...DEFAULT_LIMITS, ...workspace.config.limits }, keepRuns: workspace.config.keepRuns ?? DEFAULT_KEEP_RUNS,
-      reel, credentials, startedAt: new Date().toISOString() };
+      reel, credentials, from, startedAt: new Date().toISOString() };
     writeDurable(join(building, REQUEST_FILE), `${JSON.stringify(request, null, 2)}\n`);
     for (;;) {
       const number = Math.max(0, ...runNumbers(runs)) + 1;
