@@ -2,7 +2,7 @@
 // `<script>.<format>`, never inside it. Markdown for the docs: the video and what is said, timed.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, posix, relative } from "node:path";
-import { writeDurable } from "../host/files.ts";
+import { slashes, writeDurable } from "../host/files.ts";
 import type { ExportsView } from "./api.ts";
 import { reelFolderOf, scriptOf, workspaceOf } from "./scripts.ts";
 import { Refused } from "./workspaces.ts";
@@ -35,7 +35,7 @@ export function exportMarkdown(data: string, id: string, name: string): { file: 
   const transcript = JSON.parse(readFileSync(join(dir, "transcript.json"), "utf8")) as Transcript;
   const file = fileOf(dir, "md");
   writeDurable(file, markdown(name, posix.join(workspace.config.scripts, script.path), basename(dir), transcript, existsSync(join(dir, "captions.vtt"))));
-  return { file, path: relative(workspace.root, file) };
+  return { file, path: slashes(relative(workspace.root, file)) };
 }
 
 /** The reel's folder and its exports, each saying whether the reel changed since it was written. */
@@ -45,7 +45,7 @@ export function exportsOf(data: string, id: string, name: string): ExportsView {
   const made = existsSync(join(dir, "manifest.json")) ? statSync(join(dir, "manifest.json")).mtimeMs : 0;
   const files = (["md"] as const).filter((format) => existsSync(fileOf(dir, format))).map((format) => {
     const at = statSync(fileOf(dir, format)).mtimeMs;
-    return { format, path: relative(workspace.root, fileOf(dir, format)), at: new Date(at).toISOString(), ...(at < made ? { older: true as const } : {}) };
+    return { format, path: slashes(relative(workspace.root, fileOf(dir, format))), at: new Date(at).toISOString(), ...(at < made ? { older: true as const } : {}) };
   });
   return { folder: dir, files };
 }
