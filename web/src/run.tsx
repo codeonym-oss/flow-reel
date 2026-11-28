@@ -2,7 +2,7 @@
 // and journal; once it failed or stopped, what went wrong first. Cancel, Resume and Run again. Closing the page closes only
 // the socket: the run goes on.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ClientMessage, LiveRun, RunEntry, RunLog, ServerMessage, StartedRun } from "../../src/studio/api.ts";
+import type { ClientMessage, FailedPage, LiveRun, RunEntry, RunLog, ServerMessage, StartedRun } from "../../src/studio/api.ts";
 import { send, took, when } from "./data.ts";
 import { navigate } from "./route.ts";
 import { Score } from "./score.tsx";
@@ -142,17 +142,24 @@ function WentWrong({ run, steps, entries }: { run: LiveRun; steps: Step[]; entri
   const reason = run.why?.split("\n")[0];
   const at = replays(run.phase) ? steps.at(-1) : undefined;
   const [picture, setPicture] = useState(true);
+  const [showed, setShowed] = useState<FailedPage>();
+  useEffect(() => {
+    if (run.state !== "failed" || !replays(run.phase)) return;
+    fetch(`/api/failed?run=${encodeURIComponent(run.id)}`).then(async (r) => { if (r.ok) setShowed(await r.json() as FailedPage); }).catch(() => {});
+  }, [run.id, run.state, run.phase]);
   return <>
     <div class={`card wrong ${run.state === "failed" ? "bad" : ""}`} role="alert">
       <div class="said">
         <h2>{run.state === "failed" ? `It failed during ${during}` : `Its process stopped during ${during}`}{reason ? `: ${reason}` : "."}</h2>
-        {at && <p>At step {at.index + 1}{at.comment ? `, "${at.comment}"` : ""}.</p>}
+        {showed?.step ? <p>At step {showed.step.index + 1}{showed.step.comment ? `, "${showed.step.comment}"` : ""}{showed.step.line ? `, line ${showed.step.line} of ${showed.script}` : ""}.</p>
+          : at && <p>At step {at.index + 1}{at.comment ? `, "${at.comment}"` : ""}.</p>}
         <p class={run.resume ? "" : "faint"}>{run.resume ? `It can go on from ${DOING[run.resume] ?? run.resume}: what is done is kept${run.resume === "record" ? "" : ", and it never records again"}.`
           : run.lost ? `It can't go on: ${run.lost}. Run again starts a new run.` : "It can't go on: Run again starts a new run."}</p>
       </div>
-      {at && picture && <img class="shot" src={`/api/step-picture?run=${encodeURIComponent(run.id)}&step=${at.index}`} alt={`The app at step ${at.index + 1}`}
+      {!showed && at && picture && <img class="shot" src={`/api/step-picture?run=${encodeURIComponent(run.id)}&step=${at.index}`} alt={`The app at step ${at.index + 1}`}
         onError={() => setPicture(false)} />}
     </div>
+    {showed && <Showed run={run} page={showed} />}
     {run.why && run.why.includes("\n") && <pre class="err">{run.why}</pre>}
     <Phases run={run} />
     <div class="card panel"><section><h3 class="label">Steps</h3><Steps steps={steps} run={run} /></section></div>
@@ -160,6 +167,25 @@ function WentWrong({ run, steps, entries }: { run: LiveRun; steps: Step[]; entri
     <details class="fold"><summary>Journal <span class="faint small">{entries.length} entries</span></summary>
       <pre class="log">{entries.map((entry) => JSON.stringify(entry)).join("\n")}</pre></details>
   </>;
+}
+
+/** What the app showed as the step failed (GH-170): the page, with a box on each element of the role looked for. */
+function Showed({ run, page }: { run: LiveRun; page: FailedPage }) {
+  const [w, h] = page.viewport;
+  return <div class="card panel showed"><section>
+    <h3 class="label">What the app showed</h3>
+    <div class="page">
+      <img src={`/api/failed-picture?run=${encodeURIComponent(run.id)}`} alt="The app as the step failed" />
+      {page.elements.length > 0 && <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+        {page.elements.map(({ box }) => <rect x={box.x} y={box.y} width={box.width} height={box.height} />)}</svg>}
+    </div>
+    <dl>
+      {page.target && <><dt>It looked for</dt><dd class="mono">{page.target}</dd></>}
+      {page.target && <><dt>On the page</dt><dd>{page.elements.length
+        ? page.elements.map(({ name }) => <span class="mono name">{name || "(no name)"}</span>)
+        : <span class="faint">nothing of that role</span>}</dd></>}
+    </dl>
+  </section></div>;
 }
 
 const isEnded = (run: LiveRun) => run.state === "done" || run.state === "failed" || run.state === "stopped" || run.state === "cancelled";

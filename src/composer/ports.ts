@@ -48,7 +48,17 @@ export interface Session {
   hideMarker(): Promise<void>;
   /** Runs the script from start to end. */
   run(stage: Stage): Promise<void>;
+  /** What the app shows now, and what the script's last action looked for (GH-170). */
+  showing(): Promise<Showing>;
   close(): Promise<void>;
+}
+
+/** The page as a step failed: a picture, the target looked for, and the elements of its role with their boxes. */
+export interface Showing {
+  picture: Buffer;
+  target?: string;
+  /** The elements of the target's role, when it was looked for by role: at most 30. */
+  elements: { name: string; box: Bounds }[];
 }
 
 export interface LoadedScript {

@@ -215,3 +215,6 @@ export interface ReelView extends Score {
 
 /** `GET /api/reel/check?workspace=&name=`: the reel's files against its manifest, as `flow-reel verify` (GH-155 decision 003). */
 export interface ReelCheck { errors: string[]; differences: string[] }
+
+/** What the app showed as a run failed at a step (`GET /api/failed?run=`; its picture: `/api/failed-picture?run=`, GH-170). */
+export type { FailedPage } from "../composer/schema/failed.ts";

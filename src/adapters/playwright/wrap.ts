@@ -78,6 +78,8 @@ export function wrapScript(page: Page, options: WrapOptions) {
   const [vw, vh] = options.viewport ?? [page.viewportSize()?.width ?? 1920, page.viewportSize()?.height ?? 1080];
   const viewport = { width: vw, height: vh };
   let pointer: Point = [viewport.width / 2, viewport.height / 2];
+  // What the script's last locator action looked for (GH-170).
+  let looking: string | undefined;
 
   const warnOnce = (name: string) => {
     if (warned.has(name)) return;
@@ -252,12 +254,13 @@ export function wrapScript(page: Page, options: WrapOptions) {
         const value = Reflect.get(obj, prop, receiver);
         if (typeof prop !== "string" || typeof value !== "function") return value;
         const original = value.bind(obj);
-        if (prop in actions) return (...args: unknown[]) => stage.action(() => zoomOutAfter(() => actions[prop](original, args)));
+        if (prop in actions) return (...args: unknown[]) => { looking = target; return stage.action(() => zoomOutAfter(() => actions[prop](original, args))); };
         // Each locator all() hands out is wrapped, so looping over matches animates like any other locator.
         if (prop === "all") return async () => ((await original()) as Locator[]).map((l) => wrapLocator(l, chain));
         if (LOCATOR_FACTORIES.has(prop)) return (...args: unknown[]) => wrapLocator(original(...args), chain);
         if (LOCATOR_UNCOVERED.has(prop)) {
           return (...args: unknown[]) => {
+            looking = target;
             warnOnce(`locator.${prop}`);
             if (!chain.sound && !chain.zoomIn && !chain.flash && !chain.zoomOut) return stage.action(() => original(...args));
             // No pointer move to start a zoom with: it starts with the action, framing the element's box.
@@ -336,6 +339,8 @@ export function wrapScript(page: Page, options: WrapOptions) {
 
   return {
     page: wrapped,
+    /** What the script's last locator action looked for. */
+    looking: () => looking,
     /** Flashes the screen now. */
     flash: (o?: unknown) => { stage.checkEffect("flash"); events.push({ t: clock.now(), type: "flash", ...flashSettings(o) }); },
     /** Zooms in on wherever the pointer is. */

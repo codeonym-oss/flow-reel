@@ -11,6 +11,21 @@ import type { TranscriptStep } from "./schema/transcript.ts";
 // A short settle before each step, so its start doesn't depend on how long the idle check took.
 const STEP_SETTLE_MS = 100;
 
+/** A step that failed in the app: which one, and the line of the script whose action failed (GH-170). */
+export class StepFailed extends Error {
+  readonly step: { index: number; comment?: string; line?: number };
+  constructor(message: string, step: StepFailed["step"], options: ErrorOptions) {
+    super(message, options);
+    this.step = step;
+  }
+}
+
+/** The line of the script in a stack: its frame in a `.reel.ts` file. */
+export const scriptLine = (stack: string | undefined): number | undefined => {
+  const line = stack?.match(/\.reel\.ts:(\d+):\d+/)?.[1];
+  return line === undefined ? undefined : Number(line);
+};
+
 export interface StepTimerOptions {
   clock: { now(): number };
   idle(): Promise<boolean>;
@@ -74,6 +89,8 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
   };
 
   const action: Stage["action"] = async (run) => {
+    // Before any wait: the stack still holds the script's call.
+    const line = scriptLine(new Error().stack);
     if (queued.length) await layDown();
     else if (!open) await start(undefined);
     // After the step before ended, so an overlay lasts through the hold that lets its comment finish.
@@ -86,7 +103,8 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
     } catch (e) {
       if (stretch) throw e;
       const name = text === undefined ? "" : ` ("${text}")`;
-      throw new Error(`step ${index}${name} failed: ${(e as Error).message}`, { cause: e });
+      throw new StepFailed(`step ${index}${name} failed: ${(e as Error).message}`,
+        { index, ...(text === undefined ? {} : { comment: text }), ...(line === undefined ? {} : { line }) }, { cause: e });
     }
     open!.actionEndMs = Math.round(clock.now());
     return result;
