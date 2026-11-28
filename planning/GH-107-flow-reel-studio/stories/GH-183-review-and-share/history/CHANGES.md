@@ -1,2 +1,3 @@
 - 2026-11-29: global pass, decided alone: decisions 001 to 005; draft and four tickets drafted.
 - 2026-11-29: tracked as #183.
+- 2026-11-29: done.

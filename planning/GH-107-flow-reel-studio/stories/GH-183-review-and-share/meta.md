@@ -3,7 +3,7 @@ kind: story
 title: Review and share
 key: GH-183
 parent: GH-107
-status: tracked
+status: done
 branch:
 tracker-url: https://github.com/codeonym-oss/flow-reel/issues/183
 mr:
