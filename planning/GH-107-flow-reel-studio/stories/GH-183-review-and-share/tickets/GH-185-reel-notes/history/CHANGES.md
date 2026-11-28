@@ -1,0 +1,2 @@
+- 2026-11-29: drafted by the story's global pass.
+- 2026-11-29: tracked as #185.
