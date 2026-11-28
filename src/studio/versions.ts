@@ -10,12 +10,12 @@ import type { StepChange, VersionChanges, VersionView } from "./api.ts";
 import { Refused } from "./workspaces.ts";
 import { workspaceOf } from "./scripts.ts";
 
-interface Made { number: number; tracked: Tracked; reel: string }
+export interface Made { number: number; tracked: Tracked; reel: string }
 
 const readJson = (file: string): unknown => { try { return JSON.parse(readFileSync(file, "utf8")); } catch { return undefined; } };
 
 /** The script's done composes, oldest first, numbered from 1; a version's reel is in its run's folder. */
-function made(data: string, id: string, name: string): Made[] {
+export function made(data: string, id: string, name: string): Made[] {
   return trackedRuns(data, id).filter((run) => run.script === name && !run.state.kind && run.state.state === "done")
     .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))
     .map((tracked, i) => ({ number: i + 1, tracked, reel: reelDir(tracked.dir) }));

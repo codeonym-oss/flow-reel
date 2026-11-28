@@ -3,8 +3,8 @@ kind: ticket
 title: Notes on a reel, handed to the agent
 key: GH-185
 parent: GH-183
-status: tracked
-branch:
+status: in-review
+branch: feat/185-reel-notes
 tracker-url: https://github.com/codeonym-oss/flow-reel/issues/185
 mr:
 created: 2026-11-29

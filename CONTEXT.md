@@ -205,6 +205,11 @@ One of a reel's makings: a compose of its script that ended done, numbered in th
 output folder is one of them; the others are read from their runs while their heavy files are kept.
 _Avoid:_ revision, take.
 
+**Note**
+A person's remark at a moment of a reel: its time, the step it falls in, a text, and whether it is resolved. Kept in
+the data folder, never in the project; flow-reel never applies one, an agent does.
+_Avoid:_ comment (a comment is what a step says).
+
 **Manifest**
 The file in a reel that lists what the reel contains and how it was composed.
 

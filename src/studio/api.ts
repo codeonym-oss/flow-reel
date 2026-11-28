@@ -257,6 +257,23 @@ export interface VersionChanges {
   sameScript: boolean;
 }
 
+/** A note on a reel (GH-185): its time in the reel, the step it was written at, and the version it was written on. */
+export interface NoteView {
+  id: number;
+  ms: number;
+  text: string;
+  at: string;
+  step?: { number: number; comment?: string };
+  version?: number;
+  run?: string;
+  /** When it was resolved. */
+  resolved?: string;
+}
+
+/** `GET /api/notes?workspace=&name=`: a reel's notes, open first, and the request for the open ones. `POST /api/notes`
+ * takes `{workspace, name, ms, text}`; `POST /api/notes/resolve` takes `{workspace, name, id, resolved}`. */
+export interface NotesView { notes: NoteView[]; version?: number; request?: string }
+
 /** `GET /api/reel/check?workspace=&name=`: the reel's files against its manifest, as `flow-reel verify` (GH-155 decision 003). */
 export interface ReelCheck { errors: string[]; differences: string[] }
 

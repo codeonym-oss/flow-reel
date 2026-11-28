@@ -1,14 +1,14 @@
 // A reel's page (GH-155): Watch the reel, its Script (the source with the lines changed since the reel, Run again on
 // save, the last runs), and its Files checked against the manifest. A script with no reel yet opens on its Script.
-import { useEffect, useState } from "preact/hooks";
-import type { OpenedScript, ReelCheck, ReelView, ScriptSource, ScriptsView, ScriptView, StartedRun, VersionChanges, VersionView, WorkspaceView } from "../../src/studio/api.ts";
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { OpenedScript, ReelCheck, ReelView, ScriptSource, ScriptsView, ScriptView, StartedRun, NotesView, NoteView, VersionChanges, VersionView, WorkspaceView } from "../../src/studio/api.ts";
 import { isGoing, send, shown, size, usePolled, when } from "./data.ts";
 import { Replay, reelUrl } from "./reel.tsx";
 import { navigate } from "./route.ts";
 import { checkedAt, stateOf } from "./reels.ts";
 
-type Tab = "watch" | "script" | "versions" | "files";
-const TABS: Record<Tab, string> = { watch: "Watch", script: "Script", versions: "Versions", files: "Files" };
+type Tab = "watch" | "notes" | "script" | "versions" | "files";
+const TABS: Record<Tab, string> = { watch: "Watch", notes: "Notes", script: "Script", versions: "Versions", files: "Files" };
 const length = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.round(ms / 1000) % 60).padStart(2, "0")}`;
 
 export function ReelPage({ slug, name, toast }: { slug: string; name: string; toast: (text: string) => void }) {
@@ -71,6 +71,7 @@ function Page({ workspace, name, toast }: { workspace: WorkspaceView; name: stri
       <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${shownTab}`} class="tabpanel">
         {shownTab === "watch" ? <Replay workspace={workspace.id} name={name} />
           : shownTab === "script" ? <ScriptTab id={workspace.id} script={script} toast={toast} refresh={view.refresh} />
+          : shownTab === "notes" ? <Notes key={script.reel?.at} workspace={workspace.id} name={name} toast={toast} />
           : shownTab === "versions" ? <Versions key={script.reel?.at} workspace={workspace.id} name={name} />
           : <Files workspace={workspace.id} name={name} toast={toast} />}
       </div>
@@ -172,6 +173,77 @@ function Files({ workspace, name, toast }: { workspace: string; name: string; to
     </div>
   );
 }
+
+/** Notes at moments of the reel, on its timeline, resolved when done and handed to the agent (GH-185). */
+function Notes({ workspace, name, toast }: { workspace: string; name: string; toast: (text: string) => void }) {
+  const query = `workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}`;
+  const [notes, setNotes] = useState<NotesView>();
+  const [ms, setMs] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [resolvedOpen, setResolvedOpen] = useState(false);
+  const video = useRef<HTMLVideoElement>(null);
+  const load = () => fetch(`/api/notes?${query}`).then((response) => response.json() as Promise<NotesView>).then(setNotes, () => toast("The studio doesn't answer."));
+  useEffect(() => { void load(); }, [query]);
+  const seek = (to: number) => { if (video.current) { video.current.currentTime = to / 1000; setMs(to); } };
+  const add = async (event: Event) => {
+    event.preventDefault();
+    setBusy(true);
+    try { await send<NoteView>("/api/notes", { workspace, name, ms, text }); setText(""); await load(); }
+    catch (error) { toast((error as Error).message); }
+    setBusy(false);
+  };
+  const resolve = async (note: NoteView) => {
+    try { await send<NoteView>("/api/notes/resolve", { workspace, name, id: note.id, resolved: !note.resolved }); await load(); }
+    catch (error) { toast((error as Error).message); }
+  };
+  const handOver = () => notes?.request && navigator.clipboard?.writeText(notes.request)
+    .then(() => toast("Copied: paste it to your agent."), () => toast(notes.request!));
+  const open = notes?.notes.filter(({ resolved }) => !resolved) ?? [];
+  const done = notes?.notes.filter(({ resolved }) => resolved) ?? [];
+  const row = (note: NoteView) => (
+    <div class={`note ${note.resolved ? "done" : ""}`} key={note.id}>
+      <button class="btn sm mono" title="Play from here" onClick={() => seek(note.ms)}>{clock(note.ms)}</button>
+      <div class="what">
+        <span class="faint small">{note.step ? `step ${note.step.number}${note.step.comment ? ` · "${note.step.comment}"` : ""}` : "no step"}
+          {note.version && notes?.version && note.version !== notes.version ? ` · written on version ${note.version}` : ""}</span>
+        <span>{note.text}</span>
+      </div>
+      <button class="btn sm" onClick={() => resolve(note)}>{note.resolved ? "Reopen" : "Resolve"}</button>
+    </div>
+  );
+  return (
+    <div class="notes">
+      <div class="card notes-player">
+        <video ref={video} src={reelUrl(workspace, name, "video.mp4")} controls preload="metadata" playsInline
+          onTimeUpdate={(event) => setMs(Math.round((event.target as HTMLVideoElement).currentTime * 1000))}
+          onLoadedMetadata={(event) => setDuration((event.target as HTMLVideoElement).duration * 1000)} />
+        {duration > 0 && <div class="note-rail" aria-label="The notes on the reel's timeline">
+          <i class="head" style={{ left: `${Math.min(100, ms / duration * 100)}%` }} />
+          {open.map((note) => <button key={note.id} class="mark" style={{ left: `${Math.min(100, note.ms / duration * 100)}%` }}
+            title={`${clock(note.ms)}: ${note.text}`} aria-label={`Note at ${clock(note.ms)}`} onClick={() => seek(note.ms)} />)}
+        </div>}
+        <form class="add-note" onSubmit={add}>
+          <label class="sr" for="note-text">A note at {clock(ms)}</label>
+          <textarea id="note-text" class="field" rows={2} placeholder="What should change here?" value={text}
+            onInput={(event) => setText((event.target as HTMLTextAreaElement).value)} />
+          <button class="btn primary" disabled={busy || !text.trim()}>Add a note at {clock(ms)}</button>
+        </form>
+      </div>
+      <div class="card notes-list">
+        <div class="hd"><h2>{open.length ? `${open.length} open note${open.length === 1 ? "" : "s"}` : "No open notes"}</h2><span class="sp" />
+          {notes?.request && <button class="btn sm primary" onClick={handOver}>Hand the {open.length === 1 ? "note" : `${open.length} notes`} to your agent</button>}</div>
+        {open.length > 0 && <p class="faint small">Your agent changes those lines of the script and composes again; Versions compares the new reel with this one.</p>}
+        {open.map(row)}
+        {done.length > 0 && <details open={resolvedOpen} onToggle={(event) => setResolvedOpen((event.target as HTMLDetailsElement).open)}>
+          <summary class="faint small">{done.length} resolved</summary>{done.map(row)}</details>}
+      </div>
+    </div>
+  );
+}
+
+const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
 /** The reel's versions, and one compared with the version before it that still has its files (GH-184). */
 function Versions({ workspace, name }: { workspace: string; name: string }) {
