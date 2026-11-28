@@ -206,7 +206,6 @@ main { overflow: auto; min-width: 0 }
 .tabs button { border: 0; background: none; padding: 10px 8px 9px; color: var(--ink-3); border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 13px; white-space: nowrap; cursor: pointer }
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink) }
 .tabs button .cnt { font: 10.5px var(--mono); color: var(--ink-3); margin-left: 4px }
-.tabs button .cnt.bad { color: var(--fail) }
 .steps { display: grid; gap: 2px; max-height: 440px; overflow: auto; margin: 0 -6px }
 .stp { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px; border-radius: 7px; font-size: 13px }
 .stp .n { font: 500 12px/1.6 var(--mono); color: var(--ink-3) }
@@ -378,3 +377,10 @@ details.fold .today { min-width: 0 } .spent { max-width: 560px }
 .doing .facts b { color: var(--ink) }
 .days { display: flex; gap: 4px; align-items: flex-end; height: 64px; max-width: 560px }
 .days i { flex: 1; background: var(--ink-2); border-radius: 2px 2px 0 0; min-height: 2px }
+
+/* A run that failed or stopped (GH-158) */
+.wrong { padding: 16px; display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap }
+.wrong.bad { border-color: var(--fail) }
+.wrong .said { flex: 1 1 320px; display: grid; gap: 6px; min-width: 0 } .wrong .said p { margin: 0 }
+.wrong h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere }
+.wrong .shot { flex: 0 1 420px; max-width: 100%; border: 1px solid var(--rule); border-radius: 8px; display: block }

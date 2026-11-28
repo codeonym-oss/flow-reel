@@ -1,5 +1,6 @@
-// The Run screen (GH-137): a run as it goes, from its own socket: the phases, what the stage says, its steps, log, journal
-// and failures, and Cancel, Resume and Run again. Closing the page closes only the socket: the run goes on.
+// A run's page (GH-137, GH-158): a run as it goes, from its own socket: the phases, what the stage says, its steps, log
+// and journal; once it failed or stopped, what went wrong first. Cancel, Resume and Run again. Closing the page closes only
+// the socket: the run goes on.
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ClientMessage, LiveRun, RunEntry, RunLog, ServerMessage, StartedRun } from "../../src/studio/api.ts";
 import { send, took, when } from "./data.ts";
@@ -82,15 +83,13 @@ export function Run({ rest, toast }: { rest: string[]; toast: (text: string) => 
 
 function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
   const { run, entries, problem, gone, live, pictures, cancel } = useRunSocket(id);
-  const [tab, setTab] = useState<"steps" | "log" | "journal" | "failures">("steps");
+  const [tab, setTab] = useState<"steps" | "log" | "journal">("steps");
   useEffect(() => { if (problem) toast(problem); }, [problem]);
-  useEffect(() => { if (run?.state === "failed") setTab("failures"); }, [run?.state === "failed"]);
   if (!run) {
     return <section class="screen"><div class="hd"><h1 id="screen-title">{id}</h1></div>
       {gone ? <div class="problem" role="alert">There is no run {id} on this computer, or the studio doesn't answer.</div> : <div class="empty">Opening {id}…</div>}</section>;
   }
   const steps = stepsOf(entries, run);
-  const failures = run.state === "failed" ? 1 : 0;
   return (
     <section class="screen" aria-labelledby="screen-title">
       <div class="hd">
@@ -101,7 +100,7 @@ function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
       </div>
       <Meta run={run} />
       {gone && <div class="banner" role="status">The studio doesn't answer; it opens the run again when it does.</div>}
-      <div class="stage">
+      {run.state === "failed" || run.state === "stopped" ? <WentWrong run={run} steps={steps} entries={entries} /> : <div class="stage">
         <div class="under">
           <Stage run={run} steps={steps.length} pictures={live ? pictures : undefined} target={targetOf(entries)} />
           <Phases run={run} />
@@ -109,17 +108,15 @@ function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
         <div class="card panel">
           <section>
             <div class="tabs" role="tablist">
-              {([["steps", "Steps", steps.length], ["log", "Log", ""], ["journal", "Journal", entries.length], ["failures", "Failures", failures]] as const).map(([key, name, count]) => (
+              {([["steps", "Steps", steps.length], ["log", "Log", ""], ["journal", "Journal", entries.length]] as const).map(([key, name, count]) => (
                 <button key={key} role="tab" aria-selected={tab === key ? "true" : "false"} onClick={() => setTab(key)}>
-                  {name}<span class={`cnt ${key === "failures" && count ? "bad" : ""}`}>{count}</span>
+                  {name}<span class="cnt">{count}</span>
                 </button>))}
             </div>
             <div role="tabpanel">
               {tab === "steps" && <Steps steps={steps} run={run} />}
               {tab === "log" && <Log id={run.id} going={!isEnded(run)} />}
               {tab === "journal" && <pre class="log">{entries.map((entry) => JSON.stringify(entry)).join("\n")}</pre>}
-              {tab === "failures" && (failures ? <pre class="err">{`${run.phase ? `${DOING[run.phase] ?? run.phase} failed:\n` : ""}${run.why}`}</pre>
-                : <p class="faint small">Nothing failed{isEnded(run) ? "" : " so far"}.</p>)}
             </div>
           </section>
           <section><div class="note">
@@ -127,10 +124,37 @@ function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
             <span>You are watching. Closing this tab or the studio doesn't stop the run.</span>
           </div></section>
         </div>
-      </div>
+      </div>}
       <Score run={run} entries={entries} snapshots={live ? pictures : undefined} />
     </section>
   );
+}
+
+/** A run that failed or stopped (GH-158): what went wrong first, the step it stopped at, whether it can go on; then its
+ * steps, with the log and the journal folded. */
+function WentWrong({ run, steps, entries }: { run: LiveRun; steps: Step[]; entries: RunEntry[] }) {
+  const during = run.phase ? DOING[run.phase] ?? run.phase : "the run";
+  const reason = run.why?.split("\n")[0];
+  const at = run.phase === "record" ? steps.at(-1) : undefined;
+  const [picture, setPicture] = useState(true);
+  return <>
+    <div class={`card wrong ${run.state === "failed" ? "bad" : ""}`} role="alert">
+      <div class="said">
+        <h2>{run.state === "failed" ? `It failed during ${during}` : `Its process stopped during ${during}`}{reason ? `: ${reason}` : "."}</h2>
+        {at && <p>At step {at.index + 1}{at.comment ? `, "${at.comment}"` : ""}.</p>}
+        <p class={run.resume ? "" : "faint"}>{run.resume ? `It can go on from ${DOING[run.resume] ?? run.resume}: what is done is kept${run.resume === "record" ? "" : ", and it never records again"}.`
+          : run.lost ? `It can't go on: ${run.lost}. Run again starts a new run.` : "It can't go on: Run again starts a new run."}</p>
+      </div>
+      {at && picture && <img class="shot" src={`/api/step-picture?run=${encodeURIComponent(run.id)}&step=${at.index}`} alt={`The app at step ${at.index + 1}`}
+        onError={() => setPicture(false)} />}
+    </div>
+    {run.why && run.why.includes("\n") && <pre class="err">{run.why}</pre>}
+    <Phases run={run} />
+    <div class="card panel"><section><h3 class="label">Steps</h3><Steps steps={steps} run={run} /></section></div>
+    <details class="fold"><summary>Log</summary><Log id={run.id} going={false} /></details>
+    <details class="fold"><summary>Journal <span class="faint small">{entries.length} entries</span></summary>
+      <pre class="log">{entries.map((entry) => JSON.stringify(entry)).join("\n")}</pre></details>
+  </>;
 }
 
 const isEnded = (run: LiveRun) => run.state === "done" || run.state === "failed" || run.state === "stopped" || run.state === "cancelled";

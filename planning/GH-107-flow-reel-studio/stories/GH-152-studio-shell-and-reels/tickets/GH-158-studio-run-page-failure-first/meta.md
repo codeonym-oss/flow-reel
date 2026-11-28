@@ -3,8 +3,8 @@ kind: ticket
 title: A run: the app while it runs, what went wrong once it failed
 key: GH-158
 parent: GH-152
-status: tracked
-branch:
+status: in-review
+branch: feat/158-run-page
 tracker-url: https://github.com/codeonym-oss/flow-reel/issues/158
 mr:
 created: 2026-11-28
