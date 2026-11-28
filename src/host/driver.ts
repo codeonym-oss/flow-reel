@@ -2,7 +2,7 @@
 // is the only thing that writes the journal (epic GH-107 decision 031).
 import type { Entry } from "../run/journal.ts";
 import { type RunEvent, type RunState, isEnded, todo } from "../run/machine.ts";
-import { type LimitedPhase, limitMs, overLimit } from "../workspace/limits.ts";
+import { limitMs, overLimit } from "../workspace/limits.ts";
 import { type Phase, RESULTS, type ResultPhase } from "../run/phases.ts";
 import type { PhaseHooks } from "./container.ts";
 import { type Journal, openJournal } from "./journal.ts";
@@ -37,12 +37,13 @@ const hasResult = (phase: Phase): phase is ResultPhase => (RESULTS as readonly P
 
 /** Drives the run from where its journal says it is; one that ended goes on, if it can. */
 export function drive(run: Run, work: Work): Driver {
-  const journal: Journal = openJournal(run.dir);
+  const journal: Journal = openJournal(run.dir, undefined, run.request.kind);
   if (isEnded(journal.state)) journal.append({ type: "resumed" });
   const cancelled = new AbortController();
   const { limits } = run.request;
   let wake = () => {};
-  let reel: Published = { reel: run.request.reel };
+  // A check publishes nothing, so it ends with no reel.
+  let reel: Published | undefined = run.request.kind === "check" ? undefined : { reel: run.request.reel };
   const append = (event: RunEvent) => {
     const entry = journal.append(event);
     work.added?.(entry, journal.state);
@@ -66,7 +67,7 @@ export function drive(run: Run, work: Work): Driver {
     append({ type: "phase-started", phase });
     const over = new AbortController();
     const limit = limitMs(limits, phase);
-    const timer = limit === undefined ? undefined : setTimeout(() => over.abort(new Error(overLimit(limits, phase as LimitedPhase))), limit);
+    const timer = limit === undefined ? undefined : setTimeout(() => over.abort(new Error(overLimit(limits, phase))), limit);
     try {
       const done = await work.phase(phase, { signal: AbortSignal.any([cancelled.signal, over.signal]), log: work.log, report: (what) => append({ type: "progress", phase, what }) });
       if (done) reel = done;

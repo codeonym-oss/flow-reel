@@ -46,11 +46,12 @@ export async function finishedRuns(data: string, workspaceId: string): Promise<T
 }
 
 /**
- * Trims the finished runs of a run's script: the last `keepRuns` that are done keep their files, and as many of the others,
- * so that cancelling runs doesn't cost the files of the ones that worked.
+ * Trims the finished runs of a run's script, of its kind: the last `keepRuns` that are done keep their files, and as many
+ * of the others, so that cancelling runs doesn't cost the files of the ones that worked, and checks don't cost the
+ * composes' (GH-168 decision 002).
  */
-export async function trim({ dir, request: { workspace, script, keepRuns: keep } }: Run): Promise<void> {
-  const runs = (await finishedRuns(dataOf(dir), workspace.id)).filter((run) => run.script === script.name)
+export async function trim({ dir, request: { workspace, script, keepRuns: keep, kind } }: Run): Promise<void> {
+  const runs = (await finishedRuns(dataOf(dir), workspace.id)).filter((run) => run.script === script.name && run.state.kind === kind)
     .sort((a, b) => Date.parse(b.endedAt!) - Date.parse(a.endedAt!));
   const done = runs.filter(({ state }) => state.state === "done");
   const others = runs.filter(({ state }) => state.state !== "done");

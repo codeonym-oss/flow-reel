@@ -52,6 +52,8 @@ export interface LiveRun {
   voice: string;
   /** The flow-reel that started it. */
   flowReel: string;
+  /** A check (GH-168); a compose says nothing. */
+  kind?: "check";
 }
 
 /** `POST /api/runs/resume`: let a run go on, as `flow-reel resume --detach`. */
@@ -71,7 +73,7 @@ export interface RunView {
   state: "queued" | "running" | "held" | "stopped" | "failed" | "done" | "cancelled";
   /** The phase it is in, or ended in. */
   phase?: string;
-  /** The phases that are finished, of five. */
+  /** The phases that are finished: of five, or of one for a check. */
   finished: number;
   /** It waits for its turn at heavy work, behind this run. */
   waiting?: { phase: string; behind?: string };
@@ -85,6 +87,8 @@ export interface RunView {
   bytes: number;
   /** How it was started (GH-157 decision 001). */
   from?: "terminal" | "studio" | "save";
+  /** A check (GH-168); a compose says nothing. */
+  kind?: "check";
 }
 
 /** A workspace on this computer (`GET /api/workspaces`). */

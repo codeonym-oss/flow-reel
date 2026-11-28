@@ -133,6 +133,23 @@ describe("retention", () => {
     expect([resumed, other].map(({ dir }) => hasHeavyFiles(dir))).toEqual([true, false]);
   });
 
+  it("counts checks apart, so they never cost a compose its files (GH-168 decision 002)", async () => {
+    const { data, root } = setUp();
+    writeFileSync(join(root, "flow-reel.json"), JSON.stringify({ ...CONFIG, keepRuns: 1 }));
+    const composed = await ran(data, root);
+    const checks = [await startRun(data, root, "check"), await startRun(data, root, "check")];
+    for (const check of checks) {
+      const journal = openJournal(check.dir, () => new Date(clock += 1000), "check");
+      journal.append({ type: "phase-started", phase: "check" });
+      await doPhase(check, "check");
+      journal.append({ type: "phase-finished", phase: "check" });
+      journal.append({ type: "done" });
+      journal.close();
+    }
+    await trim(checks[1]!);
+    expect([composed, ...checks].map(({ dir }) => hasHeavyFiles(dir))).toEqual([true, false, true]);
+  });
+
   it("never removes the files of a run that is going or can go on", async () => {
     const { data, root } = setUp();
     const [canGoOn, going, lost] = [await ran(data, root, "failed"), await ran(data, root), await ran(data, root, "lost")];

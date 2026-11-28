@@ -33,10 +33,10 @@ export function project(): string {
   return root;
 }
 
-export function startRun(data: string, root = project()): Promise<Run> {
+export function startRun(data: string, root = project(), kind?: "check"): Promise<Run> {
   const found = findScript(join(root, "reels/a.reel.ts"));
   return createRun(data, { ...found, settings: resolveSettings(undefined), sound: true, reel: reelFolder(found.workspace, found.script),
-    credentials: [], flowReel: "0.8.0", from: "terminal" });
+    credentials: [], flowReel: "0.8.0", from: "terminal", ...(kind ? { kind } : {}) });
 }
 
 /** Does a phase without a container: its result holds one file. */

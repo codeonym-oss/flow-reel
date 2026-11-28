@@ -40,7 +40,7 @@ export async function liveRun({ id, known, run }: FoundRun, state: RunState, ent
     ...(state.waiting ? { waiting: state.waiting } : {}), cancelling: state.cancelling,
     ...(state.ended ? { why: state.ended.message } : {}), ...(state.reel ? { reel: state.reel.path } : {}),
     ...(can && "resume" in can ? { resume: can.resume } : {}), ...(can && "lost" in can ? { lost: can.lost } : {}),
-    voice: request.settings.voice.adapter, flowReel: request.flowReel,
+    voice: request.settings.voice.adapter, flowReel: request.flowReel, ...(state.kind ? { kind: state.kind } : {}),
   };
 }
 

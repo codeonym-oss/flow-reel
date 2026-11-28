@@ -1,6 +1,6 @@
 // A run as a state machine (epic GH-107 decision 031): `next` is the only thing that changes a run's state, and `todo` the
 // only thing that says what its driver does. Both are pure.
-import { PHASES, type Phase } from "./phases.ts";
+import { type Kind, type Phase, phasesOf } from "./phases.ts";
 
 export const STATES = ["queued", "running", "held", "stopped", "failed", "done", "cancelled"] as const;
 export type State = typeof STATES[number];
@@ -10,8 +10,8 @@ export type Gate = { before: "phase"; phase: Phase } | { before: "step"; step: n
 
 /** What happens to a run, as its journal keeps it. */
 export type RunEvent =
-  /** The run exists. */
-  | { type: "created" }
+  /** The run exists; a check says so, a compose says nothing (GH-168 decision 001). */
+  | { type: "created"; kind?: "check" }
   /** It waits for its turn to do heavy work: a recording, a render or a local voice. */
   | { type: "waiting"; phase: Phase; behind?: string }
   | { type: "phase-started"; phase: Phase }
@@ -32,8 +32,9 @@ export type RunEvent =
   | { type: "failed"; phase: Phase; message: string }
   /** It ended without an error and without finishing: its process died, or nobody came (decision 007). */
   | { type: "stopped"; reason: StopReason }
-  /** The reel is complete, and where; `newer` is the run whose reel is in its place, when one is (decision 010). */
-  | { type: "done"; reel: string; newer?: number }
+  /** Its phases are finished: a compose's reel is complete, and where; `newer` is the run whose reel is in its place,
+   * when one is (decision 010). A check has no reel. */
+  | { type: "done"; reel?: string; newer?: number }
   /** A person asked an ended run to go on. */
   | { type: "resumed" };
 
@@ -44,6 +45,8 @@ export type StopReason = "its process ended" | "nobody came";
 
 export interface RunState {
   state: State;
+  /** A check; a compose says nothing. */
+  kind?: "check";
   /** The phase being run. */
   phase?: Phase;
   /** The phases that are finished, in order. */
@@ -69,7 +72,9 @@ export const isEnded = ({ state }: Pick<RunState, "state">): boolean =>
   state === "stopped" || state === "failed" || state === "done" || state === "cancelled";
 
 /** The phase after the ones that are finished. */
-export const nextPhase = ({ finished }: Pick<RunState, "finished">): Phase | undefined => PHASES[finished.length];
+export const nextPhase = ({ kind, finished }: Pick<RunState, "kind" | "finished">): Phase | undefined => phasesOf(kind)[finished.length];
+
+const kindOf = (kind: Kind | undefined): Pick<RunState, "kind"> => (kind === "check" ? { kind } : {});
 
 export class IllegalEvent extends Error {
   constructor(run: RunState | undefined, event: RunEvent, why: string) {
@@ -81,12 +86,12 @@ export class IllegalEvent extends Error {
 export function next(run: RunState | undefined, event: RunEvent): RunState {
   const refuse = (why: string): never => { throw new IllegalEvent(run, event, why); };
   if (run === undefined) {
-    return event.type === "created" ? { state: "queued", finished: [], holding: false, cancelling: false } : refuse("it wasn't created");
+    return event.type === "created" ? { state: "queued", ...kindOf(event.kind), finished: [], holding: false, cancelling: false } : refuse("it wasn't created");
   }
   if (event.type === "created") return refuse("it was created already");
   if (event.type === "resumed") {
     if (run.state !== "stopped" && run.state !== "failed") return refuse("only a stopped or failed run can go on");
-    return { state: "queued", finished: [], holding: false, cancelling: false };
+    return { state: "queued", ...kindOf(run.kind), finished: [], holding: false, cancelling: false };
   }
   if (isEnded(run)) return refuse("it has ended");
   const { waiting: _, ...rest } = run;
@@ -118,7 +123,7 @@ export function next(run: RunState | undefined, event: RunEvent): RunState {
       if (run.state === "held") return refuse("it is held");
       if (!run.holding) return refuse("nobody asked it to hold");
       const { gate } = event;
-      if (gate.before === "phase" ? run.phase !== undefined || gate.phase !== nextPhase(run) : run.phase !== "record") {
+      if (gate.before === "phase" ? run.phase !== undefined || gate.phase !== nextPhase(run) : run.phase !== "record" && run.phase !== "check") {
         return refuse("it isn't at that gate");
       }
       if (gate.before === "phase" && gate.phase === run.passed) return refuse("it was let through that gate");
@@ -140,7 +145,8 @@ export function next(run: RunState | undefined, event: RunEvent): RunState {
       return ended(run, "stopped", event.reason);
     case "done": {
       if (nextPhase(run)) return refuse(`its ${nextPhase(run)} phase isn't finished`);
-      return { state: "done", finished: run.finished, holding: false, cancelling: false, reel: { path: event.reel, ...(event.newer === undefined ? {} : { newer: event.newer }) } };
+      return { state: "done", ...kindOf(run.kind), finished: run.finished, holding: false, cancelling: false,
+        ...(event.reel === undefined ? {} : { reel: { path: event.reel, ...(event.newer === undefined ? {} : { newer: event.newer }) } }) };
     }
   }
 }
@@ -148,7 +154,7 @@ export function next(run: RunState | undefined, event: RunEvent): RunState {
 const started = <S extends { passed?: Phase }>({ passed: _, ...run }: S): Omit<S, "passed"> => run;
 
 const ended = (run: RunState, state: "cancelled" | "failed" | "stopped", message: string): RunState =>
-  ({ state, finished: run.finished, holding: false, cancelling: false, ended: { ...(run.phase ? { phase: run.phase } : {}), message } });
+  ({ state, ...kindOf(run.kind), finished: run.finished, holding: false, cancelling: false, ended: { ...(run.phase ? { phase: run.phase } : {}), message } });
 
 /** What a run's driver does next. */
 export type Todo =

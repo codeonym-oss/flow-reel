@@ -9,7 +9,8 @@ import { Actions, Phases, Stage, stepsOf, targetOf, useRunSocket } from "./run.t
 import { ENDINGS, type Ending, history, timeSpent } from "./runs.ts";
 import { going } from "./shell.ts";
 
-const PHASES = 5;
+/** How many phases a run has: a check has one (GH-168). */
+const phases = (run: RunView) => (run.kind === "check" ? 1 : 5);
 const FROM: Record<NonNullable<RunView["from"]>, string> = { terminal: "terminal", studio: "studio", save: "on save" };
 const DOING: Record<string, string> = { record: "Recording", voice: "Voicing", plan: "Planning", render: "Rendering", publish: "Publishing" };
 const midnight = () => { const day = new Date(); day.setHours(0, 0, 0, 0); return day.getTime(); };
@@ -86,12 +87,12 @@ function History({ runs, titles, many }: { runs: RunView[]; titles: Map<string, 
           {rows.map((run) => (
             <tr class="click" key={`${run.workspace}/${run.id}`} onClick={(event) => { if (!(event.target as Element).closest("a")) navigate(open(run)); }}>
               <td class="mono"><a href={open(run)}>{run.id}</a></td>
-              <td>{run.script}{many && <div class="faint small">{titles.get(run.workspace)}</div>}</td>
+              <td>{run.script}{run.kind === "check" && <span class="faint small"> · check</span>}{many && <div class="faint small">{titles.get(run.workspace)}</div>}</td>
               <td><span class={`st ${shown(run)}`}>{label(run)}{run.phase && run.state !== "done" ? ` · in ${run.phase}` : ""}</span>
                 {run.why && <div class={`clip ${run.state === "failed" ? "why" : "faint mono xs"}`} title={run.why}>{run.why.split("\n")[0]}</div>}
                 {run.lost && <div class="faint mono xs">can't go on: {run.lost}</div>}</td>
-              <td><span class="phases" aria-label={`${run.finished} of ${PHASES} phases`}>
-                {Array.from({ length: PHASES }, (_, i) => <i class={i < run.finished ? "d" : i === run.finished && run.state === "failed" ? "x" : ""} />)}
+              <td><span class="phases" aria-label={`${run.finished} of ${phases(run)} phases`}>
+                {Array.from({ length: phases(run) }, (_, i) => <i class={i < run.finished ? "d" : i === run.finished && run.state === "failed" ? "x" : ""} />)}
               </span></td>
               <td><span class="mono">{when(run.startedAt)}</span>{run.from && <div class="faint xs">from the {FROM[run.from]}</div>}</td>
               <td class="mono">{run.endedAt ? took((Date.parse(run.endedAt) - Date.parse(run.startedAt)) / 1000) : ""}</td>

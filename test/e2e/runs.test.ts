@@ -182,3 +182,30 @@ it("takes turns with another run at heavy work (GH-119)", async () => {
   expect(work).toHaveLength(4);
   for (const [i, { from }] of work.entries()) expect(i === 0 || from >= work[i - 1].to).toBe(true);
 }, 300_000);
+
+describe("a check (GH-168)", () => {
+  it("replays the steps in the app and ends done, with nothing voiced or published", async () => {
+    const project = workspace("check-works", SPOKEN);
+    const before = spoken;
+    const { status, stderr } = await cli(project, "check", join(project.scripts, "demo.reel.ts"));
+    expect(status, stderr).toBe(0);
+    expect(stderr).toContain("checking");
+    expect(stderr).toContain("step 2: Save it.");
+    expect(stderr).toContain("checked demo: every step worked in the app");
+    expect(spoken).toBe(before);
+    expect(readdirSync(project.scripts)).toEqual(["demo.reel.ts"]);
+    const steps = JSON.parse(readFileSync(join(lastRun(project), "check", "steps.json"), "utf8"));
+    expect(steps.steps.map(({ comment }: { comment?: string }) => comment)).toEqual(["Type a name.", "Save it."]);
+    expect((await cli(project, "runs", "--json")).stdout).toContain('"state":"done"');
+  }, 180_000);
+
+  it("fails at the step whose button is gone, and says how to check again", async () => {
+    const project = workspace("check-fails", SPOKEN.replace('{ name: "Save" }', '{ name: "Save view" }'), { limits: { record: 1, voice: 60, render: 120 } });
+    const { status, stderr } = await cli(project, "check", join(project.scripts, "demo.reel.ts"));
+    expect(status, stderr).toBe(1);
+    expect(stderr).toContain("step 2: Save it.");
+    expect(stderr).toMatch(/failed: [\s\S]*Save view/);
+    expect(stderr).toContain("flow-reel check");
+    expect(runState(lastRun(project))).toMatchObject({ state: "failed", kind: "check", ended: { phase: "check" } });
+  }, 180_000);
+});

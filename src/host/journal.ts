@@ -51,7 +51,7 @@ export interface Journal {
  * Opens a run's journal to write it; only the run's owner may. A journal that isn't there is started, and a line that was
  * cut short is removed.
  */
-export function openJournal(runDir: string, now: () => Date = () => new Date()): Journal {
+export function openJournal(runDir: string, now: () => Date = () => new Date(), kind?: "check"): Journal {
   const text = readText(runDir) ?? "";
   const { entries, length } = readEntries(text);
   let state = replay(entries);
@@ -69,6 +69,6 @@ export function openJournal(runDir: string, now: () => Date = () => new Date()):
     state = after;
     return added;
   };
-  if (!state) append({ type: "created" });
+  if (!state) append(kind ? { type: "created", kind } : { type: "created" });
   return { get state() { return state!; }, append, close() { closeSync(descriptor); } };
 }

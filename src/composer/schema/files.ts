@@ -5,6 +5,8 @@ export const VOICED_FILE = "voice.json";
 export const PLAN_FILE = "plan.json";
 export const VIDEO_FILE = "video.mp4";
 export const RENDERED_FILE = "render.json";
+/** What a check leaves (GH-168 decision 002). */
+export const STEPS_FILE = "steps.json";
 /** One small picture per step, in the record result (GH-139 decision 003). */
 export const STEP_PICTURES_DIR = "steps";
 export const stepPictureFile = (index: number): string => `${String(index).padStart(3, "0")}.jpg`;
