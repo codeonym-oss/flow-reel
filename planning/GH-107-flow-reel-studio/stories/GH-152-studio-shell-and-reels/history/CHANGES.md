@@ -1,0 +1,2 @@
+- 2026-11-28: drafted the story and its six tickets from the approved product mockup.
+- 2026-11-28: issue GH-152 created.

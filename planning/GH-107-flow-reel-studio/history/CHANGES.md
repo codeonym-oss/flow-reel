@@ -24,3 +24,4 @@
 - 2026-11-25: decisions 028 to 032 confirmed with the shared understanding. Kind changed from story to epic, slug from composer-web-app to flow-reel-studio. Epic and five stories drafted.
 - 2026-11-25: issue GH-107 created; folder rename waits until every issue of the epic exists.
 - 2026-11-25: stories GH-108 to GH-112 created; folder renamed to GH-107-flow-reel-studio.
+- 2026-11-28: story GH-152 (the studio, by what you need) added after the product mockup review; it changes decision 021.

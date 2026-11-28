@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A reel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.app{--paper:#0a0a0a;--sheet:#121212;--raised:#1a1a1a;--ink:#f5f5f0;--ink2:#b3b3ad;--ink3:#8f8f89;--rule:#2e2e2e;--rule2:#1f1f1f;--now:#ffd400;--nowsoft:rgba(255,212,0,.13);--you:#ffd400;--onyou:#0a0a0a;--fail:#ff7a6b;--failsoft:rgba(255,107,92,.14);--ok:#6fdc9c;--oksoft:rgba(95,211,141,.12);--stale:#8cbcff;--stalesoft:rgba(124,180,255,.13);--bar2:#55554f;background:var(--paper);color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:14px;line-height:1.45}
+.app.light{--paper:#fafaf7;--sheet:#ffffff;--raised:#f2f2ec;--ink:#0a0a0a;--ink2:#4a4a45;--ink3:#64645d;--rule:#dcdcd2;--rule2:#ecece4;--now:#7a6000;--nowsoft:rgba(255,212,0,.24);--fail:#b42318;--failsoft:rgba(198,40,40,.08);--ok:#17703d;--oksoft:rgba(27,122,67,.1);--stale:#1d57b0;--stalesoft:rgba(31,95,191,.1);--bar2:#b9b9b0}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.faint{color:var(--ink3)}.dim{color:var(--ink2)}
+.shell{display:flex;flex-wrap:wrap;align-items:stretch}
+.side{flex:1 1 220px;box-sizing:border-box;padding:20px 14px;border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:4px;background:var(--paper)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px;padding:4px 10px 18px}
+.side a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:9px;text-decoration:none;color:var(--ink2);font-weight:500}
+.side a:hover{background:var(--raised);color:var(--ink)}
+.side a.on{background:var(--raised);color:var(--ink)}
+.side a svg{width:18px;height:18px;flex:none}
+.side .n{margin-left:auto;font:500 12px "JetBrains Mono",monospace;color:var(--ink3)}
+.side .n.hot{background:var(--fail);color:#0a0a0a;border-radius:999px;padding:1px 8px}
+.side .n.live{color:var(--now)}
+.side .sp{flex:1;min-height:24px}
+.engine{margin-top:8px;padding:12px;border:1px solid var(--rule);border-radius:10px;font-size:12px;display:grid;gap:4px}
+.main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 32px;border-bottom:1px solid var(--rule)}
+.search{flex:1 1 260px;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border:1px solid var(--rule);border-radius:9px;background:var(--sheet);color:var(--ink3)}
+.search input{flex:1;background:none;border:0;color:var(--ink);font:inherit;outline:none;min-width:0}
+.kbd{font:500 11px "JetBrains Mono",monospace;border:1px solid var(--rule);border-radius:5px;padding:1px 6px;color:var(--ink3)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 14px;border-radius:9px;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);font:500 13px "IBM Plex Sans",sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--ink3)}
+.btn.pri{background:var(--you);color:var(--onyou);border-color:var(--you)}
+.btn.ghost{background:none;border-color:transparent;color:var(--ink2)}
+.btn.sm{min-height:32px;padding:0 10px;font-size:12px}
+.btn svg{width:16px;height:16px}
+.iconbtn{position:relative;width:40px;height:40px;padding:0}
+.iconbtn .dot{position:absolute;top:6px;right:6px;min-width:16px;height:16px;border-radius:999px;background:var(--fail);color:#0a0a0a;font:600 10px/16px "JetBrains Mono",monospace;text-align:center}
+.page{padding:28px 32px 48px;display:flex;flex-direction:column;gap:24px;max-width:1240px;width:100%;box-sizing:border-box}
+h1{font-size:28px;line-height:1.2;margin:0;font-weight:600;letter-spacing:-.015em}
+h2{font-size:16px;margin:0;font-weight:600}
+.label{font:500 11px/1.2 "JetBrains Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.card{background:var(--sheet);border:1px solid var(--rule);border-radius:14px;padding:20px;box-sizing:border-box;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.b-ok{background:var(--oksoft);color:var(--ok)}.b-stale{background:var(--stalesoft);color:var(--stale)}.b-fail{background:var(--failsoft);color:var(--fail)}.b-now{background:var(--nowsoft);color:var(--now)}.b-mute{background:var(--raised);color:var(--ink2)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.kpi b{display:block;font:500 30px/1.1 "JetBrains Mono",monospace;letter-spacing:-.02em;margin:10px 0 6px}
+.att{display:grid;gap:0}
+.att-item{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;padding:16px 0;border-top:1px solid var(--rule2)}
+.att-item:first-of-type{border-top:0}
+.sev{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:none}
+.sev svg{width:17px;height:17px}
+.att-body{flex:1 1 320px;min-width:0;display:grid;gap:4px}
+.att-body b{font-weight:600}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:150px;padding-top:8px;border-bottom:1px solid var(--rule)}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;min-width:0}
+.bar i{display:block;border-radius:3px 3px 0 0}
+.axis{display:flex;gap:6px;margin-top:6px}.axis span{flex:1;text-align:center;font:10px "JetBrains Mono",monospace;color:var(--ink3)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.hbar{display:grid;grid-template-columns:90px 1fr 70px;gap:10px;align-items:center;font-size:13px;padding:5px 0}
+.track{height:10px;border-radius:5px;background:var(--raised);overflow:hidden}
+.track i{display:block;height:100%;border-radius:5px}
+.stack{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px}
+.thumb{aspect-ratio:16/9;border-radius:10px;background:var(--raised);border:1px solid var(--rule);position:relative;overflow:hidden}
+.thumb .win{position:absolute;inset:12% 8% 14% 8%;background:#f6f6f3;border-radius:5px;display:grid;grid-template-columns:22% 1fr;gap:6%;padding:5%}
+.thumb .win span{display:block;background:#dcdce4;border-radius:3px}
+.thumb .win .c{display:grid;gap:8%;align-content:start}
+.thumb .win .acc{background:#4a63ff;height:100%}
+.thumb .len{position:absolute;right:8px;bottom:8px;font:500 11px "JetBrains Mono",monospace;background:rgba(0,0,0,.75);color:#fff;padding:2px 6px;border-radius:5px}
+.reels{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.reel{display:grid;gap:8px;text-decoration:none}
+.prog{height:6px;border-radius:3px;background:var(--raised);overflow:hidden}.prog i{display:block;height:100%;background:var(--now)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px}
+.livepill{display:inline-flex;align-items:center;gap:10px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--now);background:var(--nowsoft);text-decoration:none;font-size:13px;white-space:nowrap}
+.livepill b{font-weight:600}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--now);box-shadow:0 0 0 4px var(--nowsoft)}
+.more{min-height:32px}
+details.fold{border:1px solid var(--rule);border-radius:14px;background:var(--sheet);padding:0}
+details.fold>summary{list-style:none;cursor:pointer;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;font-weight:600}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary .faint{font-weight:400;font-size:13px}
+details.fold[open]>summary{border-bottom:1px solid var(--rule2)}
+details.fold>.in{padding:20px}
+.layout{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.left{flex:999 1 560px;min-width:0;display:grid;gap:12px}
+.right{flex:1 1 340px;min-width:0;display:grid;gap:16px}
+.player{aspect-ratio:16/9;border-radius:14px;background:#000;position:relative;overflow:hidden;border:1px solid var(--rule)}
+.player .win{position:absolute;inset:6% 6% 12% 6%;background:#f6f6f3;border-radius:8px;display:grid;grid-template-columns:20% 1fr;gap:4%;padding:3%}
+.player .win span{display:block;background:#dcdce4;border-radius:4px}
+.player .win .c{display:grid;gap:5%;align-content:start}
+.player .cap{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;font-size:17px;padding:5px 12px;border-radius:6px;white-space:nowrap}
+.player .ring{position:absolute;left:66%;top:21%;width:13%;height:9%;border:3px solid #ffd400;border-radius:8px}
+.transport{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.play{width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--paper);border:0;display:grid;place-items:center;cursor:pointer}
+.tl{flex:1 1 260px;position:relative;height:30px}
+.tl .rail{position:absolute;left:0;right:0;top:13px;height:4px;border-radius:2px;background:var(--rule)}
+.tl .fill{position:absolute;left:0;top:13px;height:4px;width:34%;border-radius:2px;background:var(--now)}
+.tl .knob{position:absolute;left:34%;top:8px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--now)}
+.tl .note{position:absolute;top:0;width:10px;height:10px;margin-left:-5px;border-radius:2px;background:var(--fail);transform:rotate(45deg)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--rule)}
+.tab{min-height:42px;padding:0 14px;border:0;background:none;color:var(--ink2);font:500 13px "IBM Plex Sans",sans-serif;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--now)}
+.line{display:grid;grid-template-columns:48px 1fr;gap:10px;padding:8px 10px;border-radius:8px;font-size:14px;color:var(--ink2)}
+.line.on{background:var(--nowsoft);color:var(--ink)}
+.line .t{font:11px "JetBrains Mono",monospace;color:var(--ink3);padding-top:3px}
+.note-item{display:grid;gap:8px;padding:14px;border-radius:10px;border:1px solid var(--rule)}
+.diff{display:grid;gap:6px;font-size:13px}
+.diff .add{color:var(--ok)}.diff .del{color:var(--fail)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.facts div{display:grid;gap:2px}.facts b{font:500 14px "JetBrains Mono",monospace}.facts span{font-size:12px;color:var(--ink3)}
+.lanes{display:grid;gap:6px}
+.lane{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:center;font-size:12px;color:var(--ink3)}
+.lane .tr{position:relative;height:22px;border-radius:5px;background:var(--raised)}
+.lane .tr i{position:absolute;top:3px;bottom:3px;border-radius:4px}
+.step{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--rule2);font-size:13px}
+.step:first-child{border-top:0}
+.step .k{font:500 11px "JetBrains Mono",monospace;color:var(--ink3);padding-top:2px}
+.step .say{color:var(--ink)}
+.step .do{color:var(--ink3);font-size:12px}
+.step.chg .k{color:var(--stale)}
+.field{display:grid;gap:6px}
+.field label{font-size:12px;color:var(--ink2)}
+.select{min-height:40px;border:1px solid var(--rule);border-radius:9px;background:var(--paper);color:var(--ink);font:inherit;padding:0 10px}
+.check{display:flex;gap:10px;align-items:center;min-height:32px}
+.check input{width:18px;height:18px;accent-color:#ffd400}
+</style>
+</helmet>
+<div class="app {{modeClass}}" style="width: 100%;">
+<div class="shell">
+<nav class="side" aria-label="Studio">
+  <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="7" fill="none" stroke="currentColor" stroke-width="1.6"></rect><path d="M6 17h4M12 17h8M6 13h10M6 9h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path><circle cx="17" cy="9" r="2" fill="#ffd400"></circle></svg>flow-reel</div>
+  <a href="Main.dc.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9l7-6 7 6v8H3z"></path><path d="M8 17v-5h4v5"></path></svg>Home<span class="n hot" aria-label="4 need you">4</span></a>
+  <a href="Reels.dc.html" class="on" aria-current="page"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2"></rect><path d="M8.5 7.5v5l4-2.5z"></path></svg>Reels</a>
+  <a href="Activity.dc.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10h4l2-6 4 12 2-6h4"></path></svg>Runs</a>
+  <div class="sp"></div>
+  <a href="Settings.dc.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="2.5"></circle><path d="M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8"></path></svg>Settings</a>
+</nav>
+<div class="main">
+  <header class="top">
+    <button class="btn" type="button" aria-label="Project: Orbit web">Orbit web <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+    <label class="search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5L14 14"></path></svg><input type="search" placeholder="Find a reel, or a line someone says in one" aria-label="Search"><span class="kbd">Ctrl K</span></label>
+    <a class="livepill" href="Activity.dc.html" aria-label="Running now: saved-views.reel, recording step 3 of 7, about 1:30 left; 1 more waiting"><span class="pulse" aria-hidden="true"></span><b>saved-views</b><span class="dim">recording 3/7 · 1:30 left</span><span class="faint">+1 waiting</span></a>
+    <a class="btn iconbtn" href="Main.dc.html#activity" aria-label="What happened, 2 new"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 8a5 5 0 0110 0v4l1.5 2.5h-13L5 12z"></path><path d="M8 17a2 2 0 004 0"></path></svg><span class="dot">2</span></a>
+    <a class="btn" href="Reels.dc.html#drafts"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg>New reel</a>
+  </header>
+  <div class="page">
+    <nav class="faint" aria-label="Breadcrumb" style="font-size: 13px;"><a href="Reels.dc.html">Reels</a> / onboarding.reel</nav>
+    <div class="row" style="justify-content: space-between; align-items: flex-end;">
+      <div style="display: grid; gap: 8px;">
+        <div class="row" style="gap: 10px;"><h1>onboarding.reel</h1><span class="badge b-now">2 review notes</span></div>
+        <div class="row" style="gap: 8px;"><span class="dim">1:04 · made yesterday</span><span class="badge b-ok">Script unchanged</span><span class="badge b-ok">Worked in the app last night</span></div>
+      </div>
+      <div class="row">
+        <button class="btn" type="button">Share</button>
+        <button class="btn" type="button">Recompose</button>
+        <button class="btn ghost" type="button" aria-label="More: open the script file, copy the folder, delete">···</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="left">
+        <div class="player" role="img" aria-label="The reel at 0:22: the invite dialog, with the Send button outlined and its caption shown">
+          <div class="win"><span></span><div class="c"><span style="height: 14px; width: 50%;"></span><span style="height: 90px;"></span><span style="height: 60px;"></span><span style="height: 14px; width: 30%; background: #4a63ff;"></span></div></div>
+          <div class="ring"></div>
+          <span class="cap">Invite the people you work with, one email per line.</span>
+        </div>
+        <div class="transport">
+          <button class="play" type="button" aria-label="Play"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z" fill="currentColor"></path></svg></button>
+          <div class="tl" role="slider" tabindex="0" aria-label="Time" aria-valuemin="0" aria-valuemax="64" aria-valuenow="22" aria-valuetext="0:22 of 1:04">
+            <div class="rail"></div><div class="fill"></div>
+            <span class="note" style="left: 11%;" title="Note at 0:07"></span><span class="note" style="left: 23%;" title="Note at 0:15"></span>
+            <div class="knob"></div>
+          </div>
+          <span class="mono faint">0:22 / 1:04</span>
+          <button class="btn sm" type="button">Add a note here</button>
+        </div>
+        <details class="fold">
+          <summary>What happens when <span class="faint">steps, voice, sounds and effects on one timeline</span></summary>
+          <div class="in lanes">
+            <div class="lane"><span>Steps</span><div class="tr"><i style="left: 1%; width: 14%; background: var(--ink3);"></i><i style="left: 16%; width: 18%; background: var(--ink3);"></i><i style="left: 35%; width: 22%; background: var(--now);"></i><i style="left: 58%; width: 16%; background: var(--ink3);"></i><i style="left: 75%; width: 24%; background: var(--ink3);"></i></div></div>
+            <div class="lane"><span>Voice</span><div class="tr"><i style="left: 2%; width: 11%; background: var(--stale);"></i><i style="left: 17%; width: 15%; background: var(--stale);"></i><i style="left: 36%; width: 17%; background: var(--stale);"></i><i style="left: 76%; width: 18%; background: var(--stale);"></i></div></div>
+            <div class="lane"><span>Sounds</span><div class="tr"><i style="left: 9%; width: 1%; background: var(--ink2);"></i><i style="left: 40%; width: 1%; background: var(--ink2);"></i><i style="left: 96%; width: 1%; background: var(--ink2);"></i></div></div>
+          </div>
+        </details>
+      </div>
+
+      <div class="right">
+        <div class="card" style="padding: 0 20px 20px; display: grid; gap: 14px;">
+          <div class="tabs" role="tablist" aria-label="About this reel">
+            <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button class="tab" type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}">{{t.name}}</button></sc-for>
+          </div>
+
+          <sc-if value="{{isNotes}}" hint-placeholder-val="{{ true }}">
+            <div style="display: grid; gap: 10px;">
+              <div class="note-item"><div class="row" style="justify-content: space-between;"><span class="mono" style="color: var(--now);">0:07 · step 2</span><button class="btn sm ghost" type="button">Resolve</button></div><span>The zoom comes before the menu opens. Wait until it is open.</span></div>
+              <div class="note-item"><div class="row" style="justify-content: space-between;"><span class="mono" style="color: var(--now);">0:15 · step 3</span><button class="btn sm ghost" type="button">Resolve</button></div><span>Say "workspace", not "project".</span></div>
+              <button class="btn pri" type="button">Hand the 2 notes to your agent</button>
+              <span class="faint" style="font-size: 12px;">It changes those lines of the script and makes the reel again. You get a new version to compare.</span>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{isScript}}" hint-placeholder-val="{{ false }}">
+            <div style="display: grid; gap: 12px;">
+              <span class="faint mono" style="font-size: 12px;">reels/onboarding.reel.ts · 9 steps</span>
+              <div>
+                <div class="step"><span class="k">1</span><div><div class="say">"Here's how a new team gets going."</div><div class="do">opens /</div></div></div>
+                <div class="step"><span class="k">2</span><div><div class="say">"Start from Settings, then Members."</div><div class="do">clicks Settings · zoom 1.3</div></div></div>
+                <div class="step"><span class="k">3</span><div><div class="say">"Invite the people you work with."</div><div class="do">types emails · sound: type</div></div></div>
+                <div class="faint" style="font-size: 12px; padding-top: 6px;">and 6 more steps</div>
+              </div>
+              <details><summary class="faint" style="cursor: pointer; font-size: 13px;">How it runs</summary>
+                <div style="display: grid; gap: 10px; margin-top: 10px;">
+                  <div class="field"><label for="voice">Voice</label><select id="voice" class="select"><option>Ryan · local (default)</option><option>nova · OpenAI</option></select></div>
+                  <div class="check"><input id="snd" type="checkbox" checked="{{yes}}"><label for="snd">Sounds</label></div>
+                  <div class="check"><input id="save" type="checkbox"><label for="save">Make it again each time the script is saved</label></div>
+                </div>
+              </details>
+              <div class="row"><button class="btn sm" type="button">Check it against the app now</button><span class="faint" style="font-size: 12px;">steps only, no voice or video, about 40 s · last night all 9 steps worked</span></div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{isShare}}" hint-placeholder-val="{{ false }}">
+            <div style="display: grid; gap: 10px;">
+              <button class="btn" type="button" style="justify-content: space-between;">Video, MP4 <span class="faint mono">6.1 MB</span></button>
+              <button class="btn" type="button" style="justify-content: space-between;">GIF for a pull request <span class="faint mono">about 4 MB</span></button>
+              <button class="btn" type="button" style="justify-content: space-between;">Markdown for the docs <span class="faint mono">video and transcript</span></button>
+              <details><summary class="faint" style="cursor: pointer; font-size: 13px;">More formats</summary><div style="display: grid; gap: 8px; margin-top: 10px;"><button class="btn sm" type="button">Captions, VTT and SRT</button><button class="btn sm" type="button">Copy the reel's folder</button></div></details>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{isVersions}}" hint-placeholder-val="{{ false }}">
+            <div style="display: grid; gap: 12px;">
+              <div class="diff">
+                <span class="faint">Version 5, compared with version 4 (12 days ago)</span>
+                <span class="add">+ step 6: "Each gets a link that works for seven days."</span>
+                <span class="dim">~ step 3: comment reworded</span>
+                <span class="dim">4.2 s shorter</span>
+              </div>
+              <button class="btn sm" type="button">Watch side by side</button>
+              <span class="faint" style="font-size: 12px;">1920×1080 · 30 fps · 6.4 MB · Ryan, local voice · every file matches its manifest</span>
+            </div>
+          </sc-if>
+        </div>
+
+        <div class="card" style="display: grid; gap: 2px; padding: 14px 16px;">
+          <span class="label" style="margin-bottom: 6px;">Transcript</span>
+          <div class="line"><span class="t">0:09</span><span>Start from Settings, then Members.</span></div>
+          <div class="line on"><span class="t">0:21</span><span>Invite the people you work with, one email per line.</span></div>
+          <div class="line"><span class="t">0:37</span><span>Each gets a link that works for seven days.</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1250}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'Notes 2' }; }
+  renderVals() {
+    const t = this.state.tab;
+    return {
+      modeClass: (this.props.mode ?? 'dark') === 'light' ? 'light' : '',
+      yes: true,
+      tabs: ['Notes 2', 'Script', 'Share', 'Versions'].map((name) => ({ name, on: t === name ? 'true' : 'false', pick: () => this.setState({ tab: name }) })),
+      isNotes: t === 'Notes 2', isScript: t === 'Script', isShare: t === 'Share', isVersions: t === 'Versions'
+    };
+  }
+}
+</script>
+</body>
+</html>
