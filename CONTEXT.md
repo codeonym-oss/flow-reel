@@ -112,7 +112,7 @@ reel, in one numbered folder of the data folder. A run works on one version of t
 _Avoid:_ job, build, session, execution.
 
 **Phase**
-One part of a run: **record** replays the script and captures it, **voice** speaks the comments, **plan** decides the
+One part of a run: **record** replays the script and captures it, **voice** speaks the comments (the run's process asks the voice, and a container turns its answers into clips), **plan** decides the
 timeline, **render** makes the video, **publish** puts the reel in the output folder. Each reads earlier results and
 leaves its own. A check has one phase, **check**; a gif one, **gif**.
 _Avoid:_ stage, stretch (a sped-up or skipped part of a script).

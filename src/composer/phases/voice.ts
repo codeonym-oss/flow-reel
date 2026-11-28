@@ -1,4 +1,5 @@
-// The second phase: speaks the cue sheet's comments. It runs in the composer's container, the only one that gets a key.
+// The second phase: speaks the cue sheet's comments. It runs in the composer's container, offline: a cloud voice was asked
+// by the run's process, which saved its answers (GH-112 decision 001), and only the local voice speaks here.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { voiceSteps } from "../media/voicing.ts";

@@ -4,7 +4,6 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { type ContainerMessage, type ContainerRequest, MOUNTS, READS, lineReader, messageReader } from "../container/protocol.ts";
 import type { PhaseProgress } from "../composer/progress.ts";
-import { KNOWN } from "../settings.ts";
 import type { Engine } from "./engine.ts";
 import type { Screen } from "./screen.ts";
 
@@ -18,24 +17,20 @@ export interface PhaseContainer {
   /** The folder the phase writes to. */
   out: string;
   request: ContainerRequest;
-  /** Environment variables the voice needs: passed by name, so the engine reads each value from this environment. */
-  credentials: readonly string[];
   uid: number;
   gid: number;
 }
 
-/** Rendering and making a GIF need no network; recording needs the app's, and speaking a cloud voice's provider. */
-const offline = (request: ContainerRequest) =>
-  request.phase === "render" || request.phase === "gif" || (request.phase === "voice" && !KNOWN.voices[request.voice.adapter].cloud);
+/** Only recording and checking need a network, the app's; a voice is asked by the run's process (GH-112 decision 001). */
+const offline = (request: ContainerRequest) => request.phase !== "record" && request.phase !== "check";
 
-export function containerArgs({ engine, image, name, runDir, out, request, credentials, uid, gid }: PhaseContainer): string[] {
+export function containerArgs({ engine, image, name, runDir, out, request, uid, gid }: PhaseContainer): string[] {
   return [
     "run", "--rm", "--init", "--interactive", "--shm-size=1g", "--name", name,
     ...READS[request.phase].flatMap((mount) => ["-v", `${join(runDir, mount)}:${MOUNTS[mount]}:ro`]),
     "-v", `${out}:${MOUNTS.out}`,
     ...(engine.kind === "podman" ? ["--userns=keep-id"] : ["--user", `${uid}:${gid}`]),
     ...(offline(request) ? ["--network", "none"] : engine.desktop ? ["-e", "FLOW_REEL_HOST_MAP=1"] : ["--network", "host"]),
-    ...(request.phase === "voice" ? credentials.flatMap((credential) => ["-e", credential]) : []),
     image, JSON.stringify(request),
   ];
 }

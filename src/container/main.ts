@@ -14,13 +14,14 @@ import { readJson } from "../composer/schema/read.ts";
 import { type CueSheet, validateCues } from "../composer/schema/cues.ts";
 import { CAPTURE_FILE, CUES_FILE, PLAN_FILE } from "../composer/schema/files.ts";
 import { type Plan, validatePlan } from "../composer/schema/plan.ts";
-import { KNOWN, type VoiceSettings } from "../settings.ts";
+import { KNOWN, type VoiceSettings, cloudName } from "../settings.ts";
 import { type ContainerInput, type ContainerMessage, type ContainerRequest, MOUNTS, lineReader } from "./protocol.ts";
 
 const INTEGRATIONS: Record<string, Integration> = { playwright };
 
+// A cloud voice was asked by the run's process, which saved its answers (GH-112 decision 001).
 const voiceFor = async (settings: VoiceSettings): Promise<Voice> => KNOWN.voices[settings.adapter].cloud
-  ? (await import("../adapters/cloud/voice.ts")).cloudVoice(settings)
+  ? (await import("../composer/media/spoken.ts")).spokenVoice(cloudName(settings), MOUNTS.spoken)
   : (await import("../adapters/qwen/voice.ts")).qwenVoice(settings);
 
 // The messages are this program's alone: whatever else writes to the output, such as a script's console.log, goes to

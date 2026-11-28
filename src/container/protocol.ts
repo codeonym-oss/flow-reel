@@ -25,14 +25,14 @@ export type ContainerMessage = PhaseProgress
 export type ContainerInput = "watch" | "unwatch";
 
 /** Where a container finds what its phase reads, and writes. Each is a mount, read-only except `out`. */
-export const MOUNTS = { scripts: "/scripts", previous: "/previous", record: "/record", voice: "/voice", plan: "/plan", reel: "/reel", out: "/out" } as const;
+export const MOUNTS = { scripts: "/scripts", previous: "/previous", spoken: "/spoken", record: "/record", voice: "/voice", plan: "/plan", reel: "/reel", out: "/out" } as const;
 export type Mount = keyof typeof MOUNTS;
 
 /** The mounts each phase gets, besides `out`. */
 export const READS: Record<ContainerRequest["phase"], readonly Exclude<Mount, "out">[]> = {
   record: ["scripts"],
   check: ["scripts"],
-  voice: ["record", "previous"],
+  voice: ["record", "previous", "spoken"],
   render: ["scripts", "record", "voice", "plan"],
   gif: ["reel"],
 };

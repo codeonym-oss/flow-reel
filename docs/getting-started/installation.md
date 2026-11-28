@@ -53,8 +53,8 @@ A cloud voice is the recommended start: it needs only an API key in your environ
 export OPENAI_API_KEY=...   # or GEMINI_API_KEY, ELEVENLABS_API_KEY, ... (see Voices)
 ```
 
-The key stays in the environment. flow-reel passes it into the container by name, and never writes it to a file or
-the command line. See [Voices](../guide/voices.md) for every provider and the built-in local voice.
+The key stays in the environment. flow-reel calls the voice itself, outside the container, so a script never runs beside
+the key, and it never writes the key to a file or a command line. See [Voices](../guide/voices.md) for every provider and the built-in local voice.
 
 ## Agent plugin (optional)
 

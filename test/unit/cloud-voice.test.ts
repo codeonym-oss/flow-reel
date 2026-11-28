@@ -1,13 +1,11 @@
-// Cloud voices (GH-49) against a local server that answers like each provider: the request each one sends, the WAV
-// the composer gets back, retries, and errors that name the key's variable but never the key.
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+// Cloud voices (GH-49) against a local server that answers like each provider: the request each one sends, the answer
+// the run saves (GH-196), retries, and errors that name the key's variable but never the key. Turning answers into clips
+// happens in the composer image and is checked by the e2e tests.
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
-import { cloudVoice } from "../../src/adapters/cloud/voice.ts";
+import { type CloudOptions, type SpeechJob, cloudVoice } from "../../src/host/cloud-voice.ts";
+import type { SpokenAudio } from "../../src/composer/schema/spoken.ts";
 import { resolveSettings } from "../../src/settings.ts";
 
 const KEY = "sk-test-not-a-real-key-0123456789";
@@ -45,19 +43,20 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
 });
 afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
-
-const dirs: string[] = [];
-afterEach(() => { seen = []; dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })); });
-const folder = () => { const dir = mkdtempSync(join(tmpdir(), "flow-reel-cloud-")); dirs.push(dir); return dir; };
-
-const probe = (file: string) => JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries",
-  "stream=codec_name,channels,sample_rate,duration", "-of", "json", file], { encoding: "utf8" })).streams[0];
+afterEach(() => { seen = []; });
 
 /** The settings for `adapter` pointed at the local server, with the key in the environment. */
-const voiceFor = (adapter: string, extra: Record<string, string> = {}) => {
+const voiceFor = (adapter: string, extra: Record<string, string> = {}, options: CloudOptions = {}) => {
   const { voice } = resolveSettings({ voice: { adapter, baseUrl: base, ...extra } });
-  return cloudVoice(voice, { env: { [voice.apiKeyEnv ?? "NONE"]: KEY }, backoffMs: 1 });
+  return cloudVoice(voice, { env: { [voice.apiKeyEnv ?? "NONE"]: KEY }, backoffMs: 1, ...options });
 };
+/** What each comment's answer was, by step. */
+async function speak(voice: ReturnType<typeof cloudVoice>, jobs: SpeechJob[]): Promise<Map<number, SpokenAudio>> {
+  const answers = new Map<number, SpokenAudio>();
+  await voice.speak(jobs, (job, audio) => answers.set(job.index, audio));
+  return answers;
+}
+const hi = (index = 0, text = "Hi."): SpeechJob[] => [{ index, text }];
 
 it.each([
   ["openai", "/v1/audio/speech", { authorization: `Bearer ${KEY}` },
@@ -75,24 +74,19 @@ it.each([
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } } } },
     () => Buffer.from(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav",
       data: wav(500).toString("base64") } }] } }] }))],
-] as const)("%s: sends the provider's request and writes 24 kHz mono PCM16 WAV", async (adapter, path, headers, body, reply) => {
+] as const)("%s: sends the provider's request and keeps its audio", async (adapter, path, headers, body, reply) => {
   answer = (_, res) => res.end(reply());
-  const dir = folder();
-  const voice = voiceFor(adapter);
-  await voice.synthesize([{ index: 0, text: "Hello there.", file: join(dir, "000.wav") }]);
+  const answers = await speak(voiceFor(adapter), hi(0, "Hello there."));
   expect(seen).toHaveLength(1);
   expect(seen[0]).toMatchObject({ method: "POST", url: path, headers, body });
-  const audio = probe(join(dir, "000.wav"));
-  expect(audio).toMatchObject({ codec_name: "pcm_s16le", channels: 1, sample_rate: "24000" });
-  expect(Number(audio.duration)).toBeCloseTo(0.5, 1);
+  const raw = adapter === "openai" || adapter === "openrouter" || adapter === "elevenlabs";
+  expect(answers.get(0)).toEqual(raw ? { bytes: pcm(500), pcmRate: 24000 } : { bytes: wav(500) });
 });
 
 it("reads Gemini's raw L16 audio at the rate its MIME type gives", async () => {
   answer = (_, res) => res.end(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: {
     mimeType: "audio/L16;codec=pcm;rate=16000", data: pcm(800, 16000).toString("base64") } }] } }] }));
-  const dir = folder();
-  await voiceFor("gemini").synthesize([{ index: 0, text: "Hi.", file: join(dir, "000.wav") }]);
-  expect(Number(probe(join(dir, "000.wav")).duration)).toBeCloseTo(0.8, 1);
+  expect((await speak(voiceFor("gemini"), hi())).get(0)).toEqual({ bytes: pcm(800, 16000), pcmRate: 16000 });
 });
 
 it("records the provider and model, so changing either voices the comments again (the reel cache's key)", () => {
@@ -102,17 +96,16 @@ it("records the provider and model, so changing either voices the comments again
 
 it("passes a language only to providers that take one", async () => {
   answer = (_, res) => res.end(wav(200));
-  const dir = folder();
-  await voiceFor("together", { language: "fr" }).synthesize([{ index: 0, text: "Bonjour.", file: join(dir, "0.wav") }]);
+  await speak(voiceFor("together", { language: "fr" }), hi(0, "Bonjour."));
   answer = (_, res) => res.end(pcm(200));
-  await voiceFor("openai", { language: "fr" }).synthesize([{ index: 0, text: "Bonjour.", file: join(dir, "1.wav") }]);
+  await speak(voiceFor("openai", { language: "fr" }), hi(0, "Bonjour."));
   expect(seen.map((s) => s.body.language)).toEqual(["fr", undefined]);
 });
 
 it("sends no key to an OpenAI-compatible server that needs none", async () => {
   answer = (_, res) => res.end(wav(200));
   const { voice } = resolveSettings({ voice: { adapter: "openai-compatible", baseUrl: `${base}/`, model: "kokoro" } });
-  await cloudVoice(voice, { env: {} }).synthesize([{ index: 0, text: "Hi.", file: join(folder(), "0.wav") }]);
+  await speak(cloudVoice(voice, { env: {} }), hi());
   expect(seen[0].url).toBe("/v1/audio/speech");
   expect(seen[0].headers.authorization).toBeUndefined();
 });
@@ -125,26 +118,22 @@ it("retries rate limits and server errors, then voices the comment", async () =>
     if (calls === 2) { res.statusCode = 503; return res.end("busy"); }
     res.end(pcm(200));
   };
-  const dir = folder();
-  await voiceFor("openai").synthesize([{ index: 0, text: "Hi.", file: join(dir, "0.wav") }]);
+  expect((await speak(voiceFor("openai"), hi())).get(0)).toEqual({ bytes: pcm(200), pcmRate: 24000 });
   expect(calls).toBe(3);
-  expect(probe(join(dir, "0.wav")).codec_name).toBe("pcm_s16le");
 });
 
 it("names the key's variable on a rejected key, never the key", async () => {
   answer = (_, res) => { res.statusCode = 401; res.end('{"error":{"message":"Incorrect API key provided"}}'); };
-  const error = await voiceFor("openai").synthesize([{ index: 3, text: "Hi.", file: join(folder(), "0.wav") }])
-    .catch((e: Error) => e);
+  const error = await speak(voiceFor("openai"), hi(3)).catch((e: Error) => e);
   expect((error as Error).message).toBe('voice openai answered HTTP 401 for step 4 (check the key in OPENAI_API_KEY): ' +
     '{"error":{"message":"Incorrect API key provided"}}');
   expect((error as Error).message).not.toContain(KEY);
   expect(seen).toHaveLength(1);
 });
 
-it("says when the audio can't be read", async () => {
-  answer = (_, res) => res.end("not audio");
-  await expect(voiceFor("groq").synthesize([{ index: 1, text: "Hi.", file: join(folder(), "0.wav") }]))
-    .rejects.toThrow(/^voice groq, step 2: ffmpeg could not read the audio/);
+it("says when an answer has no audio", async () => {
+  answer = (_, res) => res.end(JSON.stringify({ candidates: [] }));
+  await expect(speak(voiceFor("gemini"), hi(1))).rejects.toThrow(/^voice gemini, step 2: the response has no audio$/);
 });
 
 it("voices a few comments at a time", async () => {
@@ -153,9 +142,8 @@ it("voices a few comments at a time", async () => {
     open++; most = Math.max(most, open);
     setTimeout(() => { open--; res.end(pcm(100)); }, 30);
   };
-  const dir = folder();
-  const jobs = Array.from({ length: 10 }, (_, index) => ({ index, text: `Line ${index}.`, file: join(dir, `${index}.wav`) }));
-  await voiceFor("openai").synthesize(jobs);
+  const jobs = Array.from({ length: 10 }, (_, index) => ({ index, text: `Line ${index}.` }));
+  expect((await speak(voiceFor("openai"), jobs)).size).toBe(10);
   expect(seen).toHaveLength(10);
   expect(most).toBe(4);
 });

@@ -1,6 +1,7 @@
 // The composer's settings (GH-33 decisions 001, 003 and 004; cloud voices, GH-49): which integration and voice compose a
 // script, from flags over `flow-reel.json` over the defaults. Runs on the host as well as in the composer, so it imports
 // no adapter.
+import type { Transcript } from "./composer/schema/transcript.ts";
 import { CONFIG_FILE, type ConfiguredSettings } from "./workspace/config.ts";
 
 export interface VoiceSettings {
@@ -119,3 +120,7 @@ export function credentialsFor(settings: Settings, env: NodeJS.ProcessEnv, known
   if (missing) throw new Error(`${missing[0]} needs ${missing[1]}: set it in the environment and compose again`);
   return needs.map(([, name]) => name);
 }
+
+/** How the transcript names a cloud voice: its provider and model, so changing either voices the comments again. */
+export const cloudName = ({ adapter, model, speaker, language }: VoiceSettings): NonNullable<Transcript["voice"]> =>
+  ({ adapter: `${adapter}:${model}`, voice: speaker, seed: 0, language });

@@ -15,3 +15,7 @@ export const FAILED_DIR = "failed";
 export const FAILED_FILE = "failed.json";
 export const FAILED_PICTURE = "page.jpg";
 export const GIF_FILE = "reel.gif";
+/** What a voice sent back, kept in the run's own folder of that name (GH-196 decision 001). */
+export const SPOKEN_DIR = "spoken";
+export const spokenFiles = (index: number): { audio: string; about: string } =>
+  ({ audio: `${String(index).padStart(3, "0")}.audio`, about: `${String(index).padStart(3, "0")}.json` });

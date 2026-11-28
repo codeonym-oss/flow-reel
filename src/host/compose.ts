@@ -1,5 +1,5 @@
 // Runs a run's phases. Recording, checking, voicing, rendering and making a GIF happen in containers; planning and publishing in
-// this process.
+// this process, and so does asking a cloud voice, before its container converts the answers.
 import { randomUUID } from "node:crypto";
 import { constants, copyFileSync, existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,6 +15,8 @@ import { buildReel, readCues, readVoiced, reelDir } from "./reel.ts";
 import { makeResult, resultDir } from "./results.ts";
 import type { Run } from "./run-folder.ts";
 import { exportFile } from "../workspace/workspace.ts";
+import { KNOWN } from "../settings.ts";
+import { speak, spokenDir } from "./speak.ts";
 
 export interface Composing {
   run: Run;
@@ -31,11 +33,16 @@ const containerRequest = ({ request }: Run, phase: Exclude<ContainerRequest["pha
 /** Runs one phase, whose inputs are ready, and keeps its result. */
 export async function runPhase(phase: Phase, { run, engine, image }: Composing, hooks: PhaseHooks): Promise<Published | void> {
   const { dir, request } = run;
+  const container = (phase: "record" | "voice" | "render" | "check") => makeResult(dir, phase, (out) => runContainer({ engine, image,
+    name: `flow-reel-${phase}-${randomUUID()}`, runDir: dir, out, request: containerRequest(run, phase),
+    uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000 }, hooks));
   switch (phase) {
-    case "record": case "voice": case "render": case "check":
-      return makeResult(dir, phase, (out) => runContainer({ engine, image, name: `flow-reel-${phase}-${randomUUID()}`, runDir: dir, out,
-        request: containerRequest(run, phase), credentials: request.credentials,
-        uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000 }, hooks));
+    case "voice":
+      if (KNOWN.voices[request.settings.voice.adapter].cloud) await speak(dir, request.settings.voice);
+      mkdirSync(spokenDir(dir), { recursive: true });
+      return container(phase);
+    case "record": case "render": case "check":
+      return container(phase);
     case "plan":
       return makeResult(dir, phase, async (out) => {
         const plan = planReel(readCues(dir), readVoiced(dir), { brand: request.brand, sound: request.sound });
@@ -50,7 +57,7 @@ export async function runPhase(phase: Phase, { run, engine, image }: Composing, 
       mkdirSync(reelDir(dir), { recursive: true });
       copyFileSync(video, join(reelDir(dir), "video.mp4"), constants.COPYFILE_FICLONE);
       await makeResult(dir, phase, (out) => runContainer({ engine, image, name: `flow-reel-${phase}-${randomUUID()}`, runDir: dir, out,
-        request: { phase }, credentials: [], uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000 }, hooks));
+        request: { phase }, uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000 }, hooks));
       const file = exportFile(request.reel, "gif");
       copyFileSync(join(resultDir(dir, phase), GIF_FILE), `${file}.tmp`);
       renameSync(`${file}.tmp`, file);

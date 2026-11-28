@@ -80,7 +80,7 @@ export function linkFile(from: string, to: string): void {
 }
 
 /** Writes a file that is on the disk, whole, when this returns. */
-export function writeDurable(file: string, text: string): void {
+export function writeDurable(file: string, text: string | Buffer): void {
   writeFileSync(file, text, { flush: true });
 }
 

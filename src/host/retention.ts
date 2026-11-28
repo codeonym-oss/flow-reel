@@ -4,7 +4,7 @@ import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { isEnded } from "../run/machine.ts";
 import { RESULTS } from "../run/phases.ts";
-import { FAILED_DIR } from "../composer/schema/files.ts";
+import { FAILED_DIR, SPOKEN_DIR } from "../composer/schema/files.ts";
 import { listFiles } from "./files.ts";
 import { JOURNAL_FILE } from "./journal.ts";
 import { runState, whileUnowned } from "./owner.ts";
@@ -14,7 +14,7 @@ import { type Run, dataOf, readRunIn, runsDir } from "./run-folder.ts";
 import { type Tracked, trackedRuns } from "./tracker.ts";
 
 /** Everything of a run but its request, its journal and its log. */
-const HEAVY = ["scripts", "previous", "reel", FAILED_DIR, ...RESULTS];
+const HEAVY = ["scripts", "previous", SPOKEN_DIR, "reel", FAILED_DIR, ...RESULTS];
 const heavyDirs = (dir: string) => HEAVY.flatMap((name) => [name, `${name}.tmp`]).map((name) => join(dir, name)).filter((path) => existsSync(path));
 
 export const hasHeavyFiles = (dir: string): boolean => heavyDirs(dir).length > 0;

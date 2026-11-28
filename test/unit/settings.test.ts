@@ -16,8 +16,8 @@ const folder = () => {
 
 const config: Config = { version: 2, workspace: { id: "abcdefghijkl", slug: "shop", title: "Shop" }, scripts: "reels", output: "reels/out" };
 /** The arguments that compose with these settings, which the engine's command line shows. */
-const runArgs = (settings: Settings, credentials: string[]) => containerArgs({ engine: { command: "docker", kind: "docker", desktop: false },
-  image: "image", name: "flow-reel", runDir: "/run", out: "/run/out", uid: 1, gid: 1, credentials, request: { phase: "voice", voice: KNOWN.voices[settings.voice.adapter] ? settings.voice : DEFAULTS.voice } });
+const runArgs = (settings: Settings) => containerArgs({ engine: { command: "docker", kind: "docker", desktop: false },
+  image: "image", name: "flow-reel", runDir: "/run", out: "/run/out", uid: 1, gid: 1, request: { phase: "voice", voice: KNOWN.voices[settings.voice.adapter] ? settings.voice : DEFAULTS.voice } });
 const DEFAULTS = { integration: "playwright", voice: { adapter: "qwen3-tts-0.6b", speaker: "Ryan", language: "english" } };
 // A cloud voice as it would be added: another adapter that declares its credential.
 const known: Known = { ...KNOWN, voices: { ...KNOWN.voices,
@@ -61,7 +61,7 @@ it("needs each credential an adapter declares, and keeps its value out of everyt
   const secret = "s3cret-value-of-the-token";
   const credentials = credentialsFor(settings, { FAKE_TOKEN: secret }, known);
   expect(credentials).toEqual(["FAKE_TOKEN"]);
-  const args = runArgs(settings, credentials);
+  const args = runArgs(settings);
   const dir = folder();
   writeConfig(dir, withSettings(config, settings));
   // What the transcript and the manifest record about the voice: its settings, never its credentials.
@@ -106,13 +106,13 @@ describe("cloud voices (GH-49)", () => {
     expect(() => resolveSettings(undefined, { model: "x" })).toThrow("voice qwen3-tts-0.6b runs locally and takes no model (--model)");
   });
 
-  it("needs the key's variable set, passes it by name, and writes no key anywhere", () => {
+  it("needs the key's variable set, gives it to no container, and writes no key anywhere", () => {
     const settings = resolveSettings(undefined, { voice: "openai" });
     expect(() => credentialsFor(settings, {})).toThrow("voice openai needs OPENAI_API_KEY: set it in the environment");
     const secret = "sk-live-secret-value";
     expect(credentialsFor(settings, { OPENAI_API_KEY: secret })).toEqual(["OPENAI_API_KEY"]);
-    const args = runArgs(settings, ["OPENAI_API_KEY"]);
-    expect(args.slice(args.indexOf("-e"), args.indexOf("-e") + 2)).toEqual(["-e", "OPENAI_API_KEY"]);
+    const args = runArgs(settings);
+    expect(args).not.toContain("OPENAI_API_KEY");
     const dir = folder();
     writeConfig(dir, withSettings(config, settings));
     for (const written of [args.join(" "), readFileSync(join(dir, "flow-reel.json"), "utf8")]) expect(written).not.toContain(secret);
