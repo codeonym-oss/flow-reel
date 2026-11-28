@@ -67,7 +67,7 @@ npx flow-reel compose reels/settings.reel.ts --voice openai --model gpt-4o-mini-
 
 **Server**
 : `baseUrl` points a voice at another endpoint: a proxy, a regional host, or any OpenAI-compatible server. From
-  inside the container, `localhost` is the machine running the compose.
+  flow-reel itself calls the voice, outside the container, so `localhost` is your own computer.
 
 **Retries**
 : Rate limits (HTTP 429) and server errors are retried with backoff, honouring `Retry-After`. A rejected key fails
@@ -82,8 +82,10 @@ Claude isn't a voice: Anthropic has no speech API.
 
 ### Keys stay in the environment
 
-A cloud voice reads its key from an environment variable. The host checks it is set and passes it into the container
-by name, so its value is never written to the reel, the manifest, `flow-reel.json` or the command line.
+A cloud voice reads its key from an environment variable. The run's own process checks it is set and calls the voice
+with it; it keeps each answer in the run's folder, and the composer turns them into clips in a container that has no
+network and no key. A script never runs beside a key, and the key is never written to the reel, the manifest,
+`flow-reel.json` or a command line.
 `flow-reel.json` names the variable (`apiKeyEnv`), never the key: a file with `apiKey` in it is refused.
 
 ## Self-hosted voices

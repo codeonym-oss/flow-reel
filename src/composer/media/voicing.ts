@@ -1,39 +1,11 @@
 // Voices a script's comments through the voice port and records each clip's measured metadata. A comment the
 // previous reel already voiced the same way reuses its clip (the reel cache, GH-33 decision 002).
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
-import { basename, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, join } from "node:path";
+import { normalize, previousClips, sha256 } from "../clips.ts";
 import type { ClipRequest, Voice } from "../ports.ts";
-import { type Transcript, type TranscriptStep, validateTranscript } from "../schema/transcript.ts";
-
-const normalize = (comment: string | undefined) => (comment ?? "").replace(/\s+/g, " ").trim();
-const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
-
-/**
- * The previous reel's clips by normalized comment, when that reel was voiced with the same voice settings. Only a clip
- * whose bytes still match the hash its transcript recorded is offered; an unreadable reel offers none.
- */
-function previousClips(previous: string | undefined, voice: Voice["voice"]): Map<string, string> {
-  const clips = new Map<string, string>();
-  if (!previous) return clips;
-  let transcript: unknown;
-  try { transcript = JSON.parse(readFileSync(join(previous, "transcript.json"), "utf8")); } catch { return clips; }
-  if (validateTranscript(transcript).length) return clips;
-  const old = (transcript as Transcript).voice;
-  if (!old || (["adapter", "voice", "seed", "language"] as const).some((key) => old[key] !== voice[key])) return clips;
-  for (const step of (transcript as Transcript).steps) {
-    const text = normalize(step.comment);
-    if (!step.audio || !text || clips.has(text)) continue;
-    const file = resolve(previous, step.audio.file);
-    const inside = relative(previous, file);
-    if (!inside || inside.startsWith("..") || isAbsolute(inside)) continue;
-    let bytes: Buffer;
-    try { bytes = readFileSync(file); } catch { continue; }
-    if (sha256(bytes) === step.audio.sha256) clips.set(text, file);
-  }
-  return clips;
-}
+import type { TranscriptStep } from "../schema/transcript.ts";
 
 function clipMetadata(job: ClipRequest, audioDir: string) {
   try {

@@ -13,7 +13,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const record: ContainerRequest = { phase: "record", script: "admin/refund.reel.ts", brand: {}, integration: "playwright" };
 const phase = (request: ContainerRequest = record, engine: Partial<PhaseContainer["engine"]> = {}): PhaseContainer => ({
   engine: { command: "docker", kind: "docker", desktop: false, ...engine }, image: "image", name: "flow-reel-1", runDir: "/data/1",
-  out: "/data/1/out.tmp", request, credentials: ["OPENAI_API_KEY"], uid: 1000, gid: 1000 });
+  out: "/data/1/out.tmp", request, uid: 1000, gid: 1000 });
 const local: ContainerRequest = { phase: "voice", voice: resolveSettings(undefined).voice };
 const cloud: ContainerRequest = { phase: "voice", voice: resolveSettings({ voice: { adapter: "openai" } }).voice };
 
@@ -27,20 +27,21 @@ describe("containerArgs", () => {
     const mounts = (request: ContainerRequest) => containerArgs(phase(request)).filter((arg) => /:\//.test(arg) && !arg.startsWith("{"))
       .map((arg) => arg.slice(arg.indexOf(":") + 1));
     expect(mounts(record)).toEqual(["/scripts:ro", "/out"]);
-    expect(mounts(local)).toEqual(["/record:ro", "/previous:ro", "/out"]);
+    expect(mounts(local)).toEqual(["/record:ro", "/previous:ro", "/spoken:ro", "/out"]);
     expect(mounts({ phase: "render", brand: {} })).toEqual(["/scripts:ro", "/record:ro", "/voice:ro", "/plan:ro", "/out"]);
   });
 
-  it("gives the voice's container, and no other, the key, by name only (GH-33 decision 004)", () => {
-    for (const request of [record, { phase: "render", brand: {} } as const]) expect(containerArgs(phase(request))).not.toContain("OPENAI_API_KEY");
-    const args = containerArgs(phase(cloud));
-    expect(args.slice(args.indexOf("-e"), args.indexOf("-e") + 2)).toEqual(["-e", "OPENAI_API_KEY"]);
-    expect(args.indexOf("-e")).toBeLessThan(args.indexOf("image"));
+  it("gives no container a key: the run's process asks the voice (GH-112 decision 001)", () => {
+    for (const request of [record, cloud, local, { phase: "render", brand: {} } as const]) {
+      const args = containerArgs(phase(request));
+      expect(args).not.toContain("OPENAI_API_KEY");
+      expect(args).not.toContain("-e");
+    }
   });
 
   it("gives the network to the phases that need it", () => {
     const network = (request: ContainerRequest) => { const args = containerArgs(phase(request)); return args[args.indexOf("--network") + 1]; };
-    expect([record, cloud, local, { phase: "render", brand: {} } as const].map(network)).toEqual(["host", "host", "none", "none"]);
+    expect([record, cloud, local, { phase: "render", brand: {} } as const].map(network)).toEqual(["host", "none", "none", "none"]);
   });
 
   it("Docker Desktop: no host network; Chromium maps localhost to the host instead", () => {
