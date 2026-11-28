@@ -9,8 +9,9 @@ const SPEEDS = [0.5, 1, 1.5, 2];
 const SKIP_MS = 5000;
 
 /** One of the reel's files (GH-155 decision 001). */
-export const reelUrl = (workspace: string, name: string, path: string) =>
-  `/api/reel-file?workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}&path=${encodeURIComponent(path)}`;
+/** A reel's file; with `run`, the file of that version (GH-184). */
+export const reelUrl = (workspace: string, name: string, path: string, run?: string) =>
+  `/api/reel-file?workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}&path=${encodeURIComponent(path)}${run ? `&run=${encodeURIComponent(run)}` : ""}`;
 
 export function Replay({ workspace, name }: { workspace: string; name: string }) {
   const url = (path: string) => reelUrl(workspace, name, path);

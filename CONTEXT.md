@@ -200,6 +200,11 @@ The whole compiled result of one script: one folder holding the video, the trans
 the audio and the manifest.
 _Avoid:_ cassette, output, take.
 
+**Version**
+One of a reel's makings: a compose of its script that ended done, numbered in the order they started. The reel in the
+output folder is one of them; the others are read from their runs while their heavy files are kept.
+_Avoid:_ revision, take.
+
 **Manifest**
 The file in a reel that lists what the reel contains and how it was composed.
 
