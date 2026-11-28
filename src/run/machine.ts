@@ -1,6 +1,6 @@
 // A run as a state machine (epic GH-107 decision 031): `next` is the only thing that changes a run's state, and `todo` the
 // only thing that says what its driver does. Both are pure.
-import { type Kind, type Phase, phasesOf } from "./phases.ts";
+import { type Kind, type OtherKind, type Phase, phasesOf } from "./phases.ts";
 
 export const STATES = ["queued", "running", "held", "stopped", "failed", "done", "cancelled"] as const;
 export type State = typeof STATES[number];
@@ -11,7 +11,7 @@ export type Gate = { before: "phase"; phase: Phase } | { before: "step"; step: n
 /** What happens to a run, as its journal keeps it. */
 export type RunEvent =
   /** The run exists; a check says so, a compose says nothing (GH-168 decision 001). */
-  | { type: "created"; kind?: "check" }
+  | { type: "created"; kind?: OtherKind }
   /** It waits for its turn to do heavy work: a recording, a render or a local voice. */
   | { type: "waiting"; phase: Phase; behind?: string }
   | { type: "phase-started"; phase: Phase }
@@ -46,7 +46,7 @@ export type StopReason = "its process ended" | "nobody came";
 export interface RunState {
   state: State;
   /** A check; a compose says nothing. */
-  kind?: "check";
+  kind?: OtherKind;
   /** The phase being run. */
   phase?: Phase;
   /** The phases that are finished, in order. */
@@ -74,7 +74,7 @@ export const isEnded = ({ state }: Pick<RunState, "state">): boolean =>
 /** The phase after the ones that are finished. */
 export const nextPhase = ({ kind, finished }: Pick<RunState, "kind" | "finished">): Phase | undefined => phasesOf(kind)[finished.length];
 
-const kindOf = (kind: Kind | undefined): Pick<RunState, "kind"> => (kind === "check" ? { kind } : {});
+const kindOf = (kind: Kind | undefined): Pick<RunState, "kind"> => (kind && kind !== "compose" ? { kind } : {});
 
 export class IllegalEvent extends Error {
   constructor(run: RunState | undefined, event: RunEvent, why: string) {

@@ -149,10 +149,16 @@ The studio needs no account and no internet: its fonts and code come with flow-r
 
 ```sh
 npx flow-reel export reels/settings.reel.ts --md
+npx flow-reel export reels/settings.reel.ts --gif
 ```
 
-Writes a file made from the script's reel beside it in the output folder: `--md`, `settings.md`, the video and what
-is said, timed, with paths relative to the file. Exporting again replaces it. The reel itself is never changed.
+Writes a file made from the script's reel beside it in the output folder. Exporting again replaces it; the reel
+itself is never changed.
+
+- `--md`: `settings.md`, the video and what is said, timed, with paths relative to the file.
+- `--gif`: `settings.gif`, for a pull request: 800 px wide at 10 frames a second, narrower when needed to stay under
+  10 MB. It is made in the composer image by a run of its own, which takes its turn at heavy work: `--detach` returns
+  at once, and `runs`, `watch` and `cancel` work on it as on any run. A reel too long for 10 MB fails, saying so.
 
 ## `notes`
 

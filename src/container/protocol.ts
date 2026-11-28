@@ -11,7 +11,9 @@ export type ContainerRequest =
   /** The script's steps in the app, with no capture (GH-168 decision 002). */
   | { phase: "check"; script: string; brand: Brand; integration: string }
   | { phase: "voice"; voice: VoiceSettings }
-  | { phase: "render"; brand: Brand };
+  | { phase: "render"; brand: Brand }
+  /** A GIF of the reel the run copied (GH-187 decision 001). */
+  | { phase: "gif" };
 
 export type ContainerMessage = PhaseProgress
   /** The last message of a phase that didn't finish; the container's exit code isn't 0 either. */
@@ -23,7 +25,7 @@ export type ContainerMessage = PhaseProgress
 export type ContainerInput = "watch" | "unwatch";
 
 /** Where a container finds what its phase reads, and writes. Each is a mount, read-only except `out`. */
-export const MOUNTS = { scripts: "/scripts", previous: "/previous", record: "/record", voice: "/voice", plan: "/plan", out: "/out" } as const;
+export const MOUNTS = { scripts: "/scripts", previous: "/previous", record: "/record", voice: "/voice", plan: "/plan", reel: "/reel", out: "/out" } as const;
 export type Mount = keyof typeof MOUNTS;
 
 /** The mounts each phase gets, besides `out`. */
@@ -32,6 +34,7 @@ export const READS: Record<ContainerRequest["phase"], readonly Exclude<Mount, "o
   check: ["scripts"],
   voice: ["record", "previous"],
   render: ["scripts", "record", "voice", "plan"],
+  gif: ["reel"],
 };
 
 /** Cuts a stream's text into lines, whatever pieces it arrives in. Empty lines are left out. */

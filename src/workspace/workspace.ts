@@ -1,6 +1,6 @@
 // Finds the workspace a path belongs to, and names its scripts and reels (GH-108 decisions 001 to 003).
 import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { CONFIG_FILE, type Config, readConfig } from "./config.ts";
 
 export interface Workspace {
@@ -109,3 +109,6 @@ export function findScript(path: string): { workspace: Workspace; script: Worksp
 /** The folder of a script's reel: `<output>/<name>.reel`, or inside `outDir` when one compose sends it elsewhere. */
 export const reelFolder = (workspace: Workspace, script: WorkspaceScript, outDir?: string): string =>
   join(outDir === undefined ? workspace.outputDir : resolve(outDir), `${script.name}.reel`);
+
+/** Where an export of the reel in `reel` is written: beside it, as `<script>.<format>` (GH-183 decision 004). */
+export const exportFile = (reel: string, format: "md" | "gif"): string => join(dirname(reel), `${basename(reel, ".reel")}.${format}`);

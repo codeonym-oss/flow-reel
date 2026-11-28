@@ -1,5 +1,6 @@
 // A run's folder (GH-108 decisions 014 and 015): what was asked, the copy of the scripts folder it works on, and the clips
 // of the reel it replaces.
+import type { OtherKind } from "../run/phases.ts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { rename } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
@@ -35,7 +36,7 @@ export interface RunRequest {
   /** How it was started; runs made before GH-157 don't say. */
   from?: StartedFrom;
   /** A check; a compose says nothing (GH-168 decision 001). */
-  kind?: "check";
+  kind?: OtherKind;
   startedAt: string;
 }
 
@@ -74,7 +75,7 @@ export interface RunOrder {
   credentials: string[];
   flowReel: string;
   from: StartedFrom;
-  kind?: "check";
+  kind?: OtherKind;
 }
 
 /** Makes a run's folder, complete, and gives it the next number. */

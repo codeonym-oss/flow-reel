@@ -10,7 +10,7 @@ import { ENDINGS, type Ending, history, timeSpent } from "./runs.ts";
 import { going } from "./shell.ts";
 
 /** How many phases a run has: a check has one (GH-168). */
-const phases = (run: RunView) => (run.kind === "check" ? 1 : 5);
+const phases = (run: RunView) => (run.kind ? 1 : 5);
 const FROM: Record<NonNullable<RunView["from"]>, string> = { terminal: "terminal", studio: "studio", save: "on save", schedule: "schedule" };
 const DOING: Record<string, string> = { record: "Recording", voice: "Voicing", plan: "Planning", render: "Rendering", publish: "Publishing" };
 const midnight = () => { const day = new Date(); day.setHours(0, 0, 0, 0); return day.getTime(); };
@@ -87,7 +87,7 @@ function History({ runs, titles, many }: { runs: RunView[]; titles: Map<string, 
           {rows.map((run) => (
             <tr class="click" key={`${run.workspace}/${run.id}`} onClick={(event) => { if (!(event.target as Element).closest("a")) navigate(open(run)); }}>
               <td class="mono"><a href={open(run)}>{run.id}</a></td>
-              <td>{run.script}{run.kind === "check" && <span class="faint small"> · check</span>}{many && <div class="faint small">{titles.get(run.workspace)}</div>}</td>
+              <td>{run.script}{run.kind && <span class="faint small"> · {run.kind}</span>}{many && <div class="faint small">{titles.get(run.workspace)}</div>}</td>
               <td><span class={`st ${shown(run)}`}>{label(run)}{run.phase && run.state !== "done" ? ` · in ${run.phase}` : ""}</span>
                 {run.why && <div class={`clip ${run.state === "failed" ? "why" : "faint mono xs"}`} title={run.why}>{run.why.split("\n")[0]}</div>}
                 {run.lost && <div class="faint mono xs">can't go on: {run.lost}</div>}</td>

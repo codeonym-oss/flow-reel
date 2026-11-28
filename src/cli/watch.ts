@@ -6,6 +6,7 @@ import { follow } from "../host/owner.ts";
 import { whatNext } from "../host/resume.ts";
 import { type Run, logFile } from "../host/run-folder.ts";
 import { type RunState, isEnded, next } from "../run/machine.ts";
+import { exportFile } from "../workspace/workspace.ts";
 import { type Command, EXIT, parse } from "./command.ts";
 import { jsonView, liveView, plainView, silentView } from "./progress.ts";
 import { latestRun } from "./find.ts";
@@ -19,15 +20,18 @@ const here = (path: string) => slashes(relative(process.cwd(), path)) || path;
 export const composeAgain = ({ request: { workspace, scripts, script } }: Run): string =>
   `\`flow-reel compose ${here(join(workspace.root, scripts, script.path))}\``;
 
-/** The command that checks a run's script again. */
-const checkAgain = ({ request: { workspace, scripts, script } }: Run): string =>
-  `\`flow-reel check ${here(join(workspace.root, scripts, script.path))}\``;
+/** The command that does a check or a gif's work again. */
+const again = ({ request: { workspace, scripts, script, kind } }: Run): string =>
+  kind === "gif" ? `\`flow-reel export ${here(join(workspace.root, scripts, script.path))} --gif\` makes it again`
+    : `\`flow-reel check ${here(join(workspace.root, scripts, script.path))}\` checks it again`;
+
+const DOING = { compose: "composing", check: "checking", gif: "making a GIF of" } as const;
 
 /** Says that a run goes on by itself. */
 export function announce(id: string, run: Run, json?: boolean): number {
   const { script } = run.request;
   if (json) console.log(JSON.stringify({ run: id, script: script.name, state: "running" }));
-  else console.log(`${id} is ${run.request.kind === "check" ? "checking" : "composing"} ${script.name}: \`flow-reel watch ${run.number}\` shows it, \`flow-reel cancel ${run.number}\` ends it`);
+  else console.log(`${id} is ${DOING[run.request.kind ?? "compose"]} ${script.name}: \`flow-reel watch ${run.number}\` shows it, \`flow-reel cancel ${run.number}\` ends it`);
   return EXIT.ok;
 }
 
@@ -35,13 +39,14 @@ export function announce(id: string, run: Run, json?: boolean): number {
 export async function ending(id: string, run: Run, end: RunState): Promise<string> {
   const { reel } = run.request;
   if (end.state === "done" && run.request.kind === "check") return `checked ${run.request.script.name}: every step worked in the app`;
+  if (end.state === "done" && run.request.kind === "gif") return `made ${here(exportFile(reel, "gif"))}`;
   if (end.state === "done") {
     const { path, newer } = end.reel!;
     return newer === undefined ? `composed ${here(path)}` : `composed ${path}; ${here(reel)} is the reel of a newer run, ${newer}`;
   }
   if (end.state === "cancelled") return `${id} is cancelled`;
   const next = await whatNext(run, end);
-  const advice = run.request.kind === "check" ? (end.state === "failed" ? `${checkAgain(run)} checks it again` : undefined) : next && ("resume" in next ? `\`flow-reel resume ${run.number}\` goes on from its ${next.resume} phase`
+  const advice = run.request.kind ? (end.state === "failed" ? again(run) : undefined) : next && ("resume" in next ? `\`flow-reel resume ${run.number}\` goes on from its ${next.resume} phase`
     : `It can't go on (${next.lost}): ${composeAgain(run)} starts a new run`);
   return [`${id} ${end.state}: ${end.ended!.message}`, `The log is ${logFile(run.dir)}`, ...(advice ? [advice] : [])].join("\n");
 }

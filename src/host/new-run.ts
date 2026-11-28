@@ -2,6 +2,7 @@
 // Run button does. The run's own process does the rest (epic GH-107 decision 023).
 import { type Settings, type SettingsFlags, credentialsFor, resolveSettings } from "../settings.ts";
 import { type RunState } from "../run/machine.ts";
+import type { OtherKind } from "../run/phases.ts";
 import { type Workspace, findScript, findWorkspace, reelFolder } from "../workspace/workspace.ts";
 import { localSlug, rememberWorkspace } from "./data.ts";
 import { detectEngine, ensureImage, packageVersion, targetFor } from "./engine.ts";
@@ -20,8 +21,8 @@ export interface ComposeAsk {
   env?: NodeJS.ProcessEnv;
   say: (message: string) => void;
   from: StartedFrom;
-  /** A check of the script's steps instead of a compose (GH-168). */
-  kind?: "check";
+  /** A check of the script's steps (GH-168), or a GIF of its reel (GH-187), instead of a compose. */
+  kind?: OtherKind;
 }
 
 export interface Started { id: string; run: Run; workspace: Workspace; settings: Settings }
@@ -31,8 +32,8 @@ export async function startCompose(data: string, { path, out, sound = true, flag
   const { workspace, script } = findScript(path);
   const known = rememberWorkspace(data, workspace);
   const settings = resolveSettings(workspace.config, flags);
-  // A check speaks nothing, so it needs no key.
-  const credentials = kind === "check" ? [] : credentialsFor(settings, env);
+  // Only a compose speaks, so only it needs a key.
+  const credentials = kind ? [] : credentialsFor(settings, env);
   const version = packageVersion();
   const engine = detectEngine();
   const image = await ensureImage(engine, version, targetFor(settings.voice.adapter), say);

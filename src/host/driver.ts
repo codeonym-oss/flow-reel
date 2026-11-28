@@ -42,8 +42,8 @@ export function drive(run: Run, work: Work): Driver {
   const cancelled = new AbortController();
   const { limits } = run.request;
   let wake = () => {};
-  // A check publishes nothing, so it ends with no reel.
-  let reel: Published | undefined = run.request.kind === "check" ? undefined : { reel: run.request.reel };
+  // Only a compose publishes a reel; another kind ends with none.
+  let reel: Published | undefined = run.request.kind ? undefined : { reel: run.request.reel };
   const append = (event: RunEvent) => {
     const entry = journal.append(event);
     work.added?.(entry, journal.state);

@@ -12,7 +12,7 @@ export interface View {
   end(): void;
 }
 
-const DOING: Record<Phase, string> = { record: "recording", voice: "voicing", plan: "planning", render: "rendering", publish: "publishing", check: "checking" };
+const DOING: Record<Phase, string> = { record: "recording", voice: "voicing", plan: "planning", render: "rendering", publish: "publishing", check: "checking", gif: "making the GIF" };
 
 /** What an entry says to a person, or undefined when it says nothing. */
 export function lineFor(entry: Entry): string | undefined {

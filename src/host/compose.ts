@@ -1,18 +1,20 @@
-// Runs a run's phases. Recording, checking, voicing and rendering happen in containers; planning and publishing in this process.
+// Runs a run's phases. Recording, checking, voicing, rendering and making a GIF happen in containers; planning and publishing in
+// this process.
 import { randomUUID } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { constants, copyFileSync, existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { planReel } from "../composer/phases/plan.ts";
-import { PLAN_FILE } from "../composer/schema/files.ts";
+import { GIF_FILE, PLAN_FILE } from "../composer/schema/files.ts";
 import type { ContainerRequest } from "../container/protocol.ts";
 import type { Phase } from "../run/phases.ts";
 import { type PhaseHooks, runContainer } from "./container.ts";
 import type { Published } from "./driver.ts";
 import type { Engine } from "./engine.ts";
 import { publishReel } from "./publish.ts";
-import { buildReel, readCues, readVoiced } from "./reel.ts";
-import { makeResult } from "./results.ts";
+import { buildReel, readCues, readVoiced, reelDir } from "./reel.ts";
+import { makeResult, resultDir } from "./results.ts";
 import type { Run } from "./run-folder.ts";
+import { exportFile } from "../workspace/workspace.ts";
 
 export interface Composing {
   run: Run;
@@ -20,7 +22,7 @@ export interface Composing {
   image: string;
 }
 
-const containerRequest = ({ request }: Run, phase: ContainerRequest["phase"]): ContainerRequest => {
+const containerRequest = ({ request }: Run, phase: Exclude<ContainerRequest["phase"], "gif">): ContainerRequest => {
   const { script, settings, brand } = request;
   if (phase === "record" || phase === "check") return { phase, script: script.path, brand, integration: settings.integration };
   return phase === "voice" ? { phase, voice: settings.voice } : { phase, brand };
@@ -41,5 +43,18 @@ export async function runPhase(phase: Phase, { run, engine, image }: Composing, 
       });
     case "publish":
       return publishReel(run, await buildReel(dir, request.flowReel), hooks.signal);
+    case "gif": {
+      // The run works on a copy of the reel's video, so a compose meanwhile doesn't change it (GH-187 decision 001).
+      const video = join(request.reel, "video.mp4");
+      if (!existsSync(video)) throw new Error(`${request.script.name} has no reel to make a GIF of`);
+      mkdirSync(reelDir(dir), { recursive: true });
+      copyFileSync(video, join(reelDir(dir), "video.mp4"), constants.COPYFILE_FICLONE);
+      await makeResult(dir, phase, (out) => runContainer({ engine, image, name: `flow-reel-${phase}-${randomUUID()}`, runDir: dir, out,
+        request: { phase }, credentials: [], uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000 }, hooks));
+      const file = exportFile(request.reel, "gif");
+      copyFileSync(join(resultDir(dir, phase), GIF_FILE), `${file}.tmp`);
+      renameSync(`${file}.tmp`, file);
+      return;
+    }
   }
 }
