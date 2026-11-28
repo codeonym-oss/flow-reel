@@ -184,6 +184,30 @@ it("takes turns with another run at heavy work (GH-119)", async () => {
   for (const [i, { from }] of work.entries()) expect(i === 0 || from >= work[i - 1].to).toBe(true);
 }, 300_000);
 
+describe("a GIF of a reel (GH-187)", () => {
+  it("is made in the image by a run of its own, beside the reel and under 10 MB, and leaves the reel as it was", async () => {
+    const project = workspace("gif", SPOKEN);
+    const script = join(project.scripts, "demo.reel.ts");
+    const none = await cli(project, "export", script, "--gif");
+    expect(none.status).toBe(1);
+    expect(none.stderr).toContain("demo has no reel to make a GIF of");
+    const composed = await cli(project, "compose", script);
+    expect(composed.status, composed.stderr).toBe(0);
+    const { status, stderr } = await cli(project, "export", script, "--gif");
+    expect(status, stderr).toBe(0);
+    expect(stderr).toContain("making the GIF");
+    const made = join(project.root, /made (\S+\.gif)/.exec(stderr)![1]!);
+    const gif = readFileSync(made);
+    expect(gif.subarray(0, 6).toString()).toBe("GIF89a");
+    expect(gif.length).toBeLessThanOrEqual(10 * 1024 * 1024);
+    expect(gif.readUInt16LE(6)).toBe(800);
+    const reel = made.replace(/\.gif$/, ".reel");
+    expect(readdirSync(reel)).not.toContain("demo.gif");
+    expect((await cli(project, "verify", reel)).status).toBe(0);
+    expect((await cli(project, "runs", "--json")).stdout).toContain('"state":"done"');
+  }, 300_000);
+});
+
 describe("a check (GH-168)", () => {
   it("replays the steps in the app and ends done, with nothing voiced or published", async () => {
     const project = workspace("check-works", SPOKEN);

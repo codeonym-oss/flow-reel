@@ -1,5 +1,6 @@
 // A run's journal as a file (epic GH-107 decision 031): one writer appends to it, and it is the run. Anyone may read it
 // meanwhile.
+import type { OtherKind } from "../run/phases.ts";
 import { closeSync, constants, fstatSync, fsyncSync, ftruncateSync, openSync, readSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { type Entry, entry, line, readEntries, replay } from "../run/journal.ts";
@@ -51,7 +52,7 @@ export interface Journal {
  * Opens a run's journal to write it; only the run's owner may. A journal that isn't there is started, and a line that was
  * cut short is removed.
  */
-export function openJournal(runDir: string, now: () => Date = () => new Date(), kind?: "check"): Journal {
+export function openJournal(runDir: string, now: () => Date = () => new Date(), kind?: OtherKind): Journal {
   const text = readText(runDir) ?? "";
   const { entries, length } = readEntries(text);
   let state = replay(entries);

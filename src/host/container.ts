@@ -24,9 +24,9 @@ export interface PhaseContainer {
   gid: number;
 }
 
-/** Rendering needs no network; recording needs the app's, and speaking a cloud voice's provider. */
+/** Rendering and making a GIF need no network; recording needs the app's, and speaking a cloud voice's provider. */
 const offline = (request: ContainerRequest) =>
-  request.phase === "render" || (request.phase === "voice" && !KNOWN.voices[request.voice.adapter].cloud);
+  request.phase === "render" || request.phase === "gif" || (request.phase === "voice" && !KNOWN.voices[request.voice.adapter].cloud);
 
 export function containerArgs({ engine, image, name, runDir, out, request, credentials, uid, gid }: PhaseContainer): string[] {
   return [

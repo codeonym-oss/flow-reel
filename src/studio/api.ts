@@ -52,8 +52,8 @@ export interface LiveRun {
   voice: string;
   /** The flow-reel that started it. */
   flowReel: string;
-  /** A check (GH-168); a compose says nothing. */
-  kind?: "check";
+  /** A check (GH-168) or a gif (GH-187); a compose says nothing. */
+  kind?: "check" | "gif";
   /** A failed check the person said is a bug in the app (GH-171): its reel is still right. */
   appBug?: true;
 }
@@ -89,8 +89,8 @@ export interface RunView {
   bytes: number;
   /** How it was started (GH-157 decision 001). */
   from?: "terminal" | "studio" | "save" | "schedule";
-  /** A check (GH-168); a compose says nothing. */
-  kind?: "check";
+  /** A check (GH-168) or a gif (GH-187); a compose says nothing. */
+  kind?: "check" | "gif";
   /** A failed check the person said is a bug in the app (GH-171): its reel is still right. */
   appBug?: true;
 }
@@ -198,7 +198,7 @@ export interface OpenScript { path: string }
 export interface OpenedScript { workspace: string; slug: string; name: string }
 
 /** `POST /api/runs`: run a script, as `flow-reel compose --detach`. */
-export interface StartRun { workspace: string; name: string; kind?: "check" }
+export interface StartRun { workspace: string; name: string; kind?: "check" | "gif" }
 export interface StartedRun { id: string }
 
 /** `POST /api/on-save`: turn Run again on save on or off for a script. */
@@ -275,8 +275,9 @@ export interface NoteView {
 export interface NotesView { notes: NoteView[]; version?: number; request?: string }
 
 /** `GET /api/exports?workspace=&name=` (GH-186): the reel's folder, and the exports written beside it; `older` when
- * the reel was made again since. `POST /api/exports` takes `{workspace, name, format}` and answers the same. */
-export interface ExportsView { folder: string; files: { format: "md"; path: string; at: string; older?: true }[] }
+ * the reel was made again since; `making`, the gif run going on (GH-187). `POST /api/exports` takes
+ * `{workspace, name, format: "md"}` and answers the same; a GIF is made by a run, `POST /api/runs` with `kind: "gif"`. */
+export interface ExportsView { folder: string; files: { format: "md" | "gif"; path: string; at: string; bytes: number; older?: true }[]; making?: string }
 
 /** `GET /api/reel/check?workspace=&name=`: the reel's files against its manifest, as `flow-reel verify` (GH-155 decision 003). */
 export interface ReelCheck { errors: string[]; differences: string[] }

@@ -1,4 +1,5 @@
 // A run in a throwaway data folder, for the tests of what drives and watches one.
+import type { OtherKind } from "../../src/run/phases.ts";
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -35,7 +36,7 @@ export function project(): string {
   return root;
 }
 
-export function startRun(data: string, root = project(), kind?: "check"): Promise<Run> {
+export function startRun(data: string, root = project(), kind?: OtherKind): Promise<Run> {
   const found = findScript(join(root, "reels/a.reel.ts"));
   return createRun(data, { ...found, settings: resolveSettings(undefined), sound: true, reel: reelFolder(found.workspace, found.script),
     credentials: [], flowReel: "0.8.0", from: "terminal", ...(kind ? { kind } : {}) });

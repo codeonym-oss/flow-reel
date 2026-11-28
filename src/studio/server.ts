@@ -24,7 +24,8 @@ import { failedPage } from "../host/results.ts";
 import { scheduleChecks } from "./schedule.ts";
 import { compare, versions } from "./versions.ts";
 import { addNote, notesOf, resolveNote } from "./notes.ts";
-import { exportMarkdown, exportsOf } from "./exports.ts";
+import { exportFileOf, exportMarkdown, exportsOf } from "./exports.ts";
+import type { OtherKind } from "../run/phases.ts";
 import { scoreOf, stepPicture } from "../host/score.ts";
 import { type FoundRun, findRun, followRun, liveRun, logTail } from "./live.ts";
 import { OnSave } from "./on-save.ts";
@@ -39,6 +40,7 @@ const TYPES: Record<string, string> = {
 
 const REEL_TYPES: Record<string, string> = {
   ".mp4": "video/mp4", ".wav": "audio/wav", ".vtt": "text/vtt; charset=utf-8", ".srt": "text/plain; charset=utf-8", ".json": "application/json",
+  ".gif": "image/gif", ".md": "text/markdown; charset=utf-8",
 };
 
 /** Every response says: nothing from another site, and no framing by one. */
@@ -64,7 +66,7 @@ export interface StudioOptions {
   /** flow-reel's data folder on this computer. */
   data: string;
   /** Starts a run of a script file; `compose --detach`'s way unless a test gives another. */
-  start?: (data: string, file: string, from: StartedFrom, kind?: "check") => Promise<StartedRun>;
+  start?: (data: string, file: string, from: StartedFrom, kind?: OtherKind) => Promise<StartedRun>;
   /** Lets an ended run go on; `resume --detach`'s way unless a test gives another. */
   resume?: (found: FoundRun, state: RunState) => Promise<void>;
   version: string;
@@ -105,7 +107,7 @@ const text = (value: unknown, name: string): string => {
 };
 
 interface Context {
-  data: string; version: string; onSave: OnSave; start: (file: string, kind?: "check") => Promise<StartedRun>;
+  data: string; version: string; onSave: OnSave; start: (file: string, kind?: OtherKind) => Promise<StartedRun>;
   resume: (found: FoundRun, state: RunState) => Promise<void>;
 }
 
@@ -141,7 +143,7 @@ function watchRun(found: FoundRun, connection: Connection, say: (message: Server
   });
 }
 
-const startDetached = async (data: string, file: string, from: StartedFrom, kind?: "check"): Promise<StartedRun> =>
+const startDetached = async (data: string, file: string, from: StartedFrom, kind?: OtherKind): Promise<StartedRun> =>
   ({ id: (await startCompose(data, { path: file, say: () => {}, from, ...(kind ? { kind } : {}) })).id });
 
 /** Whether the newest run of a script file is going on. */
@@ -187,7 +189,7 @@ async function api(request: IncomingMessage, url: URL, { data, version, onSave, 
       const { workspace } = workspaceOf(data, text(asked?.workspace, "workspace"));
       const { file } = scriptOf(workspace, text(asked?.name, "name"));
       if (going(data, file)) throw new Refused(409, "a run of this script is going on: watch it, or cancel it first");
-      if (asked?.kind !== undefined && asked.kind !== "check") throw new Refused(400, "kind is \"check\" or nothing");
+      if (asked?.kind !== undefined && asked.kind !== "check" && asked.kind !== "gif") throw new Refused(400, "kind is \"check\", \"gif\" or nothing");
       try { return await start(file, asked?.kind); } catch (error) { throw new Refused(400, (error as Error).message); }
     }
     case "POST /api/on-save": {
@@ -302,7 +304,7 @@ export async function startStudio({ port, key, web, data, version, start = start
     const url = new URL(request.url ?? "/", "http://studio");
     const { pathname } = url;
     // A step's picture and a reel's files are the API's answers that aren't JSON (GH-139 decision 003, GH-155 decision 001).
-    if ((pathname === "/api/step-picture" || pathname === "/api/failed-picture" || pathname === "/api/reel-file") && request.method === "GET") {
+    if ((pathname === "/api/step-picture" || pathname === "/api/failed-picture" || pathname === "/api/reel-file" || pathname === "/api/export-file") && request.method === "GET") {
       try {
         if (pathname === "/api/failed-picture") {
           const failed = failedPage(findRun(data, text(url.searchParams.get("run"), "run")).run.dir);
@@ -312,6 +314,10 @@ export async function startStudio({ port, key, web, data, version, start = start
           const file = stepPicture(findRun(data, text(url.searchParams.get("run"), "run")).run.dir, Number(url.searchParams.get("step")));
           if (!file) throw new Refused(404, `step ${url.searchParams.get("step")} has no picture`);
           sendFile(request, response, file, "image/jpeg");
+        } else if (pathname === "/api/export-file") {
+          const file = exportFileOf(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"),
+            text(url.searchParams.get("format"), "format"));
+          sendFile(request, response, file, REEL_TYPES[extname(file)]!);
         } else {
           const file = reelFileOf(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"),
             text(url.searchParams.get("path"), "path"), url.searchParams.get("run") || undefined);

@@ -13,8 +13,8 @@ export type Next =
 /** Undefined for a run that hasn't ended, is done, or was cancelled: there is nothing to go on with. */
 export async function whatNext(run: Run, state: RunState, check: "sizes" | "contents" = "sizes"): Promise<Next | undefined> {
   if (state.state !== "stopped" && state.state !== "failed") return undefined;
-  // A check keeps nothing worth going on from: it checks again.
-  if (state.kind === "check") return { resume: "check" };
+  // A check or a gif keeps nothing worth going on from: it does its one phase again.
+  if (state.kind) return { resume: state.kind };
   for (const phase of RESULTS.filter((one) => (PHASES as readonly Phase[]).includes(one))) {
     const problem = await resultProblem(run.dir, phase, check);
     // Nothing else repeats what the script did (decision 006).

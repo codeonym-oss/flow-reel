@@ -14,3 +14,4 @@ export const stepPictureFile = (index: number): string => `${String(index).padSt
 export const FAILED_DIR = "failed";
 export const FAILED_FILE = "failed.json";
 export const FAILED_PICTURE = "page.jpg";
+export const GIF_FILE = "reel.gif";

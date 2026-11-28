@@ -9,6 +9,16 @@ const created: RunEvent = { type: "created" };
 const recording: RunEvent[] = [created, { type: "phase-started", phase: "record" }];
 const done: RunEvent = { type: "done", reel: "/out/a.reel" };
 
+describe("a gif (GH-187)", () => {
+  const making: RunEvent = { type: "created", kind: "gif" };
+  it("has one phase, gif, is done with no reel, and does it again once it fails", () => {
+    expect(todo(run(making))).toEqual({ do: "phase", phase: "gif" });
+    expect(run(making, ...through("gif"), { type: "done" })).toEqual({ state: "done", kind: "gif", finished: ["gif"], holding: false, cancelling: false });
+    const failed = run(making, { type: "phase-started", phase: "gif" }, { type: "failed", phase: "gif", message: "too long" });
+    expect(next(failed, { type: "resumed" })).toMatchObject({ state: "queued", kind: "gif", finished: [] });
+  });
+});
+
 describe("a check (GH-168)", () => {
   const checking: RunEvent = { type: "created", kind: "check" };
   it("has one phase, check, and is done with no reel", () => {

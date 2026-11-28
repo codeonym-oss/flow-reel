@@ -18,7 +18,7 @@ describe("exports", () => {
     writeReel(reel, ["Open it.", undefined, "Save."], 61_000);
     expect(exportMarkdown(data, ID, "a")).toEqual({ file: join(root, "reels/out/a.md"), path: "reels/out/a.md" });
     expect(readFileSync(join(root, "reels/out/a.md"), "utf8")).toContain("- **0:02** Save.\n");
-    expect(exportsOf(data, ID, "a")).toEqual({ folder: reel, files: [{ format: "md", path: "reels/out/a.md", at: expect.any(String) }] });
+    expect(exportsOf(data, ID, "a")).toEqual({ folder: reel, files: [{ format: "md", path: "reels/out/a.md", at: expect.any(String), bytes: expect.any(Number) }] });
     const later = new Date(Date.now() + 60_000);
     utimesSync(join(reel, "manifest.json"), later, later);
     expect(exportsOf(data, ID, "a").files[0]).toMatchObject({ older: true });

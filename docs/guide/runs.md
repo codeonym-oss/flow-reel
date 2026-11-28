@@ -77,6 +77,12 @@ closed is not caught up: Reels' "Check all now" does it.
 }
 ```
 
+## A GIF of a reel
+
+`flow-reel export <script> --gif` is a run too, of one phase: it makes a GIF of the reel in the composer image and
+writes it beside the reel. It takes its turn like a render, is limited by `limits.render`, and keeps its files for as
+many runs as `keepRuns` says, apart from the composes and checks. See [Share a reel](reels.md#share-a-reel).
+
 ## Several runs at once
 
 A recording, a render and the local voice each need most of a computer, so runs take turns at them, in the order they

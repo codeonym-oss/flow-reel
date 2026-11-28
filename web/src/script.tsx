@@ -179,10 +179,20 @@ function Files({ workspace, name, toast }: { workspace: string; name: string; to
 function Share({ workspace, name, toast }: { workspace: string; name: string; toast: (text: string) => void }) {
   const [shared, setShared] = useState<ExportsView>();
   const [busy, setBusy] = useState(false);
+  const load = () => fetch(`/api/exports?workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}`)
+    .then((response) => response.json() as Promise<ExportsView>).then(setShared, () => toast("The studio doesn't answer."));
+  useEffect(() => { void load(); }, [workspace, name]);
+  // While its run makes the GIF, look again until it is done.
   useEffect(() => {
-    fetch(`/api/exports?workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}`)
-      .then((response) => response.json() as Promise<ExportsView>).then(setShared, () => toast("The studio doesn't answer."));
-  }, [workspace, name]);
+    if (!shared?.making) return;
+    const timer = setInterval(() => void load(), 2000);
+    return () => clearInterval(timer);
+  }, [shared?.making]);
+  const makeGif = async () => {
+    try { const { id } = await send<StartedRun>("/api/runs", { workspace, name, kind: "gif" }); setShared((now) => now && { ...now, making: id }); }
+    catch (error) { toast((error as Error).message); }
+  };
+  const gif = shared?.files.find(({ format }) => format === "gif");
   const write = async () => {
     setBusy(true);
     try { const now = await send<ExportsView>("/api/exports", { workspace, name, format: "md" }); setShared(now); toast(`Wrote ${now.files[0]?.path}`); }
@@ -205,11 +215,19 @@ function Share({ workspace, name, toast }: { workspace: string; name: string; to
           : `The video and what is said, timed, written beside the reel as ${name}.md`}</span></div>
         {md && <button class="btn sm" onClick={() => copy(md.path, `Copied ${md.path}`)}>Copy its path</button>}
         <button class="btn sm primary" disabled={busy} onClick={write}>{md ? "Write again" : "Write it"}</button></div>
+      <div class="share-row"><div class="what"><b>GIF for a pull request</b>
+        <span class="faint small">{shared?.making ? <>Making it: <a href={`/run/${shared.making}`}>{shared.making}</a></>
+          : gif ? <>{gif.path}, {megabytes(gif.bytes)}{gif.older && <span class="older"> · older than the reel</span>}</>
+          : `${name}.gif beside the reel, at most 10 MB, made in the composer image`}</span></div>
+        {gif && !shared?.making && <a class="btn sm" href={`/api/export-file?workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}&format=gif`} download={`${name}.gif`}>Download</a>}
+        <button class="btn sm primary" disabled={!shared || !!shared.making} onClick={makeGif}>{gif ? "Make it again" : "Make it"}</button></div>
       <div class="share-row"><div class="what"><b>The reel's folder</b><span class="faint small mono">{shared?.folder}</span></div>
         <button class="btn sm" disabled={!shared} onClick={() => shared && copy(shared.folder, "Copied the folder's path")}>Copy its path</button></div>
     </div>
   );
 }
+
+const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 /** Notes at moments of the reel, on its timeline, resolved when done and handed to the agent (GH-185). */
 function Notes({ workspace, name, toast }: { workspace: string; name: string; toast: (text: string) => void }) {

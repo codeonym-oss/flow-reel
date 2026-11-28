@@ -69,7 +69,9 @@ removed stays listed and can't be opened.
 A reel's Share tab in the studio downloads its video (MP4) and captions (VTT, SRT) as they are, copies its folder's
 path, and writes Markdown for the docs beside it: `reels/out/settings.md` holds the video with its captions and what is
 said, timed, and links to the reel's files relative to itself. `flow-reel export <script> --md` writes the same file (`--json`: `format`, `path`).
-The tab says when the Markdown is older than the reel; write it again then.
+"GIF for a pull request" makes `reels/out/settings.gif` the same way as `flow-reel export <script> --gif`: in the
+composer image, by a run of its own that the tab links to. The tab says when the Markdown or the GIF is older than the
+reel; make it again then.
 
 ## Notes on a reel
 

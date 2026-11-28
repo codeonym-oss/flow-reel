@@ -7,6 +7,7 @@ import { type Pictures, startPictures } from "../composer/media/pictures.ts";
 import { check } from "../composer/phases/check.ts";
 import { record } from "../composer/phases/record.ts";
 import { render } from "../composer/phases/render.ts";
+import { makeGif } from "../composer/media/gif.ts";
 import { voice } from "../composer/phases/voice.ts";
 import type { Integration, Voice } from "../composer/ports.ts";
 import { readJson } from "../composer/schema/read.ts";
@@ -44,6 +45,8 @@ async function run(request: ContainerRequest): Promise<void> {
     case "render":
       return render({ plan: readJson<Plan>(join(MOUNTS.plan, PLAN_FILE), validatePlan), capture: join(MOUNTS.record, CAPTURE_FILE),
         audioRoot: MOUNTS.voice, scriptsDir: MOUNTS.scripts, brand: request.brand, out: MOUNTS.out }, chromiumPainter, report);
+    case "gif":
+      return makeGif(join(MOUNTS.reel, "video.mp4"), MOUNTS.out);
   }
 }
 

@@ -17,9 +17,10 @@ export const DEFAULT_KEEP_RUNS = 5;
 
 const DOING: Record<LimitedPhase, string> = { record: "recording", voice: "voicing", render: "rendering" };
 
-/** The limit a phase keeps: a check replays the script as a recording does, so it keeps the recording's (GH-168 decision 002). */
+/** The limit a phase keeps: a check replays the script as a recording does, so it keeps the recording's (GH-168 decision
+ * 002); a gif works on the video as a render does, so it keeps the render's. */
 export const limitedAs = (phase: Phase): LimitedPhase | undefined =>
-  phase === "check" ? "record" : (LIMITED as readonly Phase[]).includes(phase) ? phase as LimitedPhase : undefined;
+  phase === "check" ? "record" : phase === "gif" ? "render" : (LIMITED as readonly Phase[]).includes(phase) ? phase as LimitedPhase : undefined;
 
 export const limitMs = (limits: Limits, phase: Phase): number | undefined => {
   const as = limitedAs(phase);
@@ -28,5 +29,5 @@ export const limitMs = (limits: Limits, phase: Phase): number | undefined => {
 
 export const overLimit = (limits: Limits, phase: Phase): string => {
   const as = limitedAs(phase)!;
-  return `${phase === "check" ? "checking" : DOING[as]} took longer than its limit of ${limits[as]} minutes (limits.${as} in flow-reel.json)`;
+  return `${phase === "check" ? "checking" : phase === "gif" ? "making the GIF" : DOING[as]} took longer than its limit of ${limits[as]} minutes (limits.${as} in flow-reel.json)`;
 };

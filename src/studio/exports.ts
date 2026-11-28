@@ -1,8 +1,12 @@
 // Exports (GH-186, story decision 004): files made from a reel, written beside it in the output folder as
 // `<script>.<format>`, never inside it. Markdown for the docs: the video and what is said, timed.
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join, posix, relative } from "node:path";
+import { basename, join, posix, relative } from "node:path";
+import { exportFile as fileOf } from "../workspace/workspace.ts";
+import { localSlug } from "../host/data.ts";
 import { slashes, writeDurable } from "../host/files.ts";
+import { trackedRuns } from "../host/tracker.ts";
+import { isEnded } from "../run/machine.ts";
 import type { ExportsView } from "./api.ts";
 import { reelFolderOf, scriptOf, workspaceOf } from "./scripts.ts";
 import { Refused } from "./workspaces.ts";
@@ -24,8 +28,6 @@ export function markdown(name: string, script: string, reel: string, transcript:
     ...(said.length ? ["", "## What is said", "", ...said] : []), ""].join("\n");
 }
 
-const fileOf = (dir: string, format: string) => join(dirname(dir), `${basename(dir, ".reel")}.${format}`);
-
 /** Writes the reel's Markdown beside it (decision 004). */
 export function exportMarkdown(data: string, id: string, name: string): { file: string; path: string } {
   const { workspace } = workspaceOf(data, id);
@@ -38,14 +40,23 @@ export function exportMarkdown(data: string, id: string, name: string): { file: 
   return { file, path: slashes(relative(workspace.root, file)) };
 }
 
+/** An export's file, to download: `GET /api/export-file?workspace=&name=&format=md|gif`. */
+export function exportFileOf(data: string, id: string, name: string, format: string): string {
+  if (format !== "md" && format !== "gif") throw new Refused(400, "format is md or gif");
+  const file = fileOf(reelFolderOf(data, id, name).dir, format);
+  if (!existsSync(file)) throw new Refused(404, `${name} has no ${format} export`);
+  return file;
+}
+
 /** The reel's folder and its exports, each saying whether the reel changed since it was written. */
 export function exportsOf(data: string, id: string, name: string): ExportsView {
-  const { workspace } = workspaceOf(data, id);
+  const { known, workspace } = workspaceOf(data, id);
   const { dir } = reelFolderOf(data, id, name);
   const made = existsSync(join(dir, "manifest.json")) ? statSync(join(dir, "manifest.json")).mtimeMs : 0;
-  const files = (["md"] as const).filter((format) => existsSync(fileOf(dir, format))).map((format) => {
-    const at = statSync(fileOf(dir, format)).mtimeMs;
-    return { format, path: slashes(relative(workspace.root, fileOf(dir, format))), at: new Date(at).toISOString(), ...(at < made ? { older: true as const } : {}) };
+  const files = (["md", "gif"] as const).filter((format) => existsSync(fileOf(dir, format))).map((format) => {
+    const { mtimeMs: at, size: bytes } = statSync(fileOf(dir, format));
+    return { format, path: slashes(relative(workspace.root, fileOf(dir, format))), at: new Date(at).toISOString(), bytes, ...(at < made ? { older: true as const } : {}) };
   });
-  return { folder: dir, files };
+  const making = trackedRuns(data, id).find((run) => run.script === name && run.state.kind === "gif" && !isEnded(run.state));
+  return { folder: dir, files, ...(making ? { making: `${localSlug(known)}/${making.number}` } : {}) };
 }
