@@ -6,10 +6,11 @@ import { check } from "./check.ts";
 import { compose } from "./compose.ts";
 import { init } from "./init.ts";
 import { logs } from "./logs.ts";
+import { notes } from "./notes.ts";
 import { resume } from "./resume.ts";
 import { clean, runs } from "./runs.ts";
 import { studio } from "./studio.ts";
 import { verify } from "./verify.ts";
 import { wait, watch } from "./watch.ts";
 
-export const COMMANDS: Readonly<Record<string, Command>> = { init, compose, check, runs, watch, wait, logs, cancel, resume, clean, studio, verify, compare };
+export const COMMANDS: Readonly<Record<string, Command>> = { init, compose, check, runs, watch, wait, logs, cancel, resume, clean, notes, studio, verify, compare };

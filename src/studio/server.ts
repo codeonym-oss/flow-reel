@@ -23,6 +23,7 @@ import { fixFor, markAppBug } from "../host/fix.ts";
 import { failedPage } from "../host/results.ts";
 import { scheduleChecks } from "./schedule.ts";
 import { compare, versions } from "./versions.ts";
+import { addNote, notesOf, resolveNote } from "./notes.ts";
 import { scoreOf, stepPicture } from "../host/score.ts";
 import { type FoundRun, findRun, followRun, liveRun, logTail } from "./live.ts";
 import { OnSave } from "./on-save.ts";
@@ -216,6 +217,17 @@ async function api(request: IncomingMessage, url: URL, { data, version, onSave, 
       const fix = fixFor(findRun(data, text(url.searchParams.get("run"), "run")).run.dir);
       if (!fix) throw new Refused(404, "no fix to propose");
       return fix;
+    }
+    case "GET /api/notes": return notesOf(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"));
+    case "POST /api/notes": {
+      const asked = await body(request) as { workspace?: unknown; name?: unknown; ms?: unknown; text?: unknown } | null;
+      if (typeof asked?.ms !== "number") throw new Refused(400, "ms is a time in the reel, in milliseconds");
+      return addNote(data, text(asked.workspace, "workspace"), text(asked.name, "name"), asked.ms, text(asked.text, "text"));
+    }
+    case "POST /api/notes/resolve": {
+      const asked = await body(request) as { workspace?: unknown; name?: unknown; id?: unknown; resolved?: unknown } | null;
+      if (typeof asked?.id !== "number" || typeof asked.resolved !== "boolean") throw new Refused(400, "it takes a note's id and resolved: true or false");
+      return resolveNote(data, text(asked.workspace, "workspace"), text(asked.name, "name"), asked.id, asked.resolved);
     }
     case "POST /api/runs/app-bug": {
       const found = findRun(data, text((await body(request) as Partial<AppBug> | null)?.run, "run"));

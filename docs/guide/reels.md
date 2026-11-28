@@ -64,6 +64,14 @@ a reel's Versions tab lists them and compares one with the version before it: th
 matched by their comments, the change in length and voice, and both reels side by side. A version whose files were
 removed stays listed and can't be opened.
 
+## Notes on a reel
+
+In the studio, a reel's Notes tab plays it with its notes on the timeline. Pause where something should change and add
+a note: it keeps the time, the step it falls in and the version it was written on. "Hand the notes to your agent"
+copies the open ones as one request; `flow-reel notes <script>` prints the same. The agent changes the script and
+composes again; flow-reel never changes a script for a note. Resolve a note once its change is in, and the Versions tab
+shows what changed. Notes are kept in the data folder, never in the project.
+
 ## Compare two reels
 
 ```sh

@@ -145,6 +145,16 @@ no copy left to play: its reel stays in the output folder.
 
 The studio needs no account and no internet: its fonts and code come with flow-reel.
 
+## `notes`
+
+```sh
+npx flow-reel notes reels/settings.reel.ts
+```
+
+Prints the open [notes](../guide/reels.md#notes-on-a-reel) on a script's reel as one request to paste to an agent:
+each note's time, step and text. `--json`: one line per open note, with `id`, `ms`, `text`, `at`, `step`, `version`.
+Notes are written in the studio; this command only reads them.
+
 ## `verify`
 
 ```sh

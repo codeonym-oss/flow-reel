@@ -4,6 +4,8 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach } from "vitest";
+import { sha256Text } from "../../src/host/files.ts";
+import { openJournal } from "../../src/host/journal.ts";
 import { makeResult } from "../../src/host/results.ts";
 import { type Run, createRun } from "../../src/host/run-folder.ts";
 import { type Phase, RESULTS, type ResultPhase } from "../../src/run/phases.ts";
@@ -43,4 +45,32 @@ export function startRun(data: string, root = project(), kind?: "check"): Promis
 export async function doPhase(run: Run, phase: Phase): Promise<void> {
   if (!(RESULTS as readonly Phase[]).includes(phase)) return;
   await makeResult(run.dir, phase as ResultPhase, async (out) => { writeFileSync(join(out, `${phase}.txt`), phase); });
+}
+
+/** A reel of `a` with these comments, as a compose writes it. */
+export function writeReel(dir: string, comments: (string | undefined)[], ms: number, voice = "Ryan") {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "transcript.json"), JSON.stringify({ version: 2, video: { durationMs: ms },
+    steps: comments.map((comment, index) => ({ index, ...(comment === undefined ? {} : { comment }), startMs: index * 1000, endMs: index * 1000 + 900 })) }));
+  writeFileSync(join(dir, "events.json"), JSON.stringify({ version: 6, events: [] }));
+  writeFileSync(join(dir, "video.mp4"), "mp4");
+  writeFileSync(join(dir, "manifest.json"), JSON.stringify({ version: 1, script: { file: "a.reel.ts", sha256: sha256Text("a") },
+    voice: { adapter: "qwen3-tts-0.6b", voice }, files: [{ path: "video.mp4", bytes: 3, sha256: "" }] }));
+}
+
+/** A compose of `a` that ended `state`, its reel in its run's folder. */
+export async function compose(data: string, root: string, comments: (string | undefined)[], ms: number, state: "done" | "failed" = "done", voice?: string) {
+  const run = await startRun(data, root);
+  const journal = openJournal(run.dir);
+  for (const phase of ["record", "voice", "plan", "render", "publish"] as const) {
+    journal.append({ type: "phase-started", phase });
+    if (state === "failed" && phase === "publish") break;
+    journal.append({ type: "phase-finished", phase });
+  }
+  if (state === "done") {
+    journal.append({ type: "done", reel: "reels/out/a.reel" });
+    writeReel(join(run.dir, "reel"), comments, ms, voice);
+  } else journal.append({ type: "failed", phase: "publish", message: "no" });
+  journal.close();
+  return run;
 }
