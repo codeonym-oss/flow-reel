@@ -1,3 +1,4 @@
 - 2026-11-25: drafted with the epic; its tickets come from its own pass.
 - 2026-11-25: issue GH-112 created.
 - 2026-11-25: folder renamed to GH-112-voices-and-voice-server.
+- 2026-11-29: story pass, decided alone: decisions 001 to 005; tickets #196, #197, #198; ships before GH-111.

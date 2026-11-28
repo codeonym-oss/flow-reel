@@ -1,3 +1,4 @@
 - 2026-11-25: drafted with the epic; its tickets come from its own pass.
 - 2026-11-25: issue GH-111 created.
 - 2026-11-25: folder renamed to GH-111-config-keys-and-settings.
+- 2026-11-29: ships after GH-112 (GH-112 decision 005).

@@ -1,5 +1,7 @@
 # 004: Each test names its image, and each shard builds only what it needs
 
+**Superseded by GH-112 decision 004** (2026-11-29).
+
 **Date:** 2026-11-24 (grilling, Q4; agreed to the recommendation: "ok")
 
 **Supersedes 003,** whose premise was wrong: most e2e tests don't compose through the CLI. `record-cards`,
