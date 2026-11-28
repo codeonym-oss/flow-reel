@@ -54,7 +54,8 @@ function counts(reel: string): (ReelCounts & { at: string; script: string }) | u
 /** The finished run of this script that ran it as it was at `sha256`, newest first. */
 function madeBy(tracked: Tracked[], name: string, sha256: string): { tracked: Tracked; run: NonNullable<ReturnType<typeof readRunIn>> } | undefined {
   for (const one of tracked) {
-    const run = one.state.state === "done" ? readRunIn(one.dir) : undefined;
+    // A check is done too, and made no reel.
+    const run = one.state.state === "done" && !one.state.kind ? readRunIn(one.dir) : undefined;
     if (run?.request.script.name === name && run.request.script.sha256 === sha256) return { tracked: one, run };
   }
   return undefined;
@@ -65,10 +66,13 @@ export async function scripts(data: string, id: string, onSave: Pick<OnSave, "is
   const tracked = trackedRuns(data, id);
   const list = await Promise.all(listScripts(workspace).map(async (script): Promise<ScriptView> => {
     const reel = counts(reelFolder(workspace, script));
-    const runs = await Promise.all(tracked.filter((run) => run.script === script.name).slice(0, 5).map((run) => view(known, run)));
+    const own = tracked.filter((run) => run.script === script.name);
+    const runs = await Promise.all(own.filter((run) => !run.state.kind).slice(0, 5).map((run) => view(known, run)));
+    const checked = own.find((run) => run.state.kind === "check");
+    const check = checked && await view(known, checked);
     return { name: script.name, path: script.path, ...(reel ? { reel: { steps: reel.steps, comments: reel.comments, sounds: reel.sounds,
       effects: reel.effects, cards: reel.cards, ms: reel.ms, at: reel.at, changed: reel.script !== sha256Text(readFileSync(script.file, "utf8")) } } : {}),
-      runs, onSave: onSave.isOn(script.file),
+      runs, ...(check ? { check } : {}), onSave: onSave.isOn(script.file),
       ...(onSave.failure(script.file) ? { onSaveFailed: onSave.failure(script.file) } : {}) };
   }));
   const { workspace: identity, scripts: folder } = workspace.config;

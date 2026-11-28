@@ -130,9 +130,9 @@ describe("the server", () => {
     writeFileSync(join(dir, "web/assets/app.js"), "console.log(1)");
     writeFileSync(join(dir, "secret.txt"), "secret");
     studio = await startStudio({ port: 0, key, web: join(dir, "web"), data: join(dir, "data"), version: "9.9.9",
-      start: async (_data, file, from) => {
+      start: async (_data, file, from, kind) => {
         if (file.endsWith("keyless.reel.ts")) throw new Error("voice openai needs OPENAI_API_KEY: set it in the environment and compose again");
-        started.push(`${from} ${file}`);
+        started.push(`${from} ${file}${kind ? ` ${kind}` : ""}`);
         return { id: "my-shop/1" };
       } });
   });
@@ -201,6 +201,10 @@ describe("the server", () => {
     expect(JSON.parse((await send("POST", "/api/scripts/open", JSON.stringify({ path: script }))).body)).toEqual({ workspace: id, slug: "my-shop", name: "tour" });
     expect(JSON.parse((await send("POST", "/api/runs", JSON.stringify({ workspace: id, name: "tour" }))).body)).toEqual({ id: "my-shop/1" });
     expect(started).toEqual([`studio ${script}`]);
+    // A check (GH-169).
+    expect((await send("POST", "/api/runs", JSON.stringify({ workspace: id, name: "tour", kind: "check" }))).status).toBe(200);
+    expect((await send("POST", "/api/runs", JSON.stringify({ workspace: id, name: "tour", kind: "test" }))).status).toBe(400);
+    expect(started.splice(1)).toEqual([`studio ${script} check`]);
     writeFileSync(join(dir, "project/reels/keyless.reel.ts"), "x");
     const refused = await send("POST", "/api/runs", JSON.stringify({ workspace: id, name: "keyless" }));
     expect([refused.status, JSON.parse(refused.body).error]).toEqual([400, expect.stringContaining("needs OPENAI_API_KEY")]);

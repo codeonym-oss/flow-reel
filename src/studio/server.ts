@@ -58,7 +58,7 @@ export interface StudioOptions {
   /** flow-reel's data folder on this computer. */
   data: string;
   /** Starts a run of a script file; `compose --detach`'s way unless a test gives another. */
-  start?: (data: string, file: string, from: StartedFrom) => Promise<StartedRun>;
+  start?: (data: string, file: string, from: StartedFrom, kind?: "check") => Promise<StartedRun>;
   /** Lets an ended run go on; `resume --detach`'s way unless a test gives another. */
   resume?: (found: FoundRun, state: RunState) => Promise<void>;
   version: string;
@@ -99,7 +99,7 @@ const text = (value: unknown, name: string): string => {
 };
 
 interface Context {
-  data: string; version: string; onSave: OnSave; start: (file: string) => Promise<StartedRun>;
+  data: string; version: string; onSave: OnSave; start: (file: string, kind?: "check") => Promise<StartedRun>;
   resume: (found: FoundRun, state: RunState) => Promise<void>;
 }
 
@@ -135,8 +135,8 @@ function watchRun(found: FoundRun, connection: Connection, say: (message: Server
   });
 }
 
-const startDetached = async (data: string, file: string, from: StartedFrom): Promise<StartedRun> =>
-  ({ id: (await startCompose(data, { path: file, say: () => {}, from })).id });
+const startDetached = async (data: string, file: string, from: StartedFrom, kind?: "check"): Promise<StartedRun> =>
+  ({ id: (await startCompose(data, { path: file, say: () => {}, from, ...(kind ? { kind } : {}) })).id });
 
 /** Whether the newest run of a script file is going on. */
 function going(data: string, file: string): boolean {
@@ -181,7 +181,8 @@ async function api(request: IncomingMessage, url: URL, { data, version, onSave, 
       const { workspace } = workspaceOf(data, text(asked?.workspace, "workspace"));
       const { file } = scriptOf(workspace, text(asked?.name, "name"));
       if (going(data, file)) throw new Refused(409, "a run of this script is going on: watch it, or cancel it first");
-      try { return await start(file); } catch (error) { throw new Refused(400, (error as Error).message); }
+      if (asked?.kind !== undefined && asked.kind !== "check") throw new Refused(400, "kind is \"check\" or nothing");
+      try { return await start(file, asked?.kind); } catch (error) { throw new Refused(400, (error as Error).message); }
     }
     case "POST /api/on-save": {
       const asked = await body(request) as Partial<OnSaveSwitch> | null;
@@ -245,7 +246,7 @@ const resumeDetached = (found: FoundRun, state: RunState) => resumeRun(found.id,
 export async function startStudio({ port, key, web, data, version, start = startDetached, resume = resumeDetached }: StudioOptions): Promise<Studio> {
   const root = resolve(web);
   const onSave = new OnSave({ start: async (file) => { await start(data, file, "save"); }, going: (file) => going(data, file) });
-  const context: Context = { data, version, onSave, start: (file) => start(data, file, "studio"), resume };
+  const context: Context = { data, version, onSave, start: (file, kind) => start(data, file, "studio", kind), resume };
   const check = (request: IncomingMessage) => checkLock({ method: request.method ?? "GET", url: request.url ?? "/",
     host: request.headers.host, origin: request.headers.origin, cookie: request.headers.cookie }, lock);
   const server = createServer((request, response) => {

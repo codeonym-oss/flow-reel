@@ -47,6 +47,15 @@ describe("the Scripts screen's data", () => {
     ]);
   });
 
+  it("lists a script's checks apart from its composes, and never takes a check for its reel's run (GH-169)", async () => {
+    const { data, root } = await setUp();
+    reel(root, "a");
+    for (const kind of [undefined, "check"] as const) openJournal((await startRun(data, root, kind)).dir, undefined, kind).close();
+    const [a] = (await scripts(data, ID, off)).scripts;
+    expect(a!.runs.map(({ id }) => id)).toEqual(["shop/1"]);
+    expect(a!.check).toMatchObject({ id: "shop/2", kind: "check" });
+  });
+
   it("marks the lines changed since the last reel, against the copy its run kept", async () => {
     const { data, root } = await setUp("one\ntwo\nthree");
     expect(source(data, ID, "a")).toEqual({ name: "a", path: "a.reel.ts", lines: ["one", "two", "three"], changed: [], noReel: true });

@@ -5,6 +5,7 @@ import type { OpenedScript, ReelCheck, ReelView, ScriptSource, ScriptsView, Scri
 import { isGoing, send, shown, size, usePolled, when } from "./data.ts";
 import { Replay, reelUrl } from "./reel.tsx";
 import { navigate } from "./route.ts";
+import { checkedAt, stateOf } from "./reels.ts";
 
 type Tab = "watch" | "script" | "files";
 const TABS: Record<Tab, string> = { watch: "Watch", script: "Script", files: "Files" };
@@ -32,9 +33,14 @@ function Page({ workspace, name, toast }: { workspace: WorkspaceView; name: stri
   const shownTab: Tab = script.reel ? tab ?? "watch" : "script";
   const last = script.runs[0];
   const going = last && isGoing(last) ? last : undefined;
-  const run = async () => {
+  const why = stateOf(script);
+  const checking = script.check && isGoing(script.check) ? script.check : undefined;
+  const checked = checkedAt(script);
+  const lastCheck = script.check?.endedAt && script.check.state === "done"
+    ? Math.max(1, Math.round((Date.parse(script.check.endedAt) - Date.parse(script.check.startedAt)) / 1000)) : undefined;
+  const run = async (kind?: "check") => {
     setStarting(true);
-    try { toast(`${(await send<StartedRun>("/api/runs", { workspace: workspace.id, name })).id} started.`); view.refresh(); }
+    try { toast(`${(await send<StartedRun>("/api/runs", { workspace: workspace.id, name, ...(kind ? { kind } : {}) })).id} started.`); view.refresh(); }
     catch (error) { toast((error as Error).message); }
     setStarting(false);
   };
@@ -43,13 +49,19 @@ function Page({ workspace, name, toast }: { workspace: WorkspaceView; name: stri
       <div class="hd">
         <h1 id="screen-title">{name}</h1>
         <span class="sub">{workspace.title}{script.reel ? ` · ${length(script.reel.ms)} · made ${when(script.reel.at)}` : " · no reel yet"}</span>
-        {last?.state === "failed" ? <a class="st failed" href={`/run/${last.id}`}>Last run failed</a>
-          : script.reel?.changed ? <span class="st changed">Script changed since this reel</span> : null}
+        {typeof why === "object" && "failed" in why ? <a class="st failed" href={`/run/${last!.id}`}>Last run failed</a>
+          : typeof why === "object" ? <a class="st changed" href={`/run/${why.check.id}`} title={why.app}>App changed</a>
+          : why === "changed" ? <span class="st changed">Script changed since this reel</span>
+          : why === "unchecked" ? <span class="st stopped">Not checked since {checked ? when(checked) : "it was made"}</span>
+          : why === "current" ? <span class="st done" title="Its script hasn't changed since the reel, and its steps worked in the app in the last 7 days">Current</span> : null}
         <span class="sp" />
+        {script.reel && !going && (checking ? <a class="btn" href={`/run/${checking.id}`}>Watch the check</a>
+          : <button class="btn" disabled={starting} title="The script's steps in the app, with no voice or video" onClick={() => run("check")}>Check it against the app now</button>)}
         {going ? <a class="btn primary" href={`/run/${going.id}`}>Watch the run</a>
-          : <button class={`btn ${script.reel && !script.reel.changed ? "" : "primary"}`} disabled={starting} onClick={run}>
+          : <button class={`btn ${script.reel && !script.reel.changed ? "" : "primary"}`} disabled={starting} onClick={() => run()}>
             {starting ? "Starting…" : script.reel ? "Recompose" : "Make the reel"}</button>}
       </div>
+      {script.reel && checked && <p class="faint small">Steps worked in the app {checked === script.reel.at ? "when the reel was made" : when(checked)}{lastCheck ? ` · a check takes about ${lastCheck} s` : ""}.</p>}
       {starting && <p class="faint small">The first run on this computer pulls the composer's image: it can take minutes.</p>}
       <div class="pagetabs" role="tablist" aria-label={`${name}, its reel`}>
         {(Object.keys(TABS) as Tab[]).filter((one) => script.reel || one === "script").map((one) => (

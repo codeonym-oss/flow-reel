@@ -153,8 +153,10 @@ export interface ScriptView {
   path: string;
   /** Its last reel, when it has one, and whether the script changed since. */
   reel?: ReelCounts & { at: string; changed: boolean };
-  /** Its last runs, newest first, at most 5. */
+  /** Its last composes, newest first, at most 5. */
   runs: RunView[];
+  /** Its last check (GH-169). */
+  check?: RunView;
   /** Run again on save is on. */
   onSave: boolean;
   /** Why the last run a save started couldn't start. */
@@ -182,7 +184,7 @@ export interface OpenScript { path: string }
 export interface OpenedScript { workspace: string; slug: string; name: string }
 
 /** `POST /api/runs`: run a script, as `flow-reel compose --detach`. */
-export interface StartRun { workspace: string; name: string }
+export interface StartRun { workspace: string; name: string; kind?: "check" }
 export interface StartedRun { id: string }
 
 /** `POST /api/on-save`: turn Run again on save on or off for a script. */
