@@ -96,9 +96,11 @@ export function checkProtected(file: string, platform: NodeJS.Platform = process
     if (mode & 0o077) throw new Error(`${file} can be read by others (mode ${mode.toString(8)}): run \`chmod 600 ${file}\``);
     return;
   }
-  const others = execFileSync("icacls", [file], { encoding: "utf8" }).split(/\r?\n/).slice(0, -1)
-    .map((line, i) => (i === 0 ? line.slice(file.length) : line).trim()).filter(Boolean)
-    .map((line) => line.split(":")[0]).filter((who) => !who.endsWith(`\\${process.env.USERNAME}`) && !/(SYSTEM|Administrators)$/i.test(who));
+  // Each entry reads `DOMAIN\name:(rights)`; the first follows the file's name, and a summary line ends the list.
+  const others = execFileSync("icacls", [file], { encoding: "utf8" }).split(/\r?\n/)
+    .map((line, i) => (i === 0 ? line.slice(file.length) : line).trim())
+    .flatMap((line) => /^(.+?):\(/.exec(line)?.[1] ?? [])
+    .filter((who) => !who.endsWith(`\\${process.env.USERNAME}`) && !/(SYSTEM|Administrators)$/i.test(who));
   if (others.length) {
     throw new Error(`${file} can be read by ${others.join(", ")}: run \`icacls "${file}" /inheritance:r /grant:r "%USERNAME%:F"\``);
   }
