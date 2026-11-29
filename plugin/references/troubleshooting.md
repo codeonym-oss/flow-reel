@@ -8,7 +8,9 @@ browser and renderer printed, and `npx flow-reel runs` says what can be done wit
 | Symptom | Likely cause | What to do |
 |---|---|---|
 | "needs Docker or Podman" / "installed but not responding" | No engine, or its daemon is stopped. | `scripts/preflight.mjs` names it. Ask the person to install or start it; don't do it silently. |
-| The first compose stalls on a pull | The composer image is several GB; a cloud voice uses a smaller one, tagged `<version>-cloud`. | Expected once; pull the image `preflight.mjs` names to see progress. |
+| The first compose stalls on a pull | The composer image is about 2.6 GB; the local voice adds its server, `flow-reel-voice`, 4.4 GB more. | Expected once; pull the images `preflight.mjs` names to see progress. |
+| "no voice is set: the reel is silent, with captions" | The workspace has no voice. | Ask the person which voice they want; set `voice.adapter` in `flow-reel.json`. |
+| "--speaker needs a voice" (or another voice setting) | A voice setting with no voice to take it. | Set `voice.adapter` too. |
 | "isn't in a workspace" | No `flow-reel.json` at the project's root. | `npx flow-reel init --title "…"` (`language.md`, "The workspace"). |
 | "is from before flow-reel 0.8" | A 0.7 `flow-reel.json`. | Ask the person, then `npx flow-reel init` in the project's root and the `git mv` lines it prints. |
 | "waiting for … before recording" (or rendering, voicing) | Another run is doing heavy work. | Wait; cancel the other only if it is yours and stale. |

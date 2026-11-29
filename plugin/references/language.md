@@ -324,7 +324,7 @@ keep their large files, 5).
 | Setting | Values | Default |
 |---|---|---|
 | integration | `playwright` | `playwright` |
-| voice | `qwen3-tts-0.6b` (local, CPU, no key), or a cloud voice (below) | `qwen3-tts-0.6b` |
+| voice | `qwen3-tts-0.6b` (local, CPU, no key), or a cloud voice (below) | none: a silent reel, with captions |
 | speaker | local: `Aiden`, `Dylan`, `Eric`, `Ono_Anna`, `Ryan`, `Serena`, `Sohee`, `Uncle_Fu`, `Vivian`; cloud: any of the provider's | `Ryan`; cloud: below |
 | language | local: `chinese`, `english`, `french`, `german`, `italian`, `japanese`, `korean`, `portuguese`, `russian`, `spanish`; cloud: `auto` or an ISO 639-1 code | `english`; cloud: `auto` |
 | model | cloud only: any of the provider's | below |
