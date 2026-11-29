@@ -224,6 +224,22 @@ describe("a check (GH-168)", () => {
     expect((await cli(project, "runs", "--json")).stdout).toContain('"state":"done"');
   }, 180_000);
 
+  it("gives the page the computer's date, or the script's date (GH-220)", async () => {
+    const year = (date: string, expected: number) => `import { script } from "flow-reel";
+export default script({ url: "http://localhost:PORT/", viewport: [960, 540]${date} }, async ({ page, comment }) => {
+  const year = await page.evaluate(() => new Date().getUTCFullYear());
+  if (year !== ${expected}) throw new Error(\`the page's year is \${year}\`);
+  comment("Type a name.");
+  await page.getByRole("textbox", { name: "Name" }).fill("Ada");
+});
+`;
+    for (const [name, date, expected] of [["date-real", "", new Date().getUTCFullYear()], ["date-fixed", ', date: "2031-02-03T10:00:00Z"', 2031]] as const) {
+      const project = workspace(`check-${name}`, year(date, expected));
+      const { status, stderr } = await cli(project, "check", join(project.scripts, "demo.reel.ts"));
+      expect(status, stderr).toBe(0);
+    }
+  }, 240_000);
+
   it("fails at the step whose button is gone, and says how to check again", async () => {
     const project = workspace("check-fails", SPOKEN.replace('{ name: "Save" }', '{ name: "Save view" }'), { limits: { record: 1, voice: 60, render: 120 } });
     const { status, stderr } = await cli(project, "check", join(project.scripts, "demo.reel.ts"));

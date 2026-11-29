@@ -1,18 +1,18 @@
 // Chromium, headed in kiosk mode on the virtual display, with the variance story decision 009 asks to remove taken
-// out: fixed viewport and device scale, reduced motion, a fixed start time, a seeded Math.random.
+// out: fixed viewport and device scale, reduced motion, a seeded Math.random. The page's clock is the computer's, or
+// starts at the script's `date` (GH-220).
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type BrowserContext, type Page, chromium } from "playwright";
 import { DISPLAY, SCALE } from "../../composer/media/display.ts";
 
-const START_TIME = new Date("2026-01-05T09:00:00Z");
 const SEED = 0;
 
 // A persistent context, because its first page is Chromium's startup window, the only one --kiosk applies to;
 // newContext() would open an ordinary window with tabs and an address bar. With no viewport emulation the window,
 // and so the viewport, is the whole display: the CSS viewport at device scale 4/3.
-export async function launchBrowser(viewport: [number, number]): Promise<{ context: BrowserContext; page: Page }> {
+export async function launchBrowser(viewport: [number, number], date?: string): Promise<{ context: BrowserContext; page: Page }> {
   const [width, height] = viewport;
   const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), "flow-reel-profile-")), {
     headless: false,
@@ -38,6 +38,6 @@ export async function launchBrowser(viewport: [number, number]): Promise<{ conte
     };
   }, SEED);
   const page = context.pages()[0] ?? (await context.newPage());
-  await page.clock.install({ time: START_TIME });
+  if (date !== undefined) await page.clock.install({ time: new Date(date) });
   return { context, page };
 }

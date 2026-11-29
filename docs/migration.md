@@ -23,6 +23,8 @@
    composes with every voice. The `-cloud` tag is gone. The local voice is its own
    [voice server](guide/voices.md#the-voice-server), `ghcr.io/codeonym-oss/flow-reel-voice:<version>`, which a run
    starts when it needs it and which stops after 30 minutes without a comment.
+8. **Give a date to scripts whose reels must show the same dates.** The page's clock is now the computer's, so
+   logins and payments work. `date: "2026-01-05T09:00:00Z"` in a script's options gives it 0.7's fixed start.
 
 | 0.7 | 0.8 |
 |---|---|
@@ -39,6 +41,7 @@
 | the built-in local voice by default | no voice by default: a silent reel with captions |
 | `flow-reel:<version>` (6.9 GB, local voice inside) and `flow-reel:<version>-cloud` | `flow-reel:<version>` (2.6 GB) for every voice, and `flow-reel-voice:<version>` (4.4 GB) for the local voice |
 | `export OPENAI_API_KEY=…`, `voice.apiKeyEnv`, `--api-key-env` | `flow-reel key set OPENAI_API_KEY`, `voice.key`; a key goes only to the server it was saved for |
+| the page's clock starts at 5 January 2026 | the computer's clock; `date` fixes the start |
 | the local voice loads its model for each compose | its server keeps it loaded; `flow-reel voice start\|stop\|status` |
 
 Reels made by 0.7 still verify and compare. The transcript, event log and manifest formats haven't changed.

@@ -142,6 +142,11 @@ export interface ScriptOptions {
   viewport?: [width: number, height: number];
   /** False turns automatic zoom off; the cursor, the click ripple and `zoomIn` still work. True by default. */
   autoZoom?: boolean;
+  /**
+   * The page's date when the script starts, as an ISO date (`"2026-01-05"`, midnight UTC) or date and time
+   * (`"2026-01-05T09:00:00Z"`); its clock runs on from there. Without it, the page has the computer's own clock.
+   */
+  date?: string;
 }
 
 export interface ScriptContext {
@@ -187,7 +192,8 @@ export interface ScriptContext {
 export type ScriptBody = (context: ScriptContext) => Promise<void>;
 
 export interface Script {
-  options: Required<ScriptOptions>;
+  /** The options, with their defaults; `date` stays optional: without it the page has the real clock. */
+  options: Required<Omit<ScriptOptions, "date">> & Pick<ScriptOptions, "date">;
   body: ScriptBody;
 }
 

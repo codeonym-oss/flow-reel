@@ -15,12 +15,12 @@ export const playwright: Integration = {
   name: "playwright",
   async load(scriptPath) {
     const script = await loadScript(scriptPath);
-    const { viewport, url, autoZoom } = script.options;
+    const { viewport, url, autoZoom, date } = script.options;
     return {
       viewport,
       autoZoom,
       async open() {
-        const { context, page } = await launchBrowser(viewport);
+        const { context, page } = await launchBrowser(viewport, date);
         try {
           await page.goto(url, { waitUntil: "networkidle" });
           const network = trackNetwork(page);
