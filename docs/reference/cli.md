@@ -165,6 +165,27 @@ npx flow-reel config list                             # what applies here, and f
   `--local`, only that file's values. `--json` prints the rows.
 - A change that would make the file invalid is refused, naming why.
 
+## `key`
+
+Saves the API keys voices use in the system keychain (macOS Keychain, Windows Credential Manager, the Secret Service
+on Linux). Where no keychain answers, as on most CI runners, a key goes in `credentials.json` in the
+[data folder](../guide/runs.md#where-runs-are), which only you can read, and `key set` says so each time.
+
+```sh
+npx flow-reel key set OPENAI_API_KEY                       # asks for the key, without showing it
+printf %s "$KEY" | npx flow-reel key set MY_KEY --server https://tts.example.com --stdin --global
+npx flow-reel key list
+npx flow-reel key remove OPENAI_API_KEY
+```
+
+- **A key is never an argument,** and no command prints one. `--stdin` reads it from standard input.
+- **Scope:** inside a workspace a key is local to it, unless `--global`; outside one, it is global. Two workspaces can
+  hold different values under one name.
+- **Server:** a key may reach one server only. A known provider's usual key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, …)
+  goes to that provider; any other key needs `--server <url>`.
+- `list` prints each key's name, scope, server and store, never its value; `--json` prints them as an array.
+- A `credentials.json` that others can read is refused, with the command that fixes it.
+
 ## `export`
 
 ```sh

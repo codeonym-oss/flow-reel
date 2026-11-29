@@ -174,6 +174,12 @@ The speech model that speaks comments. It may be local or a cloud service. A wor
 reels, with captions.
 _Avoid:_ TTS, transcription model.
 
+**Saved key**
+An API key kept by `flow-reel key set`, in the system keychain or a `credentials.json` only its owner can read. It has a
+name, a scope (global, or local to one workspace) and the one server it may reach. Its value is never written to a
+setting, a run, a reel or a log.
+_Avoid:_ secret, token, credential (credentials are what an integration or voice needs, of which a key is one).
+
 **Settings**
 Which integration and voice the composer uses, and the voice's speaker and language. They come from flags, then the
 workspace's `flow-reel.json`, then the **global configuration**, then the defaults.
