@@ -10,12 +10,16 @@ browser and renderer printed, and `npx flow-reel runs` says what can be done wit
 : No container engine, or its daemon is stopped. Install or start Docker or Podman.
 
 **The first compose stalls on a pull**
-: The composer image is about 2.6 GB for a cloud voice and 7 GB for the built-in local voice. That's expected once for
-  each. `docker pull ghcr.io/codeonym-oss/flow-reel:<version>-cloud` shows progress (without `-cloud` for the local
+: The composer image is about 2.6 GB, and the built-in local voice's server 4.4 GB more. That's expected once for
+  each. `docker pull ghcr.io/codeonym-oss/flow-reel:<version>` shows progress (`flow-reel-voice:<version>` for the local
   voice).
 
-**A compose pulls the 7 GB image although you want a cloud voice**
+**A compose pulls `flow-reel-voice` although you want a cloud voice**
 : No voice is set, so it uses the built-in local voice. Set `voice.adapter` in `flow-reel.json`, or `--voice`.
+
+**"the voice server stopped: …" or "the voice server didn't load its model"**
+: The local voice's server couldn't load its model: it needs more than 5 GiB of memory. Its own words follow the
+  colon. `flow-reel voice start` tries again and shows them; `flow-reel voice stop` removes a stuck one.
 
 **`net::ERR_CONNECTION_REFUSED` at `url`**
 : The app isn't running, or it listens on another port. On Linux the container shares the host's network, so
@@ -52,7 +56,8 @@ browser and renderer printed, and `npx flow-reel runs` says what can be done wit
 ## Voices
 
 **Speech is slow, or the machine struggles**
-: The built-in local voice runs on the CPU and needs more than 5 GiB of memory, about a minute a comment.
+: The built-in local voice runs on the CPU and needs more than 5 GiB of memory, about a minute a comment. Its
+  server keeps that memory until 30 minutes after its last comment; `flow-reel voice stop` gives it back at once.
   Recomposing reuses unchanged comments. Switch to a [cloud voice](guide/voices.md#cloud-voices) to make it fast.
 
 **"voice openai needs OPENAI_API_KEY: set it in the environment and compose again"**

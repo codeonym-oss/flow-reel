@@ -20,8 +20,8 @@ const app = await startFixtureApp();
 const args = spec.startsWith("flow-reel@") ? ["--yes", spec] : ["--yes", "--package", resolve(spec), "flow-reel"];
 const npm = { npm_config_cache: join(dir, "npm-cache"), npm_config_userconfig: "/dev/null" };
 
-/** Composes in its own folder, checks the reel, and that only the image the voice needs was inspected, pulled or run. */
-async function consume(target: "cloud" | "full", config?: object) {
+/** Composes in its own folder, checks the reel, and that only the images the voice needs were inspected, pulled or run. */
+async function consume(target: "cloud" | "local", config?: object) {
   const out = join(dir, target);
   const reels = join(out, "reels");
   mkdirSync(reels, { recursive: true });
@@ -52,8 +52,11 @@ export default script({ url: "http://localhost:${app.port}/", viewport: [960, 54
   const log = readFileSync(commands, "utf8");
   assert.doesNotMatch(log, /^build /m);
   assert.match(log, /^run /m);
-  const tags = [...log.matchAll(/ghcr\.io\/codeonym-oss\/flow-reel:(\S+)/g)].map(([, tag]) => tag);
-  for (const tag of tags) assert.match(tag, target === "cloud" ? /^[\d.]+-cloud$/ : /^[\d.]+$/);
+  const images = [...log.matchAll(/ghcr\.io\/codeonym-oss\/(flow-reel(?:-voice)?):(\S+)/g)];
+  for (const [, , tag] of images) assert.match(tag, /^[\d.]+$/);
+  // The local voice is its own server; a cloud voice needs only the composer (GH-112 decision 004).
+  const repositories = [...new Set(images.map(([, repository]) => repository))].sort();
+  assert.deepEqual(repositories, target === "cloud" ? ["flow-reel"] : ["flow-reel", "flow-reel-voice"]);
   const transcript = JSON.parse(readFileSync(join(reel, "transcript.json"), "utf8"));
   assert.deepEqual(validateTranscript(transcript), []);
   assert.deepEqual(validateSync(transcript), []);
@@ -66,10 +69,13 @@ export default script({ url: "http://localhost:${app.port}/", viewport: [960, 54
   assert.deepEqual(probe.streams.map((s: { codec_type: string }) => s.codec_type), ["video", "audio"]);
   const verified = await promisify(execFile)("npx", [...args, "verify", reel], { cwd: out, env: { ...process.env, ...npm } });
   assert.match(verified.stdout, /^Reel matches its manifest/);
-  console.log(`Consumer passed: ${spec}, ${[...new Set(tags)].join(", ")}; outputs ${out}`);
+  console.log(`Consumer passed: ${spec}, ${[...new Set(images.map(([image]) => image))].join(", ")}; outputs ${out}`);
 }
 
 try {
   await consume("cloud", { voice: fakeVoice(app.port).voice });
-  await consume("full");
-} finally { app.close(); }
+  await consume("local");
+} finally {
+  app.close();
+  await promisify(execFile)("npx", [...args, "voice", "stop"], { cwd: dir, env: { ...process.env, ...npm } }).catch(() => {});
+}

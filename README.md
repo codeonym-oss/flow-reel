@@ -53,8 +53,8 @@ npx flow-reel compose reels/settings.reel.ts --voice openai --save-config   # wr
 npx flow-reel verify reels/out/settings.reel               # every file present and unaltered
 ```
 
-`reels/out/settings.reel/video.mp4` is your video. The first compose pulls the composer image once (about 2.6 GB for a
-cloud voice, 7 GB for the built-in local voice). `--save-config` keeps the voice in `flow-reel.json`. Commit that file
+`reels/out/settings.reel/video.mp4` is your video. The first compose pulls the composer image once (about 2.6 GB; the
+built-in local voice adds its server, 4.4 GB more). `--save-config` keeps the voice in `flow-reel.json`. Commit that file
 with your scripts.
 
 → [Quickstart](https://docs.codeonym.work/projects/flow-reel/en/latest/getting-started/quickstart/) ·
@@ -144,8 +144,8 @@ crash. What it works on stays out of your project, which holds only scripts, set
   where `localhost` in a script is mapped to the host (not yet tested in CI).
 - About 2.5 free CPU cores while recording. On an overloaded machine the compose stops rather than save a video
   whose timing is off.
-- About 2.6 GB of disk for the composer image with a cloud voice. The built-in local voice needs the full image, about
-  7 GB, and more than 5 GiB of memory.
+- About 2.6 GB of disk for the composer image. The built-in local voice adds its server's image, about 4.4 GB, and
+  more than 5 GiB of memory.
 
 The npm package and the composer image share one version.
 
@@ -189,10 +189,10 @@ npm run test:e2e    # builds the images, tests offline synthesis, and records tw
 
 `flow-reel compose` always runs the composer inside the image for its package version. From a source checkout it
 uses the released image of that version, not your local `src/`, and says so. To compose with local changes, build
-the image under that tag first: `npm run build && docker build --target full -t
+the image under that tag first: `npm run build && docker build -t
 ghcr.io/codeonym-oss/flow-reel:$(node -p "require('./package.json').version") -f docker/Dockerfile .` (remove it
-afterwards with `docker rmi` to go back to the released one). For a cloud voice, build `--target cloud` under that tag
-with `-cloud` added.
+afterwards with `docker rmi` to go back to the released one). The local voice's server builds the same way, as
+`ghcr.io/codeonym-oss/flow-reel-voice` from `docker/voice/Dockerfile docker/voice`.
 
 Docs: `uv run --with-requirements docs/requirements.txt sphinx-build -W -b dirhtml docs docs/_build/html`.
 [`CONTEXT.md`](CONTEXT.md) defines the project's vocabulary. Planning lives in `planning/` (see `groundwork.md`), and

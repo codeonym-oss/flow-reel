@@ -1,14 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { type ImageTarget, imageFor } from "../../src/host/engine.ts";
+import { type ImageName, buildArgs, imageFor } from "../../src/host/engine.ts";
 
-const CANDIDATES = { full: "FLOW_REEL_TEST_IMAGE", cloud: "FLOW_REEL_TEST_IMAGE_CLOUD" } as const;
+const CANDIDATES = { composer: "FLOW_REEL_TEST_IMAGE", voice: "FLOW_REEL_TEST_IMAGE_VOICE" } as const;
 
 /**
- * The composer image a test needs (GH-101 decision 004). Supplied images are authoritative: never rebuild a registry
+ * An image a test needs: the composer, or the voice server (GH-197 decision 003). Supplied images are authoritative: never rebuild a registry
  * artifact under test, nor build one beside it.
  */
-export function prepareImage(target: ImageTarget): string {
+export function prepareImage(target: ImageName): string {
   const { version } = JSON.parse(readFileSync("package.json", "utf8"));
   const image = imageFor(version, target);
   const candidate = process.env[CANDIDATES[target]];
@@ -20,7 +20,7 @@ export function prepareImage(target: ImageTarget): string {
   } else if (Object.values(CANDIDATES).some((name) => process.env[name])) {
     throw new Error(`${CANDIDATES[target]} must name the ${target} image, since another image under test is supplied`);
   } else {
-    docker("build", "-q", "--target", target, "-t", image, "-f", "docker/Dockerfile", ".");
+    docker("build", "-q", ...buildArgs(target, image).slice(1));
   }
   return image;
 }
@@ -38,7 +38,7 @@ export async function renderCardsInImage(jobs: readonly import("../../src/compos
     const { chromiumPainter } = await import("../../src/adapters/chromium/painter.ts");
     return renderCards(jobs, { ...options, painter: chromiumPainter });
   }
-  prepared ??= prepareImage("cloud");
+  prepared ??= prepareImage("composer");
   const { dirname } = await import("node:path");
   const mounts = [...new Set([options.work, options.scriptsDir, dirname(options.capture)])].flatMap((dir) => ["-v", `${dir}:${dir}`]);
   const code = `const [jobs, options] = JSON.parse(process.argv[1]);

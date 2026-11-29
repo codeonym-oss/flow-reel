@@ -1,5 +1,5 @@
 // Runs a run's phases. Recording, checking, voicing, rendering and making a GIF happen in containers; planning and publishing in
-// this process, and so does asking a cloud voice, before its container converts the answers.
+// this process, and so does asking the voice, before its container converts the answers.
 import { randomUUID } from "node:crypto";
 import { constants, copyFileSync, existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,8 +15,8 @@ import { buildReel, readCues, readVoiced, reelDir } from "./reel.ts";
 import { makeResult, resultDir } from "./results.ts";
 import type { Run } from "./run-folder.ts";
 import { exportFile } from "../workspace/workspace.ts";
-import { KNOWN } from "../settings.ts";
 import { speak, spokenDir } from "./speak.ts";
+import { startVoiceServer } from "./voice-server.ts";
 
 export interface Composing {
   run: Run;
@@ -38,7 +38,7 @@ export async function runPhase(phase: Phase, { run, engine, image }: Composing, 
     uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000 }, hooks));
   switch (phase) {
     case "voice":
-      if (KNOWN.voices[request.settings.voice.adapter].cloud) await speak(dir, request.settings.voice);
+      await speak(dir, request.settings.voice, { localServer: () => startVoiceServer(engine, request.flowReel, hooks.log) });
       mkdirSync(spokenDir(dir), { recursive: true });
       return container(phase);
     case "record": case "render": case "check":

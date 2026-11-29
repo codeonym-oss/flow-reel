@@ -1,18 +1,15 @@
 import { execFile, execFileSync, spawnSync } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { CueSheet } from "../../src/composer/schema/cues.ts";
 import { SOUND_NAMES, type EventLog, validateEvents } from "../../src/composer/schema/events.ts";
 import { compareTranscripts } from "../../src/compare.ts";
 import { validateSync } from "../../src/composer/schema/sync.ts";
 import { type Transcript, validateTranscript } from "../../src/composer/schema/transcript.ts";
 import { planPolish } from "../../src/composer/polish.ts";
-import { resolveSettings } from "../../src/settings.ts";
 import { verifyReel } from "../../src/reel.ts";
-import type { ContainerRequest } from "../../src/container/protocol.ts";
 import { startFixtureApp } from "./fixture-app.ts";
 import { prepareImage } from "./image.ts";
 import { type Project, compose, lastRun, makeProject } from "./project.ts";
@@ -68,7 +65,8 @@ let b: Run;
 
 beforeAll(async () => {
   mkdirSync(OUT, { recursive: true });
-  image = prepareImage("full");
+  image = prepareImage("composer");
+  prepareImage("voice");
   app = await startFixtureApp();
   port = app.port;
 }, 900_000);
@@ -106,28 +104,6 @@ export default script({ url: "http://localhost:${port}/", viewport: [960, 540] }
   const painted = firstMagentaMs(join(reel, "video.mp4"));
   expect(painted).toBeGreaterThan(step.actionEndMs);
   expect(painted).toBeLessThan(step.endMs);
-}, 120_000);
-
-it("fails the voice phase without a result when TTS assets are missing", async () => {
-  const dir = join(OUT, "missing-assets");
-  rmSync(dir, { recursive: true, force: true });
-  for (const part of ["empty-model", "record", "previous", "out"]) mkdirSync(join(dir, part), { recursive: true });
-  const cues: CueSheet = { version: 1, script: { file: "demo.reel.ts", sha256: "a".repeat(64) }, integration: "playwright", platform: "linux/amd64",
-    viewport: [960, 540], fps: 30, autoZoom: true, capture: { file: "capture.mp4", frames: 60, cutMs: 1000 }, events: [],
-    steps: [{ index: 0, comment: "Hello.", startMs: 0, actionEndMs: 100, endMs: 200 }] };
-  writeFileSync(join(dir, "record/cues.json"), JSON.stringify(cues));
-  const request: ContainerRequest = { phase: "voice", voice: resolveSettings(undefined).voice };
-  const container = `flow-reel-missing-tts-${randomUUID()}`;
-  try {
-    await expect(promisify(execFile)("docker", ["run", "--name", container, "--rm", "--init", "--interactive", "--network", "none",
-      "--user", `${process.getuid!()}:${process.getgid!()}`, ...["record", "previous"].flatMap((part) => ["-v", `${join(dir, part)}:/${part}:ro`]),
-      "-v", `${join(dir, "out")}:/out`, "-v", `${join(dir, "empty-model")}:/opt/flow-reel/tts-model:ro`, image, JSON.stringify(request)], { timeout: 90_000 }))
-      .rejects.toMatchObject({ code: 1, stdout: expect.stringMatching(/^\{"type":"failed","message":"Qwen TTS failed/), stderr: expect.stringContaining("Qwen TTS failed") });
-  } finally {
-    // A killed Docker client can leave its container alive, holding the host-network X11 socket.
-    spawnSync("docker", ["rm", "--force", container], { stdio: "ignore", timeout: 10_000 });
-  }
-  expect(existsSync(join(dir, "out/voice.json"))).toBe(false);
 }, 120_000);
 
 describe("flow-reel compose", () => {

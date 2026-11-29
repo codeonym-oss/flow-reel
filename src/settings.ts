@@ -121,6 +121,9 @@ export function credentialsFor(settings: Settings, env: NodeJS.ProcessEnv, known
   return needs.map(([, name]) => name);
 }
 
-/** How the transcript names a cloud voice: its provider and model, so changing either voices the comments again. */
-export const cloudName = ({ adapter, model, speaker, language }: VoiceSettings): NonNullable<Transcript["voice"]> =>
-  ({ adapter: `${adapter}:${model}`, voice: speaker, seed: 0, language });
+/**
+ * How the transcript names a voice. A cloud voice adds its model, so changing the model voices the comments again; the
+ * local voice keeps the name it had in its image, so clips of reels composed then are reused (GH-197 decision 002).
+ */
+export const voiceName = ({ adapter, model, speaker, language }: VoiceSettings, known: Known = KNOWN): NonNullable<Transcript["voice"]> =>
+  ({ adapter: known.voices[adapter].cloud ? `${adapter}:${model}` : adapter, voice: speaker, seed: 0, language });

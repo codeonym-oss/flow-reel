@@ -1,9 +1,9 @@
-// Cloud voices (GH-49): one request per comment to the provider's speech API, a few at a time. It runs in the run's
-// process (GH-112 decision 001), which saves each answer; the composer container turns them into clips. The key is read
-// from the environment variable the settings name, and appears in no message, file or argument.
+// Asking a voice (GH-49; GH-112 decisions 001 and 002): one request per comment to its speech API, at a cloud provider or
+// at the local voice's server. It runs in the run's process, which saves each answer; the composer container turns them
+// into clips. A key is read from the environment variable the settings name, and appears in no message, file or argument.
 import type { Voice } from "../composer/ports.ts";
 import type { SpokenAudio } from "../composer/schema/spoken.ts";
-import { type VoiceSettings, cloudName } from "../settings.ts";
+import { type VoiceSettings, voiceName } from "../settings.ts";
 
 export interface Call { baseUrl: string; key?: string; model: string; speaker: string; language: string; text: string }
 /** Builds one provider's HTTP request, and reads its response. */
@@ -69,9 +69,11 @@ export const PROVIDERS: Record<string, Provider> = {
   "openai-compatible": openaiStyle("wav"),
   gemini,
   elevenlabs,
+  // The local voice's server (docker/voice/server.py): OpenAI's API, with the language and the seed.
+  "qwen3-tts-0.6b": openaiStyle("wav", (call) => ({ language: call.language, seed: 0 })),
 };
 
-export interface CloudOptions {
+export interface ClientOptions {
   env?: NodeJS.ProcessEnv;
   fetch?: typeof fetch;
   /** Requests in flight at once. */
@@ -88,17 +90,17 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** A comment to speak, by its step. */
 export interface SpeechJob { index: number; text: string }
 
-export interface CloudVoice {
+export interface VoiceClient {
   /** How the transcript names this voice. */
   voice: Voice["voice"];
   /** Asks for each comment, and gives each answer to `save` as it comes. */
   speak(jobs: readonly SpeechJob[], save: (job: SpeechJob, audio: SpokenAudio) => void): Promise<void>;
 }
 
-export function cloudVoice(settings: VoiceSettings, options: CloudOptions = {}): CloudVoice {
+export function voiceClient(settings: VoiceSettings, options: ClientOptions = {}): VoiceClient {
   const { adapter, speaker, language, model, apiKeyEnv, baseUrl } = settings;
   const provider = PROVIDERS[adapter];
-  if (!provider || !model || !baseUrl) throw new Error(`voice ${adapter} is not a cloud voice with a model and a server`);
+  if (!provider || !model || !baseUrl) throw new Error(`voice ${adapter} has no speech API with a model and a server`);
   const { env = process.env, fetch: send = fetch, concurrency = 4, attempts = 4, backoffMs = 1000, timeoutMs = 120_000 } = options;
   const key = apiKeyEnv ? env[apiKeyEnv] : undefined;
   const name = `voice ${adapter}`;
@@ -132,7 +134,7 @@ export function cloudVoice(settings: VoiceSettings, options: CloudOptions = {}):
   }
 
   return {
-    voice: cloudName(settings),
+    voice: voiceName(settings),
     async speak(jobs, save) {
       const queue = [...jobs];
       const worker = async () => {

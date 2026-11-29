@@ -8,8 +8,8 @@ export function releaseVersion(tag: string, version: string, lockVersion: string
 }
 
 export interface Release { version: string; commit: string; integrity: string }
-/** The images of a release, with the suffix of each one's tag (GH-101). */
-export const IMAGES = { cloud: "-cloud", full: "" } as const;
+/** The images of a release, each in its own repository, tagged with the version (GH-112 decision 004). */
+export const IMAGES = { composer: "ghcr.io/codeonym-oss/flow-reel", voice: "ghcr.io/codeonym-oss/flow-reel-voice" } as const;
 export type Image = keyof typeof IMAGES;
 export interface Candidate extends Release { arch: string; image: Image; digest: string; verified: boolean }
 

@@ -13,14 +13,14 @@ more than 5 GiB of memory.
 |---|---|---|
 | Speed | seconds for a whole script | about a minute a comment on a laptop CPU |
 | Needs | an API key in an environment variable, and a network | more than 5 GiB of memory, about 2.5 free cores |
-| Image | about 2.6 GB | about 7 GB |
+| Image | the composer, about 2.6 GB | the composer, and the voice server, about 4.4 GB |
 | Models | any of the provider's | **Qwen3-TTS 0.6B only** |
 | Cost | the provider's price, for new or changed comments only | free |
 | Offline | no | yes |
 | Same audio on every compose | through the [reel cache](#the-reel-cache) | yes, on the same CPU and image |
 
-The voice also picks the composer image: a cloud or self-hosted voice uses the smaller `-cloud` image, and the built-in
-local voice uses the full one. Changing between them pulls the other image once.
+Every voice composes with the same composer image. The built-in local voice adds its own image, the
+[voice server](#the-voice-server), pulled the first time a compose needs it.
 
 ## Cloud voices
 
@@ -111,8 +111,8 @@ WAV audio. Add `apiKeyEnv` only if the server needs a key.
 no voice is set. For any other model running on your own machine, use a [self-hosted voice](#self-hosted-voices).
 :::
 
-It runs inside the full composer image, on the CPU, through the official Python runtime. Its model and tokenizer are
-pinned and downloaded when the image is built, so it works offline without a key.
+It runs in the [voice server](#the-voice-server), on the CPU, through the official Python runtime. Its model and
+tokenizer are pinned and downloaded when the image is built, so it works offline without a key.
 
 | Setting | Values | Default |
 |---|---|---|
@@ -125,14 +125,30 @@ npx flow-reel compose reels/settings.reel.ts --speaker Serena --language english
 
 What to expect:
 
-- Speech is generated after capture finishes, using four CPU threads and more than 5 GiB of process memory.
+- Speech is generated after capture finishes, one comment at a time, using four CPU threads and more than 5 GiB of
+  memory, which the server holds until it stops.
 - On the tested Ryzen 5 3500U, one process generated three short clips (6.4 s of speech) in 147 s, at about 5.4 GiB
   peak memory. Runtime varies with load.
-- A synthesis job times out after 15 minutes, and a step fails rather than return truncated speech.
-- Each clip resets seed 0 with pinned settings. Matching hashes are checked on the tested CPU and image. Byte
-  equality across hardware or architectures isn't guaranteed.
+- A comment times out after 15 minutes, and a step fails rather than return truncated speech.
+- Each clip resets seed 0 with pinned settings, so the same comment gives the same clip on the same CPU, as 0.7's
+  image did. Byte equality across hardware or architectures isn't guaranteed.
 - Speakers differ in how natural they sound in each language. Before a long reel, compose a one-comment script with
   two speakers and listen to both.
+
+### The voice server
+
+The local voice is a server in its own image, `ghcr.io/codeonym-oss/flow-reel-voice:<version>`. It loads its model once
+and answers OpenAI's speech API on `127.0.0.1`, at a port Docker or Podman picks. A compose that needs it starts it,
+and waits about half a minute for the model the first time; the next composes start speaking at once. It stops by
+itself after 30 minutes without a request, and gives its memory back.
+
+```sh
+npx flow-reel voice status   # whether it runs, and where
+npx flow-reel voice start    # start it before composing
+npx flow-reel voice stop     # stop it now
+```
+
+A server of another flow-reel version is stopped and replaced.
 
 ## The reel cache
 
