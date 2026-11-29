@@ -126,9 +126,69 @@ function checkVoice(config, readKeys) {
 
 const probe = (cmd, args) => spawnSync(cmd, args, { encoding: "utf8", timeout: 15_000 });
 
-/** The script's `interrupt` calls that need a person: those without `autoResolve: true`. Read from its text, up to
- * each call's closing parenthesis. */
-export function askedInterrupts(source) {
+/** `source` with its comments and the text of its strings and regular expressions blanked, lines kept: what is left is
+ * code. A template's `${…}` stays code. */
+export function codeOf(source) {
+  let out = "";
+  const blank = (text) => text.replace(/[^\n]/g, " ");
+  // The closing quote of each template whose `${…}` is open, by brace depth.
+  const templates = [];
+  let depth = 0;
+  let i = 0;
+  const string = (quote) => {
+    let j = i + 1;
+    while (j < source.length && source[j] !== quote && source[j] !== "\n") j += source[j] === "\\" ? 2 : 1;
+    out += quote + blank(source.slice(i + 1, j)) + (source[j] === quote ? quote : "");
+    i = source[j] === quote ? j + 1 : j;
+  };
+  // Template text from i (just after "`" or "}"), up to its end or its next "${".
+  const template = () => {
+    let j = i;
+    while (j < source.length && source[j] !== "`" && !(source[j] === "$" && source[j + 1] === "{")) j += source[j] === "\\" ? 2 : 1;
+    out += blank(source.slice(i, j));
+    if (source[j] === "`") { out += "`"; i = j + 1; return; }
+    out += "${";
+    i = j + 2;
+    templates.push(depth);
+  };
+  while (i < source.length) {
+    const c = source[i];
+    const next = source[i + 1];
+    if (c === "/" && next === "/") {
+      const end = source.indexOf("\n", i);
+      const j = end === -1 ? source.length : end;
+      out += blank(source.slice(i, j));
+      i = j;
+    } else if (c === "/" && next === "*") {
+      const end = source.indexOf("*/", i + 2);
+      const j = end === -1 ? source.length : end + 2;
+      out += blank(source.slice(i, j));
+      i = j;
+    } else if (c === "/" && /(^|[(,=:[!&|?{};])\s*$/.test(out.slice(-40))) {
+      // A regular expression: where a value starts, a "/" can't be a division.
+      let j = i + 1;
+      let inClass = false;
+      while (j < source.length && source[j] !== "\n" && (inClass || source[j] !== "/")) {
+        if (source[j] === "\\") j++;
+        else if (source[j] === "[") inClass = true;
+        else if (source[j] === "]") inClass = false;
+        j++;
+      }
+      out += "/" + blank(source.slice(i + 1, j)) + (source[j] === "/" ? "/" : "");
+      i = source[j] === "/" ? j + 1 : j;
+    } else if (c === '"' || c === "'") string(c);
+    else if (c === "`") { out += "`"; i++; template(); }
+    else if (c === "{") { depth++; out += c; i++; }
+    else if (c === "}" && templates.at(-1) === depth) { templates.pop(); out += "}"; i++; template(); }
+    else { if (c === "}") depth--; out += c; i++; }
+  }
+  return out;
+}
+
+/** The script's `interrupt` calls that need a person: those without `autoResolve: true`. Read from its code, without
+ * comments or strings, up to each call's closing parenthesis. */
+export function askedInterrupts(text) {
+  const source = codeOf(text);
   const asked = [];
   for (const match of source.matchAll(/\binterrupt\s*\(/g)) {
     let depth = 1;
