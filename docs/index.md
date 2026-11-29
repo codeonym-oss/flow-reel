@@ -38,7 +38,7 @@ export default script({ url: "http://localhost:4173" }, async ({ page, comment, 
 ```
 
 ```sh
-export OPENAI_API_KEY=...                                   # a cloud voice: fast, recommended
+npx flow-reel key set OPENAI_API_KEY                        # a cloud voice: fast, recommended; asks for the key
 npx flow-reel init --title "My app"                         # once: makes the project a workspace
 npx flow-reel compose reels/settings.reel.ts --voice openai # writes reels/out/settings.reel/
 ```

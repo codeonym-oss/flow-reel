@@ -31,7 +31,7 @@ OS's screenshot tool or with Playwright's `page.screenshot()`.
 ```json
 {
   // ...
-  "voice": { "adapter": "elevenlabs", "apiKeyEnv": "ELEVENLABS_API_KEY" },
+  "voice": { "adapter": "elevenlabs" },
   "brand": {
     "theme": "paper",
     "accent": "#D6336C",
@@ -125,7 +125,7 @@ It's drawn frame by frame on a frozen clock, so the animation plays the same way
 ## Compose and share
 
 ```sh
-export ELEVENLABS_API_KEY=...
+npx flow-reel key set ELEVENLABS_API_KEY   # once; asks for the key
 npx flow-reel compose reels/launch.reel.ts
 npx flow-reel verify reels/out/launch.reel
 ```

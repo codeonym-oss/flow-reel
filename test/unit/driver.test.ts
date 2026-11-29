@@ -99,7 +99,6 @@ describe("driving a run", () => {
 
   it("makes a GIF in one phase, ends done with no reel, and makes it again once it fails (GH-187)", async () => {
     const run = await startRun(folder(), project(), "gif");
-    expect(run.request.credentials).toEqual([]);
     const failed = await drive(run, working(run, { phase: async () => { throw new Error("too long"); } })).ended;
     expect(await whatNext(run, failed)).toEqual({ resume: "gif" });
     const end = await drive(run, working(run)).ended;

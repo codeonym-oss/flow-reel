@@ -45,10 +45,10 @@ beforeAll(async () => {
 afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 afterEach(() => { seen = []; });
 
-/** The settings for `adapter` pointed at the local server, with the key in the environment. */
+/** The settings for `adapter` pointed at the local server, with its key. */
 const voiceFor = (adapter: string, extra: Record<string, string> = {}, options: ClientOptions = {}) => {
   const voice = resolveSettings({ voice: { adapter, baseUrl: base, ...extra } }).voice!;
-  return voiceClient(voice, { env: { [voice.apiKeyEnv ?? "NONE"]: KEY }, backoffMs: 1, ...options });
+  return voiceClient(voice, { key: voice.key ? KEY : undefined, backoffMs: 1, ...options });
 };
 /** What each comment's answer was, by step. */
 async function speak(voice: ReturnType<typeof voiceClient>, jobs: SpeechJob[]): Promise<Map<number, SpokenAudio>> {
@@ -105,7 +105,7 @@ it("passes a language only to providers that take one", async () => {
 it("sends no key to an OpenAI-compatible server that needs none", async () => {
   answer = (_, res) => res.end(wav(200));
   const voice = resolveSettings({ voice: { adapter: "openai-compatible", baseUrl: `${base}/`, model: "kokoro" } }).voice!;
-  await speak(voiceClient(voice, { env: {} }), hi());
+  await speak(voiceClient(voice), hi());
   expect(seen[0].url).toBe("/v1/audio/speech");
   expect(seen[0].headers.authorization).toBeUndefined();
 });
@@ -125,7 +125,7 @@ it("retries rate limits and server errors, then voices the comment", async () =>
 it("names the key's variable on a rejected key, never the key", async () => {
   answer = (_, res) => { res.statusCode = 401; res.end('{"error":{"message":"Incorrect API key provided"}}'); };
   const error = await speak(voiceFor("openai"), hi(3)).catch((e: Error) => e);
-  expect((error as Error).message).toBe('voice openai answered HTTP 401 for step 4 (check the key in OPENAI_API_KEY): ' +
+  expect((error as Error).message).toBe('voice openai answered HTTP 401 for step 4 (check the key OPENAI_API_KEY, saved with `flow-reel key set`): ' +
     '{"error":{"message":"Incorrect API key provided"}}');
   expect((error as Error).message).not.toContain(KEY);
   expect(seen).toHaveLength(1);

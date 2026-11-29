@@ -50,9 +50,18 @@ mistake: a changed comment is meant to differ. Read the output before merging.
 Composing needs Docker, about 2.5 free CPU cores, the composer image (about 2.6 GB) and your app running. It's possible on
 a CI runner, but heavier than checking:
 
-- Use a [cloud voice](../guide/voices.md) and store its key as a CI secret, exposed to the job as the environment
-  variable that `apiKeyEnv` names. The local voice needs its own image (4.4 GB), more than 5 GiB of memory and minutes per comment.
-  With no voice, the reels are silent, with captions.
+- Use a [cloud voice](../guide/voices.md) and store its key as a CI secret. Save it in the job before composing, from
+  standard input, so it is never an argument:
+
+  ```yaml
+  - run: printf %s "$OPENAI_API_KEY" | npx flow-reel key set OPENAI_API_KEY --global --stdin
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+  ```
+
+  A runner has no keychain, so the key goes in `credentials.json` in the data folder, readable by the job's user only,
+  and is gone with the runner. The local voice needs its own image (4.4 GB), more than 5 GiB of memory and minutes per
+  comment. With no voice, the reels are silent, with captions.
 - Start your app in the job before composing, on the `url` the script uses.
 - In CI nothing asks a question: progress is plain lines, or JSON with `--json`, and the exit code says how the run
   ended ([exit codes](../reference/cli.md#exit-codes)).

@@ -49,7 +49,8 @@ export function unknownKey(where: string, value: Record<string, unknown>, keys: 
   return key === undefined ? undefined : `${where}unknown key ${JSON.stringify(key)}; it takes ${keys.join(", ")}`;
 }
 
-const VOICE_KEYS = ["adapter", "speaker", "language", "model", "apiKeyEnv", "baseUrl"] as const;
+const VOICE_KEYS = ["adapter", "speaker", "language", "model", "baseUrl", "key"] as const;
+const TEXT_KEYS = ["adapter", "speaker", "language", "model", "baseUrl"] as const;
 
 export function validateSettings(value: Record<string, unknown>): string[] {
   const errors: string[] = [];
@@ -58,13 +59,18 @@ export function validateSettings(value: Record<string, unknown>): string[] {
     if (!isObject(value.voice)) errors.push("voice must be an object");
     else {
       if ("apiKey" in value.voice) {
-        errors.push("voice.apiKey: keys don't go in flow-reel.json; put the key in an environment variable and name it " +
-          'with "apiKeyEnv"');
+        errors.push("voice.apiKey: keys don't go in a settings file; save it with `flow-reel key set <NAME>` and name it in " +
+          'voice.key, as { "name": "<NAME>", "scope": "global" }');
       }
       const extra = unknownKey("voice: ", Object.fromEntries(Object.entries(value.voice).filter(([k]) => k !== "apiKey")), VOICE_KEYS);
       if (extra) errors.push(extra);
-      for (const key of VOICE_KEYS) {
+      for (const key of TEXT_KEYS) {
         if (value.voice[key] !== undefined && typeof value.voice[key] !== "string") errors.push(`voice.${key} must be a string`);
+      }
+      const key = value.voice.key;
+      if (key !== undefined && (!isObject(key) || unknownKey("", key, ["name", "scope"]) || typeof key.name !== "string"
+        || !/^[A-Z][A-Z0-9_]*$/.test(key.name) || !["global", "local"].includes(key.scope as string))) {
+        errors.push('voice.key must be { "name": "<NAME>", "scope": "global" or "local" }, naming a key saved with `flow-reel key set`');
       }
     }
   }

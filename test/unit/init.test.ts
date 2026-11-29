@@ -68,14 +68,14 @@ describe("flow-reel init", () => {
 
   it("takes over a 0.7 file's voice and brand, moves their paths, and names the scripts to rename", () => {
     const [data, root] = [folder(), folder({
-      "demos/flow-reel.json": JSON.stringify({ version: 1, integration: "playwright", voice: { adapter: "openai", apiKeyEnv: "KEY" },
+      "demos/flow-reel.json": JSON.stringify({ version: 1, integration: "playwright", voice: { adapter: "openai", speaker: "nova" },
         brand: { theme: "ocean", logo: "brand/logo.svg", fonts: { body: "brand/body.woff2" } } }),
       "demos/tour.ts": 'import { script } from "flow-reel";\nexport default script({ url: "x" }, async () => {});\n',
       "demos/helpers.ts": "export const a = 1;", "demos/tour.reel/video.mp4": "" })];
     const result = run(data, root, "init", "--title", "Orbit");
     expect(result).toMatchObject({ status: 0, stderr: "" });
     expect(config(root)).toMatchObject({ scripts: "demos", output: "demos/out", integration: "playwright",
-      voice: { adapter: "openai", apiKeyEnv: "KEY" }, brand: { theme: "ocean", logo: "brand/logo.svg", fonts: { body: "brand/body.woff2" } } });
+      voice: { adapter: "openai", speaker: "nova" }, brand: { theme: "ocean", logo: "brand/logo.svg", fonts: { body: "brand/body.woff2" } } });
     expect(existsSync(join(root, "demos/flow-reel.json"))).toBe(false);
     expect(result.stdout).toContain("Took over the settings of demos/flow-reel.json");
     expect(result.stdout).toContain("  git mv demos/tour.ts demos/tour.reel.ts\n");

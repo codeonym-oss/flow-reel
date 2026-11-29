@@ -9,7 +9,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { runState } from "../../src/host/owner.ts";
 import { FAKE_KEY, tone } from "./fixture-app.ts";
 import { prepareImage } from "./image.ts";
-import { compose, lastRun, makeProject } from "./project.ts";
+import { compose, lastRun, makeProject, saveKey } from "./project.ts";
 
 const OUT = resolve("test/e2e/out/cloud-voice");
 const html = readFileSync(resolve("test/e2e/app/index.html"));
@@ -52,7 +52,7 @@ beforeAll(async () => {
 
 afterAll(() => server?.close());
 
-it("composes with a cloud voice, and reuses its clips on the next compose", async () => {
+it("composes with a cloud voice's saved key, sends it to no other server, and reuses its clips on the next compose", async () => {
   const dir = join(OUT, "openai");
   const project = makeProject(dir, { "demo.reel.ts": `import { script } from "flow-reel";
 
@@ -62,6 +62,12 @@ export default script({ url: "http://localhost:${port}/", viewport: [960, 540] }
   await page.getByRole("button", { name: "Save" }).comment("Save it.").click();
 });
 ` }, { voice: { adapter: "openai", speaker: "nova", baseUrl: `http://localhost:${port}/v1` } });
+  // The voice names no key, so it sends the usual one, global (GH-111 decision 004).
+  await expect(compose(project)).rejects.toMatchObject({ stderr: expect.stringContaining("voice openai needs the global key OPENAI_API_KEY: save it with `flow-reel key set OPENAI_API_KEY --global`") });
+  saveKey(dir, "OPENAI_API_KEY", `http://localhost:${port + 1}`, "global");
+  await expect(compose(project)).rejects.toMatchObject({ stderr: expect.stringContaining(`voice openai would send OPENAI_API_KEY to http://localhost:${port}, but that key is saved for http://localhost:${port + 1} only`) });
+  saveKey(dir, "OPENAI_API_KEY", `http://localhost:${port}`, "global");
+  expect(requests).toEqual([]);
 
   const first = await compose(project);
   expect(first.stderr).toContain("voiced 2 of 2 comments (0 reused)");

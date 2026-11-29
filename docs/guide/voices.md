@@ -12,7 +12,7 @@ more than 5 GiB of memory.
 | | Cloud voice | Built-in local voice |
 |---|---|---|
 | Speed | seconds for a whole script | about a minute a comment on a laptop CPU |
-| Needs | an API key in an environment variable, and a network | more than 5 GiB of memory, about 2.5 free cores |
+| Needs | an API key saved with `flow-reel key set`, and a network | more than 5 GiB of memory, about 2.5 free cores |
 | Image | the composer, about 2.6 GB | the composer, and the voice server, about 4.4 GB |
 | Models | any of the provider's | **Qwen3-TTS 0.6B only** |
 | Cost | the provider's price, for new or changed comments only | free |
@@ -32,25 +32,25 @@ characters a second, and at least 1.5 seconds. The compose says so first:
 no voice is set: the reel is silent, with captions. To give it one, set voice.adapter in flow-reel.json, …
 ```
 
-`--speaker`, `--language`, `--model`, `--api-key-env` and `--base-url` need a voice: on their own, they're refused.
+`--speaker`, `--language`, `--model`, `--base-url` and `voice.key` need a voice: on their own, they're refused.
 
 ## Cloud voices
 
-Pick one with `voice.adapter` in `flow-reel.json` (or `--voice`), set its key in your shell, and compose as usual:
+Pick one with `voice.adapter` in `flow-reel.json` (or `--voice`), save its key once, and compose as usual:
 
 ```json
 {
   // ...
-  "voice": { "adapter": "openai", "model": "gpt-4o-mini-tts", "speaker": "coral", "apiKeyEnv": "OPENAI_API_KEY" }
+  "voice": { "adapter": "openai", "model": "gpt-4o-mini-tts", "speaker": "coral" }
 }
 ```
 
 ```sh
-export OPENAI_API_KEY=...
+npx flow-reel key set OPENAI_API_KEY      # asks for the key, without showing it
 npx flow-reel compose reels/settings.reel.ts
 ```
 
-| `voice.adapter` | Default model | Default speaker | Key variable |
+| `voice.adapter` | Default model | Default speaker | Usual key |
 |---|---|---|---|
 | `openai` | `gpt-4o-mini-tts` | `coral` | `OPENAI_API_KEY` |
 | `gemini` | `gemini-3.8-flash-tts` | `Kore` | `GEMINI_API_KEY` |
@@ -58,13 +58,13 @@ npx flow-reel compose reels/settings.reel.ts
 | `together` | `canopylabs/orpheus-3b-0.1-ft` | `tara` | `TOGETHER_API_KEY` |
 | `groq` | `canopylabs/orpheus-v1-english` | `troy` | `GROQ_API_KEY` |
 | `elevenlabs` | `eleven_multilingual_v2` | `JBFqnCBsd6RMkjVDRZzb` (a voice ID) | `ELEVENLABS_API_KEY` |
-| `openai-compatible` | none: set `model` | `alloy` | none: set `apiKeyEnv` if the server needs a key |
+| `openai-compatible` | none: set `model` | `alloy` | none: set `voice.key` if the server needs one |
 
 Every setting can also be a flag:
 
 ```sh
 npx flow-reel compose reels/settings.reel.ts --voice gemini --speaker Puck
-npx flow-reel compose reels/settings.reel.ts --voice openai --model gpt-4o-mini-tts --api-key-env MY_OPENAI_KEY
+npx flow-reel compose reels/settings.reel.ts --voice openai --model gpt-4o-mini-tts
 ```
 
 **Model and speaker**
@@ -83,7 +83,7 @@ npx flow-reel compose reels/settings.reel.ts --voice openai --model gpt-4o-mini-
 
 **Retries**
 : Rate limits (HTTP 429) and server errors are retried with backoff, honouring `Retry-After`. A rejected key fails
-  at once and names the variable to check.
+  at once and names the key to check.
 
 **Repeatability**
 : A cloud voice may not say a line the same way twice. The [reel cache](#the-reel-cache) keeps that from mattering:
@@ -92,13 +92,26 @@ npx flow-reel compose reels/settings.reel.ts --voice openai --model gpt-4o-mini-
 
 Claude isn't a voice: Anthropic has no speech API.
 
-### Keys stay in the environment
+### Keys
 
-A cloud voice reads its key from an environment variable. The run's own process checks it is set and calls the voice
-with it; it keeps each answer in the run's folder, and the composer turns them into clips in a container that has no
-network and no key. A script never runs beside a key, and the key is never written to the reel, the manifest,
-`flow-reel.json` or a command line.
-`flow-reel.json` names the variable (`apiKeyEnv`), never the key: a file with `apiKey` in it is refused.
+A cloud voice sends a key saved with [`flow-reel key set`](../reference/cli.md#key), in the system keychain or a file
+only you can read. `flow-reel.json` names it, never holds it:
+
+```json
+"voice": { "adapter": "openai", "key": { "name": "OPENAI_API_KEY", "scope": "global" } }
+```
+
+- **Scope:** `global` is the key saved for every workspace on this computer (`key set --global`); `local` is this
+  workspace's own (`key set` inside it). Two workspaces can send two values of `OPENAI_API_KEY`.
+- **A known provider's voice with no `key`** sends its usual key, global: `OPENAI_API_KEY` for `openai`.
+- **A key goes to one server.** It is saved with its server: the provider's, for its usual key, or the one `--server`
+  names. A voice whose `baseUrl` points elsewhere is refused before the run starts, naming both, so a cloned project
+  can't send your key to its own server.
+- **The environment doesn't count:** an exported `OPENAI_API_KEY` is never read.
+
+The run's own process reads the key when it voices, and keeps each answer in the run's folder; the composer turns them
+into clips in a container that has no network and no key. A script never runs beside a key, and the key is never
+written to the reel, the manifest, a settings file or a command line: a file with `apiKey` in it is refused.
 
 ## Self-hosted voices
 
@@ -114,7 +127,15 @@ Kokoro, or another local server. Set `baseUrl` to the server's API root (flow-re
 ```
 
 The model and speaker names above are examples, so check your server's own docs for its names. flow-reel asks for
-WAV audio. Add `apiKeyEnv` only if the server needs a key.
+WAV audio. If the server needs a key, save it for that server and name it:
+
+```sh
+npx flow-reel key set KOKORO_KEY --server http://localhost:8880
+```
+
+```json
+"voice": { "adapter": "openai-compatible", "baseUrl": "http://localhost:8880/v1", "model": "kokoro", "key": { "name": "KOKORO_KEY", "scope": "local" } }
+```
 
 ## The built-in local voice
 

@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Entry } from "@napi-rs/keyring";
+import type { VoiceSettings } from "../settings.ts";
 
 export type Scope = "global" | "local";
 
@@ -154,4 +155,24 @@ export function removeKey(data: string, key: Pick<SavedKey, "name" | "scope" | "
   }
   writeJson(join(data, INDEX_FILE), keys.filter((other) => other !== saved), false, platform);
   return true;
+}
+
+/**
+ * The value of the key a voice sends, once it is known to be saved for the voice's own server (decisions 004 and 005);
+ * undefined for a voice that sends none. Throws, saying what to run, when it isn't saved or is saved for another server.
+ */
+export function voiceKey(data: string, voice: VoiceSettings, workspace: string, options: KeyOptions = {}): string | undefined {
+  if (!voice.key) return undefined;
+  const { name, scope } = voice.key;
+  const found = readKey(data, { name, scope, workspace }, options);
+  if (!found) {
+    throw new Error(`voice ${voice.adapter} needs the ${scope} key ${name}: save it with \`flow-reel key set ${name} --${scope}\`` +
+      (scope === "local" ? " in the workspace" : ""));
+  }
+  const server = serverOf(voice.baseUrl!);
+  if (server !== found.key.server) {
+    throw new Error(`voice ${voice.adapter} would send ${name} to ${server}, but that key is saved for ${found.key.server} only: ` +
+      `set voice.baseUrl to it, or save a key for ${server} with \`flow-reel key set <NAME> --server ${server}\``);
+  }
+  return found.value;
 }

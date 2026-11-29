@@ -47,14 +47,15 @@ For the built-in local voice, pull `ghcr.io/codeonym-oss/flow-reel-voice` at the
 
 ## Choose a voice now
 
-A cloud voice is the recommended start: it needs only an API key in your environment.
+A cloud voice is the recommended start: it needs only an API key, saved once.
 
 ```sh
-export OPENAI_API_KEY=...   # or GEMINI_API_KEY, ELEVENLABS_API_KEY, ... (see Voices)
+npx flow-reel key set OPENAI_API_KEY   # or GEMINI_API_KEY, ELEVENLABS_API_KEY, ... (see Voices); asks for the key
 ```
 
-The key stays in the environment. flow-reel calls the voice itself, outside the container, so a script never runs beside
-the key, and it never writes the key to a file or a command line. See [Voices](../guide/voices.md) for every provider and the built-in local voice.
+The key goes in the system keychain, or a file only you can read where there is none, and only to its provider's server.
+flow-reel calls the voice itself, outside the container, so a script never runs beside the key, and it never writes the
+key to a file or a command line. See [Voices](../guide/voices.md) for every provider and the built-in local voice.
 
 ## Agent plugin (optional)
 

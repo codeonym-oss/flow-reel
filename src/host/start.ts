@@ -1,5 +1,5 @@
 // Starts a run's own process (epic GH-107 decision 023): it doesn't end with the command, the terminal or the login that
-// started it, and it keeps the voice's key in its environment only.
+// started it, and it reads the voice's saved key itself when it voices (GH-111 decision 004).
 import { type ChildProcess, spawn } from "node:child_process";
 import { closeSync, existsSync, openSync } from "node:fs";
 import { rm } from "node:fs/promises";

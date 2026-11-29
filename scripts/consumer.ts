@@ -33,13 +33,19 @@ export default script({ url: "http://localhost:${app.port}/", viewport: [960, 54
   await page.getByRole("textbox", { name: "Name" }).fill("Ada");
   await page.getByRole("button", { name: "Save" }).comment("Save the changes.").sound(Sounds.feedback.SUCCESS).click();
 });\n`);
-  const env = { ...process.env, PATH: `${dir}:${process.env.PATH}`, ...npm, FLOW_REEL_CONSUMER_LOG: commands, OPENAI_API_KEY: FAKE_KEY,
-    FLOW_REEL_DATA_DIR: join(dir, "data") };
+  const env = { ...process.env, PATH: `${dir}:${process.env.PATH}`, ...npm, FLOW_REEL_CONSUMER_LOG: commands,
+    FLOW_REEL_DATA_DIR: join(dir, "data"), DBUS_SESSION_BUS_ADDRESS: "unix:path=/nonexistent" };
   const run = (...command: string[]) => promisify(execFile)("npx", [...args, ...command], { cwd: out, timeout: 900_000, maxBuffer: 4 << 20, env });
   await run("init", "--title", `Consumer ${target}`);
   if (config) {
     const file = join(out, "flow-reel.json");
     writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), ...config }));
+  }
+  // A cloud voice's key is saved as a person would, from standard input (GH-111).
+  const { voice } = (config ?? {}) as { voice?: { key?: { name: string; scope: string }; baseUrl?: string } };
+  if (voice?.key && voice.baseUrl) {
+    execFileSync("npx", [...args, "key", "set", voice.key.name, `--${voice.key.scope}`, "--server", voice.baseUrl, "--stdin"],
+      { cwd: out, env, input: FAKE_KEY, stdio: ["pipe", "ignore", "inherit"] });
   }
   try {
     const result = await run("compose", "reels/demo.reel.ts");

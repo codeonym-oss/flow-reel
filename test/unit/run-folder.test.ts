@@ -29,7 +29,7 @@ function project(files: Record<string, string>): string {
 const start = (data: string, root: string, script = "reels/a.reel.ts"): Promise<Run> => {
   const found = findScript(join(root, script));
   return createRun(data, { ...found, settings: resolveSettings(undefined, { voice: "qwen3-tts-0.6b" }), sound: true, reel: reelFolder(found.workspace, found.script),
-    credentials: [], flowReel: "0.8.0", from: "terminal" });
+    flowReel: "0.8.0", from: "terminal" });
 };
 
 describe("a run's folder", () => {
@@ -55,7 +55,7 @@ describe("a run's folder", () => {
     expect(files).toEqual(["previous/audio/000.wav", "previous/transcript.json", "request.json", "scripts/a.reel.ts",
       "scripts/brand/logo.svg", "scripts/helpers/login.ts"]);
     expect(run.request).toMatchObject({ version: 1, flowReel: "0.8.0", workspace: { id: "abcdefghijkl", title: "Shop", root },
-      script: { name: "a", path: "a.reel.ts" }, brand: { theme: "ocean" }, sound: true, reel: join(root, "reels/out/a.reel"), credentials: [], from: "terminal" });
+      script: { name: "a", path: "a.reel.ts" }, brand: { theme: "ocean" }, sound: true, reel: join(root, "reels/out/a.reel"), from: "terminal" });
     expect(readRun(data, "abcdefghijkl", 1)).toEqual(run);
     expect(readRun(data, "abcdefghijkl", 2)).toBeUndefined();
   });
@@ -85,7 +85,7 @@ describe("a run's folder", () => {
     const root = project({ "reels/a.reel.ts": "a" });
     const found = findScript(join(root, "reels/a.reel.ts"));
     unlinkSync(found.script.file);
-    await expect(createRun(data, { ...found, settings: resolveSettings(undefined, { voice: "qwen3-tts-0.6b" }), sound: true, reel: "x", credentials: [], flowReel: "0.8.0", from: "terminal" })).rejects.toThrow();
+    await expect(createRun(data, { ...found, settings: resolveSettings(undefined, { voice: "qwen3-tts-0.6b" }), sound: true, reel: "x", flowReel: "0.8.0", from: "terminal" })).rejects.toThrow();
     expect(readdirSync(runsDir(data, "abcdefghijkl"))).toEqual([]);
   });
 });

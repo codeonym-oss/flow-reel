@@ -13,7 +13,8 @@ import type { Engine } from "./engine.ts";
 import { publishReel } from "./publish.ts";
 import { buildReel, readCues, readVoiced, reelDir } from "./reel.ts";
 import { makeResult, resultDir } from "./results.ts";
-import type { Run } from "./run-folder.ts";
+import { type Run, dataOf } from "./run-folder.ts";
+import { voiceKey } from "./keys.ts";
 import { exportFile } from "../workspace/workspace.ts";
 import { speak, spokenDir } from "./speak.ts";
 import { startVoiceServer } from "./voice-server.ts";
@@ -40,7 +41,8 @@ export async function runPhase(phase: Phase, { run, engine, image }: Composing, 
     case "voice":
       // Without a voice, nothing is spoken: the reel is silent, with captions (GH-112 decision 003).
       if (!request.settings.voice) return makeResult(dir, phase, async (out) => writeFileSync(join(out, VOICED_FILE), `${JSON.stringify({ version: 1, clips: [] }, null, 2)}\n`));
-      await speak(dir, request.settings.voice, { localServer: () => startVoiceServer(engine, request.flowReel, hooks.log) });
+      await speak(dir, request.settings.voice, { localServer: () => startVoiceServer(engine, request.flowReel, hooks.log),
+        key: voiceKey(dataOf(dir), request.settings.voice, request.workspace.id) });
       mkdirSync(spokenDir(dir), { recursive: true });
       return container(phase);
     case "record": case "render": case "check":

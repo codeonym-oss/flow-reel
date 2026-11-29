@@ -4,8 +4,8 @@
 flow-reel init [folder] [--title <title>] [--description <text>] [--slug <name>] [--scripts <folder>] [--output <folder>]
 flow-reel init [folder] --alias <name>
 flow-reel compose <script.reel.ts> [--detach] [--out <dir>] [--no-sound] [--integration <name>] [--voice <name>]
-                                   [--speaker <name>] [--language <name>] [--model <id>]
-                                   [--api-key-env <variable>] [--base-url <url>] [--save-config]
+                                   [--speaker <name>] [--language <name>] [--model <id>] [--base-url <url>]
+                                   [--save-config]
 flow-reel check <script.reel.ts> [--detach] [--integration <name>]
 flow-reel runs [--all]
 flow-reel watch <run or script>
@@ -15,6 +15,8 @@ flow-reel cancel <run or script>
 flow-reel resume <run or script> [--detach]
 flow-reel clean [--all] [--yes]
 flow-reel studio [--port <n>] [--no-open]
+flow-reel config list|get|set|unset [<key>] [<value>] [--global|--local]
+flow-reel key set|remove|list [<NAME>] [--global|--local] [--server <url>] [--stdin]
 flow-reel verify <reel>
 flow-reel compare <a.reel> <b.reel>
 ```
@@ -65,7 +67,6 @@ if it can't be pulled.
 | `--speaker <name>` | The voice's speaker. |
 | `--language <name>` | The voice's language. |
 | `--model <id>` | A cloud voice's model. |
-| `--api-key-env <variable>` | The environment variable holding a cloud voice's key. |
 | `--base-url <url>` | A cloud voice's server. |
 | `--save-config` | Writes this compose's integration and voice to `flow-reel.json`, if it succeeds. Not with `--detach`. |
 
@@ -127,7 +128,7 @@ offers to make its `flow-reel.json` as `init` does. **Clean** removes what `clea
 
 **Scripts** lists a workspace's scripts with what each one's last reel holds: steps, comments, sounds, effects, cards and
 length. The selected script's source shows the lines changed since that reel. **Run** starts a run as
-`compose --detach` does, with the voice's key from the environment the studio was started in. **Run again on save**
+`compose --detach` does, with the voice's [saved key](#key). **Run again on save**
 starts a run each time the file is saved with a change; a save while a run is going waits for it, and several such saves
 make one run. It stays on until it is turned off or the studio stops. A script can also be opened by its full path.
 
@@ -244,5 +245,4 @@ Runs without Docker or FFmpeg. See [Compare two reels](../guide/reels.md#compare
 
 | Variable | |
 |---|---|
-| `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `TOGETHER_API_KEY`, `GROQ_API_KEY`, `ELEVENLABS_API_KEY` | The cloud voices' default key variables. `apiKeyEnv` names another one. Passed into the container by name. |
 | `FLOW_REEL_DATA_DIR` | Where [runs are kept](../guide/runs.md#where-runs-are). |

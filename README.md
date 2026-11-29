@@ -48,7 +48,7 @@ export default script({ url: "http://localhost:4173" }, async ({ page, comment, 
 ```
 
 ```sh
-export OPENAI_API_KEY=...                                  # a cloud voice: fast, and recommended
+npx flow-reel key set OPENAI_API_KEY                       # a cloud voice: fast, and recommended; asks for the key
 npx flow-reel compose reels/settings.reel.ts --voice openai --save-config   # writes reels/out/settings.reel/
 npx flow-reel verify reels/out/settings.reel               # every file present and unaltered
 ```
@@ -67,9 +67,9 @@ with your scripts.
 > server speaks a whole script in seconds, four comments at a time. The built-in local voice runs on your CPU: about
 > a minute a comment, with more than 5 GiB of memory.
 
-- **Cloud voices:** set `voice.adapter` in `flow-reel.json` (or `--voice`), and export the provider's key
-  (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, …). The key stays in the environment: it's passed into
-  the container by name, and never written to a file, the reel or the command line.
+- **Cloud voices:** set `voice.adapter` in `flow-reel.json` (or `--voice`), and save the provider's key once with
+  `flow-reel key set` (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, …). It stays in the system keychain,
+  goes only to its provider's server, and is never written to a file, the reel or the command line.
 - **The built-in local voice is Qwen3-TTS 0.6B** (`qwen3-tts-0.6b`), the only local model built in today. It's set with
   `"voice": { "adapter": "qwen3-tts-0.6b" }`, and works offline with no key: nine speakers, ten languages.
 - **No voice set:** the reel is silent, with captions.

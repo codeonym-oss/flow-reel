@@ -65,7 +65,7 @@ const until = async (what: () => boolean) => {
 };
 const logOf = (project: Project) => { try { return readFileSync(join(lastRun(project), "log.txt"), "utf8"); } catch { return ""; } };
 const workspace = (name: string, script: string, config: Partial<Config> = {}) => makeProject(join(OUT, name),
-  { "demo.reel.ts": script.replace("PORT", String(port)) }, { voice: { adapter: "openai", baseUrl: `http://localhost:${port}/v1` }, ...config });
+  { "demo.reel.ts": script.replace("PORT", String(port)) }, { voice: { adapter: "openai", baseUrl: `http://localhost:${port}/v1`, key: { name: "OPENAI_API_KEY", scope: "local" } }, ...config });
 const composing = (project: Project) => {
   const child = spawn(process.execPath, ["dist/cli.js", "compose", join(project.scripts, "demo.reel.ts")], { env: cliEnv(), stdio: "ignore" });
   return { child, exited: new Promise<number | null>((done) => { child.on("exit", done); }) };
