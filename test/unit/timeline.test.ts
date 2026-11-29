@@ -243,4 +243,8 @@ it("leaves out where a hold joined two parts of the capture, with no card (GH-22
   expect(plan.cards).toEqual([]);
   expect(plan.steps.map(({ startMs }) => startMs)).toEqual([0, 1200]);
   expect(plan.frames).toBe(90);
+  // A step whose voice outlasts it, ending just inside the gap: its hold is before the gap, not inside it.
+  const spoken = planTimeline([step(0, 0, 1130, 2000)], { fps: 30, frames: 120, cutMs: 0, gaps: [{ t: 1100, durationMs: 1000 }] });
+  expect(spoken.insertions).toEqual([{ frame: 33, frames: 33 }]);
+  expect(spoken.skips).toEqual([{ frame: 33, frames: 30 }]);
 });

@@ -125,7 +125,9 @@ export function planTimeline(
     }
   };
   const finalSteps = steps.map((step) => {
-    const frame = frameAt(step.endMs);
+    // A step that ends where a hold joined two parts ends with the first part: its voice holds that part's last frame.
+    const at = frameAt(step.endMs);
+    const frame = gapped.find((g) => at > g.frame && at < g.frame + g.frames)?.frame ?? at;
     if (frame <= 0 || frame > frames) throw new Error(`step ${step.index + 1} extends beyond the capture`);
     const startMs = mapWith(step.startMs);
     // A comment with no clip (no voice) stays on screen long enough to read its caption (GH-198 decision 001).
