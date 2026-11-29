@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { resolve, join } from "node:path";
-import { beforeAll, expect, it } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 import { planTimeline } from "../../src/composer/timeline.ts";
 import { measureLoudness, renderTimeline } from "../../src/composer/media/render.ts";
 import { videoFrames } from "../../src/composer/media/recording.ts";
@@ -63,7 +63,11 @@ it("places original clips on the delivery clock and normalizes decoded AAC witho
       audio: { file: "two.wav", durationMs: 600, sha256: hashes[1] } },
   ], { fps: 30, frames: 180, cutMs: 500 });
   const out = { ...options("audio"), capture: join(dir, "audio-capture.mp4") };
-  renderTimeline({ ...out, timeline });
+  const warned: string[] = [];
+  const warn = vi.spyOn(console, "warn").mockImplementation((message: string) => { warned.push(message); });
+  try { renderTimeline({ ...out, timeline }); } finally { warn.mockRestore(); }
+  // Speech that needs no limiting says nothing about its peaks.
+  expect(warned).toEqual([]);
   const { streams } = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", out.video], { encoding: "utf8" }));
   expect(streams.find((s: { codec_type: string }) => s.codec_type === "audio"))
     .toMatchObject({ codec_name: "aac", profile: "LC", sample_rate: "48000", channels: 2 });
@@ -118,7 +122,10 @@ it("lands a voice whose peaks stand high above it on the loudness target, at its
   const out = { ...options("dynamic"), capture: join(dir, "audio-capture.mp4") };
   // Its peaks stand 23 dB above its loudness: a linear gain to -16 LUFS needs limiting, and the bus keeps its full
   // duration and late clip, without sample-rate truncation.
-  renderTimeline({ ...out, timeline });
+  const warned: string[] = [];
+  const warn = vi.spyOn(console, "warn").mockImplementation((message: string) => { warned.push(message); });
+  try { renderTimeline({ ...out, timeline }); } finally { warn.mockRestore(); }
+  expect(warned.join("\n")).toMatch(/loudest moments were held down \d+\.\d dB/);
   const delivered = measureLoudness(out.video);
   expect(Math.abs(Number(delivered.input_i) + 16)).toBeLessThan(0.3);
   expect(Number(delivered.input_tp)).toBeLessThan(-1.4);

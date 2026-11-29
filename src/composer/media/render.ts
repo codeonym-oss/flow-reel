@@ -63,15 +63,21 @@ function assembleVoice(voice: string, audioDir: string, timeline: Timeline): boo
 
 // A linear gain to -16 LUFS. Where it would lift peaks over the ceiling, a limiter, run at 192 kHz to catch the
 // peaks between samples, holds them at -2.5 dBFS; that moves the loudness a little, so the gain is corrected until
-// the result lands (GH-241). The decoded delivery is measured again after encoding.
+// the result lands (GH-241). The decoded delivery is measured again after encoding. A cut of more than 3 dB is said.
 function normalizeAudio(bus: string, voice: string, samples: number): void {
-  let gain = -16 - Number(measureLoudness(bus).input_i);
+  const measured = measureLoudness(bus);
+  let gain = -16 - Number(measured.input_i);
   for (let pass = 1; ; pass++) {
     ffmpeg(["-v", "error", "-i", bus, "-af", `volume=${gain.toFixed(2)}dB,aresample=192000,` +
       `alimiter=limit=0.75:level=false:attack=1:release=50,aresample=48000,apad=whole_len=${samples},atrim=end_sample=${samples}`,
       "-ar", "48000", "-ac", "2", "-c:a", "pcm_s24le", voice]);
-    const off = -16 - Number(measureLoudness(voice).input_i);
-    if (Math.abs(off) <= 0.1 || pass === 4) return;
+    const result = measureLoudness(voice);
+    const off = -16 - Number(result.input_i);
+    if (Math.abs(off) <= 0.1 || pass === 4) {
+      const cut = Number(measured.input_tp) + gain - Number(result.input_tp);
+      if (cut > 3) console.warn(`flow-reel: the loudest moments were held down ${cut.toFixed(1)} dB so the speech reaches -16 LUFS; a sharp sound may be quieter than designed`);
+      return;
+    }
     gain += off;
   }
 }

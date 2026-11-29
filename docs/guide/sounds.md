@@ -43,6 +43,7 @@ npx flow-reel compose reels/settings.reel.ts --no-sound
 - Sounds sit beneath speech, and duck another 6 dB under each speech clip (30 ms lead-in, 250 ms recovery).
 - The final mix is normalized to -16 LUFS with a -1.5 dBTP peak ceiling, and encoded as 48 kHz stereo AAC at 192
   kb/s. A sharp sound that stands far above quiet speech is limited to that ceiling, so the speech still reaches -16
-  LUFS.
+  LUFS. When that turns the loudest moments down by more than 3 dB, compose says so: listen to the reel, and make
+  the sound quieter or the speech fuller if it no longer comes through.
 - The palette is short, related DAEDAL CC0 UI sounds, bundled in the package and image, and they work offline. See
   [asset sources and licences](https://github.com/codeonym-oss/flow-reel/blob/main/docker/sfx/README.md).
