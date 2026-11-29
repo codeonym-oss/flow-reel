@@ -36,6 +36,21 @@ export default script({ url: "http://localhost:1", viewport: ${viewport} as [num
     }
   });
 
+  it("loads a date or a date and time, and rejects anything else (GH-220)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "flow-reel-load-"));
+    const load = (date: string) => {
+      writeFileSync(join(dir, "demo.ts"), `import { script } from "flow-reel";
+export default script({ url: "http://localhost:1", date: ${date} }, async () => {});\n`);
+      return loadInNode(join(dir, "demo.ts"));
+    };
+    expect(JSON.parse(load('"2026-01-05"')).options.date).toBe("2026-01-05");
+    expect(JSON.parse(load('"2026-01-05T09:00:00Z"')).options.date).toBe("2026-01-05T09:00:00Z");
+    expect(JSON.parse(load('"2026-01-05T09:00+01:00"')).options.date).toBe("2026-01-05T09:00+01:00");
+    for (const date of ['"5 January 2026"', '"2026-13-45"', '"2026-01-05T09:00"', "20260105 as unknown as string"]) {
+      expect(() => load(date), date).toThrow(/date must be an ISO date or date and time/);
+    }
+  });
+
   it("loads autoZoom: false, and rejects an autoZoom that isn't true or false", () => {
     const dir = mkdtempSync(join(tmpdir(), "flow-reel-load-"));
     writeFileSync(join(dir, "demo.ts"), `import { script } from "flow-reel";

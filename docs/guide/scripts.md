@@ -26,6 +26,7 @@ export default script({ url: "http://localhost:4173" }, async ({ page, comment }
 | `url` | Where the script starts. `localhost` reaches the app running on your machine. | required |
 | `viewport` | `[width, height]` in whole CSS pixels. | `[1920, 1080]` |
 | `autoZoom` | `false` turns automatic zoom off. The cursor, ripples and `zoomIn` stay. | `true` |
+| `date` | The page's date at the start, as `"2026-01-05"` or `"2026-01-05T09:00:00Z"`. Its clock runs on from there. | the computer's clock |
 
 ## The body's context
 
@@ -89,9 +90,12 @@ Don't add sleeps. For waits longer than a few seconds, use [`speedUp` or `skip`]
 
 ## Fixed so every compose is the same
 
-The composer fixes the viewport, the device scale, `prefers-reduced-motion`, the page's clock
-(`2026-01-05T09:00:00Z`) and `Math.random`'s seed. Two composes of one script have the same steps, each starting
-within ±150 ms.
+The composer fixes the viewport, the device scale, `prefers-reduced-motion` and `Math.random`'s seed. Two composes of
+one script have the same steps, each starting within ±150 ms.
+
+The page's clock is the computer's, so logins, one-time codes and payments work. When the app shows dates and a reel
+must show the same ones on every compose, give the script a `date`: the page starts at that date and its clock runs
+on from there.
 
 The browser is fresh on every compose, with no cookies, storage or login. Your app's server isn't fixed, though: reset
 data a previous run created before composing again.
