@@ -48,7 +48,10 @@ export const playwright: Integration = {
               const showFrame = () => Promise.reject(new Error("showFrame() was replaced by card.image() in flow-reel 0.5: " +
                 'await card.image("diagram.png", { frame: "none", ms: 3000 })'));
               await script.body({ page: wrapped, comment, sound, flash, zoomIn, zoomOut, speedUp, skip, showFrame,
-                card: card as ScriptContext["card"], lowerThird: (options) => stage.overlay("lowerThird", {}, options) });
+                card: card as ScriptContext["card"], lowerThird: (options) => stage.overlay("lowerThird", {}, options),
+                // The `until` element is looked for without being an action: it isn't seen in the reel (GH-224).
+                interrupt: ((message: string, options?: { until?: { isVisible(): Promise<boolean> } }) => stage.interrupt(message, options,
+                  options?.until && (() => options.until!.isVisible()))) as ScriptContext["interrupt"] });
             },
             async showing() {
               const picture = await page.screenshot({ type: "jpeg", quality: 80, timeout: 10_000 });

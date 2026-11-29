@@ -11,7 +11,8 @@ import { zoomOutEvent, zoomOutSettings } from "../effects.ts";
 import { keepFailed } from "../failed.ts";
 import { screenFor, startDisplay } from "../media/display.ts";
 import { FPS, type Recording, durationMs, firstFrameOfColour, joinCaptures, startRecording, videoFrames } from "../media/recording.ts";
-import type { Holds } from "../holds.ts";
+import type { Around, Holds } from "../holds.ts";
+import { type InterruptCall, interruptSettings } from "../interrupt.ts";
 import type { Integration, Session, Stage } from "../ports.ts";
 import type { Report } from "../progress.ts";
 import type { CueSheet } from "../schema/cues.ts";
@@ -47,7 +48,8 @@ export interface RecordJob {
 
 const ARCH: Record<string, string> = { x64: "amd64", arm64: "arm64" };
 
-export async function record({ scriptsDir, script: path, brand, out }: RecordJob, integration: Integration, report: Report, holds?: Holds): Promise<void> {
+export async function record({ scriptsDir, script: path, brand, out }: RecordJob, integration: Integration, report: Report, holds?: Holds,
+  unattended = false): Promise<void> {
   const file = join(scriptsDir, path);
   const script = await integration.load(file);
   checkBrandFiles(scriptsDir, brand);
@@ -57,7 +59,7 @@ export async function record({ scriptsDir, script: path, brand, out }: RecordJob
   let replayed: Awaited<ReturnType<typeof replay>>;
   try {
     const session = await script.open();
-    try { replayed = await replay(session, { capture, viewport, scriptsDir, dir: dirname(file), brand, report, holds }); }
+    try { replayed = await replay(session, { capture, viewport, scriptsDir, dir: dirname(file), brand, report, holds, unattended }); }
     catch (error) {
       await keepFailed(error, session, out, path, viewport);
       throw error;
@@ -81,9 +83,13 @@ export async function record({ scriptsDir, script: path, brand, out }: RecordJob
   catch (error) { console.warn(`flow-reel: no step pictures: ${(error as Error).message}`); }
 }
 
-/** The words a script's run is given, on a clock, its steps timed by `timer`: a recording's and a check's are the same. */
-export function stageOf({ clock, events, timer, scriptsDir, dir, brand }: { clock: { now(): number }; events: ComposerEvent[];
-  timer: ReturnType<typeof stepTimer>; scriptsDir: string; dir: string; brand: Brand }): Stage {
+/**
+ * The words a script's run is given, on a clock, its steps timed by `timer`: a recording's and a check's are the same.
+ * An interrupt asks through `holds`, `around` it the capture stops; `unattended`, nobody answers (GH-224 decision 003).
+ */
+export function stageOf({ clock, events, timer, scriptsDir, dir, brand, holds, around, unattended = false }: { clock: { now(): number };
+  events: ComposerEvent[]; timer: ReturnType<typeof stepTimer>; scriptsDir: string; dir: string; brand: Brand; holds?: Holds;
+  around?: Around; unattended?: boolean }): Stage {
   return { clock, events, fps: FPS, comment: timer.comment, action: timer.action,
     sound: soundLogger(clock, events),
     speedUp: (factor, run) => timer.speedUp(factor, run, events),
@@ -95,6 +101,17 @@ export function stageOf({ clock, events, timer, scriptsDir, dir, brand }: { cloc
       const request = cardRequest(word, args, { root: scriptsDir, dir }, brand);
       await timer.action(async () => { events.push({ t: clock.now(), ...request }); });
     }),
+    async interrupt(message, options, appeared) {
+      const settings = interruptSettings(message, options as InterruptCall | undefined);
+      timer.outsideStretch("interrupt");
+      if (unattended || !holds) {
+        if (settings.autoResolve) return settings.default;
+        throw new Error(`interrupt("${settings.message}") needs a person, and nobody answers an unattended run`);
+      }
+      const { message: text, input, timeout, autoResolve, until } = settings;
+      return timer.action(async () => await holds.ask({ step: timer.steps.length, message: text, ...(input ? { input } : {}),
+        ...(timeout === undefined ? {} : { timeout }), autoResolve, ...(until ? { until: true } : {}) }, around, appeared) ?? settings.default);
+    },
     // An overlay is an action of its step, shown until the script's next action (GH-76 decision 007).
     async overlay(kind, props, options, bounds) {
       const word = `${kind}()`;
@@ -115,8 +132,8 @@ interface Part { file: string; recording: Recording; startAt: number; markMs: nu
  * Replays the open script while capturing, in parts when it is held, and joins them into `capture`; its times come
  * back on the video's clock, `cutMs` into the capture, with the gaps where later parts start.
  */
-async function replay(session: Session, { capture, viewport, scriptsDir, dir, brand, report, holds }: { capture: string;
-  viewport: [number, number]; scriptsDir: string; dir: string; brand: Brand; report: Report; holds?: Holds }) {
+async function replay(session: Session, { capture, viewport, scriptsDir, dir, brand, report, holds, unattended }: { capture: string;
+  viewport: [number, number]; scriptsDir: string; dir: string; brand: Brand; report: Report; holds?: Holds; unattended: boolean }) {
   const events: ComposerEvent[] = [];
   // Each click and typing with a box is also reported, for the live picture's target (GH-138 decision 004).
   const [width, height] = viewport;
@@ -150,15 +167,16 @@ async function replay(session: Session, { capture, viewport, scriptsDir, dir, br
     if (part.ranMs === undefined) part.ranMs = await part.recording.stop();
   };
   await startPart(0, LEAD_IN_MS);
+  const around: Around = {
+    pause: stopPart,
+    resume: async () => { const last = parts.at(-1)!; await startPart(last.startAt + last.ranMs!, 0); },
+  };
   const timer = stepTimer({ clock, idle: () => session.idle(), opened: ({ startMs, ...step }) =>
     // On the video's clock as near as it is known before the marker is found: the video starts about CUT_MS in (GH-139 decision 001).
     report({ type: "step", ...step, t: Math.max(0, startMs - CUT_MS) }),
-    gate: holds && ((index) => holds.before(index, {
-      pause: stopPart,
-      resume: async () => { const last = parts.at(-1)!; await startPart(last.startAt + last.ranMs!, 0); },
-    })) });
+    gate: holds && ((index) => holds.before(index, around)) });
   try {
-    await session.run(stageOf({ clock, events, timer, scriptsDir, dir, brand }));
+    await session.run(stageOf({ clock, events, timer, scriptsDir, dir, brand, holds, around, unattended }));
     // A zoom the script never zoomed out of eases out as the script ends (story decision 011).
     const lastZoom = events.findLast((e) => e.type === "zoom");
     if (lastZoom?.type === "zoom" && lastZoom.zoom === "in") {

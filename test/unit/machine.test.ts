@@ -150,6 +150,18 @@ describe("the state machine", () => {
     expect(next(held, { type: "stopped", reason: "nobody came" })).toMatchObject({ state: "stopped", ended: { message: "nobody came" } });
   });
 
+  it("is held by an interrupt inside its step with no hold asked, and only an answer lets it go on (GH-224)", () => {
+    const interrupt = { message: "Log in" };
+    const asked = run(...recording, { type: "held", gate: { before: "step", step: 1 }, interrupt });
+    expect(asked).toMatchObject({ state: "held", held: { gate: { before: "step", step: 1 }, from: "running", interrupt } });
+    expect(asked.held).not.toHaveProperty("until");
+    expect(() => next(asked, { type: "step" })).toThrow(IllegalEvent);
+    expect(next(asked, { type: "stepped-in", until: UNTIL }).held?.until).toBe(UNTIL);
+    expect(next(asked, { type: "release" })).toMatchObject({ state: "running" });
+    expect(() => run(...recording, { type: "held", gate: { before: "phase", phase: "voice" }, interrupt })).toThrow(IllegalEvent);
+    expect(() => next(SITUATIONS["held before recording"], { type: "stepped-in", until: UNTIL })).toThrow(IllegalEvent);
+  });
+
   it("goes back from a hold to where it was, and a step holds again at the next gate", () => {
     expect(next(SITUATIONS["held before recording"], { type: "release" })).toEqual({ ...SITUATIONS.new, passed: "record" });
     // The gate it was let through doesn't hold it again: the next one does.

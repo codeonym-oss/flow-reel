@@ -23,11 +23,13 @@ interface Pictures { latest(): string | undefined; subscribe(show: (url: string)
 type Command = "cancel" | "hold" | "step" | "release";
 interface Watched { run?: LiveRun; entries: RunEntry[]; problem?: string; gone?: boolean; live?: boolean; pictures: Pictures; command: (type: Command) => void;
   /** The person's input to a run this tab holds (GH-223). */
-  input: (input: Input) => void }
+  input: (input: Input) => void;
+  /** Answers the interrupt that holds the run (GH-224). */
+  answer: (value?: string) => void }
 
 /** A run's socket: its entries and state as they come; it opens again when the studio comes back. */
 export function useRunSocket(id: string): Watched {
-  const [state, setState] = useState<Omit<Watched, "command" | "pictures" | "input">>({ entries: [] });
+  const [state, setState] = useState<Omit<Watched, "command" | "pictures" | "input" | "answer">>({ entries: [] });
   const socket = useRef<WebSocket | undefined>(undefined);
   const [pictures] = useState(() => {
     let latest: string | undefined;
@@ -83,7 +85,8 @@ export function useRunSocket(id: string): Watched {
   }, [id]);
   const command = (type: Command) => socket.current?.send(JSON.stringify({ v: 1, type } satisfies ClientMessage));
   const input = (input: Input) => socket.current?.send(JSON.stringify({ v: 1, type: "input", input } satisfies ClientMessage));
-  return { ...state, pictures, command, input };
+  const answer = (value?: string) => socket.current?.send(JSON.stringify({ v: 1, type: "answer", ...(value === undefined ? {} : { value }) } satisfies ClientMessage));
+  return { ...state, pictures, command, input, answer };
 }
 
 export function Run({ rest, toast }: { rest: string[]; toast: (text: string) => void }) {
@@ -92,7 +95,7 @@ export function Run({ rest, toast }: { rest: string[]; toast: (text: string) => 
 }
 
 function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
-  const { run, entries, problem, gone, live, pictures, command, input } = useRunSocket(id);
+  const { run, entries, problem, gone, live, pictures, command, input, answer } = useRunSocket(id);
   const [tab, setTab] = useState<"steps" | "log" | "journal">("steps");
   useEffect(() => { if (problem) toast(problem); }, [problem]);
   if (!run) {
@@ -100,6 +103,8 @@ function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
       {gone ? <div class="problem" role="alert">There is no run {id} on this computer, or the studio doesn't answer.</div> : <div class="empty">Opening {id}…</div>}</section>;
   }
   const steps = stepsOf(entries, run);
+  // Held before a step, the tab that holds it uses the app; an interrupt lets any tab use it (GH-223, GH-224).
+  const usable = run.held?.gate.before === "step" && run.phase === "record" && (run.yours || !!run.held.interrupt);
   return (
     <section class="screen" aria-labelledby="screen-title">
       <div class="hd">
@@ -109,12 +114,14 @@ function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
         <Actions run={run} command={command} toast={toast} holds />
       </div>
       <Meta run={run} />
-      {run.held && !isEnded(run) && <HeldBar run={run} held={run.held} command={command} />}
+      {run.held && !isEnded(run) && (run.held.interrupt
+        ? <Asked held={run.held} interrupt={run.held.interrupt} answer={answer} />
+        : <HeldBar run={run} held={run.held} command={command} />)}
       {gone && <div class="banner" role="status">The studio doesn't answer; it opens the run again when it does.</div>}
       {run.state === "failed" || run.state === "stopped" ? <WentWrong run={run} steps={steps} entries={entries} /> : <div class="stage">
         <div class="under">
           <Stage run={run} steps={steps.length} pictures={live ? pictures : undefined} target={targetOf(entries)}
-            use={run.yours && run.held?.gate.before === "step" && run.phase === "record" ? input : undefined} />
+            use={usable ? input : undefined} />
           <Phases run={run} />
         </div>
         <div class="card panel">
@@ -133,8 +140,8 @@ function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
           </section>
           <section><div class="note">
             <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 7v4M8 5v.01" /></svg>
-            <span>{run.yours && run.held?.gate.before === "step" && run.phase === "record"
-              ? "You hold this run: click the app and type, as in your own browser. Nothing you type is kept, and it isn't in the reel. Keys this browser keeps, such as Ctrl+W, don't reach it."
+            <span>{usable
+              ? "You can use this run's app: click the app and type, as in your own browser. Nothing you type is kept, and it isn't in the reel. Keys this browser keeps, such as Ctrl+W, don't reach it."
               : run.yours ? "You hold this run. Closing this tab lets it wait a few minutes, then stop."
               : "You are watching. Closing this tab or the studio doesn't stop the run."}</span>
           </div></section>
@@ -291,18 +298,42 @@ export function Actions({ run, command, toast, holds = false }: { run: LiveRun; 
 function HeldBar({ run, held, command }: { run: LiveRun; held: NonNullable<LiveRun["held"]>; command: (type: Command) => void }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
-  const left = Math.max(0, Date.parse(held.until) - now);
+  const left = Math.max(0, Date.parse(held.until!) - now);
   const clock = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
   const gate = held.gate.before === "phase" ? `before ${DOING[held.gate.phase] ?? held.gate.phase}` : `before step ${held.gate.step + 1}`;
   return (
     <div class="held-bar" role="status">
       <span class="st held">Held</span>
       <span class="what">{gate}, by {run.yours ? "you" : held.by}, since {clock(held.since)}.
-        <span class="faint"> It stops at {clock(held.until)} if nobody lets it go on ({Math.ceil(left / 60_000)} min).</span></span>
+        <span class="faint"> It stops at {clock(held.until!)} if nobody lets it go on ({Math.ceil(left / 60_000)} min).</span></span>
       <span class="sp" />
       <button class="btn" title="Go on to the next gate, and hold there" onClick={() => command("step")}>Step</button>
       <button class="btn primary" onClick={() => command("release")}>Release</button>
     </div>
+  );
+}
+
+/** What the script asks a person, held by `interrupt` (GH-224): Continue, or the value it asks for. The value goes to
+ * the script and is never kept; a secret one is typed unseen. */
+function Asked({ held, interrupt, answer }: { held: NonNullable<LiveRun["held"]>; interrupt: { message: string; input?: "text" | "secret" };
+  answer: (value?: string) => void }) {
+  const [now, setNow] = useState(Date.now());
+  const [value, setValue] = useState("");
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  const clock = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
+  const left = held.until && Math.max(0, Date.parse(held.until) - now);
+  return (
+    <form class="held-bar asked" aria-live="assertive" onSubmit={(event) => { event.preventDefault(); answer(interrupt.input ? value : undefined); setValue(""); }}>
+      <span class="st held">Needs you</span>
+      <span class="what"><b>{interrupt.message}</b>
+        <span class="faint"> Step {held.gate.before === "step" ? held.gate.step + 1 : ""}, since {clock(held.since)}.
+          {held.until ? ` It waits until ${clock(held.until)} (${Math.ceil((left as number) / 60_000)} min).` : " It waits until someone answers."}</span></span>
+      {interrupt.input === "secret" && <input class="answer" type="password" aria-label={interrupt.message} autocomplete="off" value={value}
+        onInput={(event) => setValue(event.currentTarget.value)} />}
+      {interrupt.input === "text" && <input class="answer" type="text" aria-label={interrupt.message} autocomplete="off" spellcheck={false}
+        value={value} onInput={(event) => setValue(event.currentTarget.value)} />}
+      <button class="btn primary" type="submit" disabled={!!interrupt.input && !value}>Continue</button>
+    </form>
   );
 }
 
@@ -434,6 +465,10 @@ export function Stage({ run, steps, pictures, target, use }: { run: LiveRun; ste
     text = `One run at a time records, voices on this computer or renders. This run starts ${DOING[run.waiting.phase] ?? run.waiting.phase} as soon as it is its turn.`;
   } else if (run.state === "queued") {
     title = "Starting"; text = "The run's process is starting.";
+  } else if (run.held?.interrupt) {
+    title = "Needs you";
+    text = run.phase === "record" ? `${run.held.interrupt.message} Use the app here; none of it is in the reel. Continue lets it go on.`
+      : `${run.held.interrupt.message} Continue lets it go on.`;
   } else if (run.held) {
     title = "Held";
     text = `It waits ${run.held.gate.before === "phase" ? `before ${DOING[run.held.gate.phase] ?? run.held.gate.phase}` : `before step ${run.held.gate.step + 1}`}. Step or Release lets it go on.`;

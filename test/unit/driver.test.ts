@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { drive, type Work } from "../../src/host/driver.ts";
 import { holds } from "../../src/composer/holds.ts";
+import type { Question } from "../../src/composer/interrupt.ts";
 import { JOURNAL_FILE, openJournal, readJournal } from "../../src/host/journal.ts";
 import type { Run } from "../../src/host/run-folder.ts";
 import { whatNext } from "../../src/host/resume.ts";
@@ -193,7 +194,7 @@ describe("driving a run", () => {
     /** A recording of three steps, which its container holds before as the driver says. */
     const recording = (run: Run, passed: number[], hold?: () => void): Work["phase"] => async (phase, { gates, signal }) => {
       if (phase !== "record") return doPhase(run, phase);
-      const held = holds((step) => gates!.held(step));
+      const held = holds({ held: (step) => gates!.held(step) });
       const detach = gates!.attach((input) => held.input(input));
       try {
         hold?.();
@@ -265,6 +266,80 @@ describe("driving a run", () => {
       expect(refused).toEqual(["it isn't held before a step"]);
       expect(said).toEqual(["hold", 'input {"type":"paste","text":"hunter2"}', "release"]);
       expect(readFileSync(join(run.dir, JOURNAL_FILE), "utf8")).not.toContain("hunter2");
+    });
+  });
+
+  describe("an interrupt (GH-224)", () => {
+    /** A recording whose script asks `question` once, and keeps what it was answered. */
+    const asking = (run: Run, question: Partial<Question>, got: unknown[], appeared?: () => Promise<boolean>): Work["phase"] =>
+      async (phase, { gates, signal }) => {
+        if (phase !== "record") return doPhase(run, phase);
+        const held = holds({ held: (step) => gates!.held(step), asked: (q) => gates!.asked(q), resolved: () => gates!.resolved() });
+        const detach = gates!.attach((input) => held.input(input));
+        try {
+          got.push(await Promise.race([held.ask({ step: 0, message: "Log in", autoResolve: false, ...question }, undefined, appeared),
+            new Promise((_, reject) => signal!.addEventListener("abort", () => reject(signal!.reason as Error)))]));
+        } finally { detach(); }
+        await doPhase(run, phase);
+      };
+
+    it("holds the run with its message, for nobody, until it is answered; the value isn't written", async () => {
+      const run = await startRun(folder());
+      const got: unknown[] = [];
+      const refused: string[] = [];
+      const driver: ReturnType<typeof drive> = drive(run, working(run, {
+        phase: asking(run, { input: "secret" }, got),
+        added(entry) {
+          if (entry.type !== "held") return;
+          expect(entry).toMatchObject({ gate: { before: "step", step: 0 }, interrupt: { message: "Log in", input: "secret" } });
+          for (const wrong of [() => driver.control({ type: "release" }), () => driver.answer()]) {
+            try { wrong(); } catch (error) { refused.push((error as Error).message); }
+          }
+          driver.answer("hunter2");
+        },
+      }));
+      expect(await driver.ended).toMatchObject({ state: "done" });
+      expect(got).toEqual(["hunter2"]);
+      expect(refused).toEqual(["it asks for an answer: Continue", "it waits for a value"]);
+      expect(readFileSync(join(run.dir, JOURNAL_FILE), "utf8")).not.toContain("hunter2");
+    });
+
+    it("goes on by itself after its timeout with autoResolve, and stops the run without", async () => {
+      const resolved = await startRun(folder());
+      const got: unknown[] = [];
+      expect(await drive(resolved, working(resolved, { phase: asking(resolved, { timeout: 50, autoResolve: true }, got) })).ended)
+        .toMatchObject({ state: "done" });
+      expect(got).toEqual([undefined]);
+      const stopped = await startRun(folder());
+      expect(await drive(stopped, working(stopped, { phase: asking(stopped, { timeout: 50 }, []) })).ended)
+        .toMatchObject({ state: "stopped", ended: { phase: "record", message: "nobody came" } });
+    });
+
+    it("ends when the element it waits for appears", async () => {
+      const run = await startRun(folder());
+      let there = false;
+      const got: unknown[] = [];
+      const driver = drive(run, working(run, { phase: asking(run, {}, got, async () => there), added(entry) { if (entry.type === "held") there = true; } }));
+      expect(await driver.ended).toMatchObject({ state: "done" });
+      expect(got).toEqual([undefined]);
+    });
+
+    it("stops counting down once a person uses the screen", async () => {
+      const run = await startRun(folder());
+      let heldAt: number | undefined;
+      let answeredAt: number | undefined;
+      const driver: ReturnType<typeof drive> = drive(run, working(run, {
+        phase: asking(run, { timeout: 100, autoResolve: true }, []),
+        added(entry) {
+          if (entry.type === "held") { heldAt = Date.now(); driver.input({ type: "key", key: "Tab" }); }
+          if (entry.type === "stepped-in") setTimeout(() => { answeredAt = Date.now(); driver.answer(); }, 300);
+        },
+      }));
+      expect(await driver.ended).toMatchObject({ state: "done" });
+      expect(types(run)).toContain("stepped-in");
+      // It went on by the answer, after the 100 ms it would have gone on by itself.
+      expect(types(run).filter((type) => type === "release")).toHaveLength(1);
+      expect(answeredAt! - heldAt!).toBeGreaterThanOrEqual(250);
     });
   });
 

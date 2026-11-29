@@ -35,16 +35,21 @@ const report = (message: ContainerMessage) => { void send(message); };
 // The script stops before a step while the run's process holds it (GH-222 decision 002); stopped there, the person
 // uses the screen (GH-223).
 let stopped = false;
-const held = holds((step) => { stopped = true; regrab(); report({ type: "gate", step }); });
+const stop = () => { stopped = true; regrab(); };
+const held = holds({
+  held(step) { stop(); report({ type: "gate", step }); },
+  asked(question) { stop(); report({ type: "interrupt", question }); },
+  resolved() { report({ type: "resolved" }); },
+});
 
 async function run(request: ContainerRequest): Promise<void> {
   switch (request.phase) {
     case "record":
       return record({ scriptsDir: MOUNTS.scripts, script: request.script, brand: request.brand, out: MOUNTS.out },
-        INTEGRATIONS[request.integration], report, held);
+        INTEGRATIONS[request.integration], report, held, unattended);
     case "check":
       return check({ scriptsDir: MOUNTS.scripts, script: request.script, brand: request.brand, out: MOUNTS.out },
-        INTEGRATIONS[request.integration], report, held);
+        INTEGRATIONS[request.integration], report, held, unattended);
     case "voice":
       return voice({ cues: readJson<CueSheet>(join(MOUNTS.record, CUES_FILE), validateCues), previous: MOUNTS.previous, out: MOUNTS.out },
         // The run's process asked the voice, and saved its answers (GH-112 decision 001).
@@ -58,6 +63,7 @@ async function run(request: ContainerRequest): Promise<void> {
 }
 
 const request = JSON.parse(process.argv[2] ?? "{}") as ContainerRequest;
+const unattended = (request.phase === "record" || request.phase === "check") && request.unattended === true;
 
 // While someone watches the recording, a second grab sends pictures of the screen (GH-138 decisions 001 to 003). One
 // that can't start, as before the screen is there, is tried again each second.
@@ -77,8 +83,8 @@ function regrab() {
   grab();
 }
 const input = lineReader((line) => {
-  if ((line === "step" || line === "release") && stopped) { stopped = false; regrab(); }
-  if (line === "hold" || line === "step" || line === "release") return held.input(line);
+  if ((line === "step" || line === "release" || line.startsWith("answer ")) && stopped) { stopped = false; regrab(); }
+  if (line === "hold" || line === "step" || line === "release" || line.startsWith("answer ")) return held.input(line);
   // Played and forgotten: an input that isn't one is dropped, and nothing says what it held (decision 003).
   if (line.startsWith("input ")) {
     if (!stopped) return;

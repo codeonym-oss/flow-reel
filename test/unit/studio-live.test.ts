@@ -64,7 +64,7 @@ describe("a run in the studio", () => {
     const screen = new Screen();
     const told: string[] = [];
     screen.attach((input) => told.push(input));
-    const control = await listen(run.dir, { command() {}, input() {}, away() {} }, screen);
+    const control = await listen(run.dir, { command() {}, input() {}, answer() {}, away() {} }, screen);
     const studio = await studioOn(data);
     try {
       const { socket, pictures, last } = watch(studio.port, "shop/1");
@@ -93,7 +93,7 @@ describe("a run in the studio", () => {
     const { data, run } = await setUp();
     const lock = takeLock(join(run.dir, "owner.lock"))!;
     const commands: string[] = [];
-    const control = await listen(run.dir, { command(command) { commands.push(command); }, input() {}, away() {} });
+    const control = await listen(run.dir, { command(command) { commands.push(command); }, input() {}, answer() {}, away() {} });
     const studio = await studioOn(data);
     try {
       const { socket, messages, last } = watch(studio.port, "shop/1");
@@ -126,6 +126,7 @@ describe("a run in the studio", () => {
         if (command === "release") journal.append({ type: "release" });
       },
       input(input) { commands.push(`input ${input.type}`); },
+      answer(value) { commands.push(`answer ${value ?? ""}`); },
       away() { away++; },
     });
     const studio = await studioOn(data);
@@ -147,6 +148,36 @@ describe("a run in the studio", () => {
       expect(commands).toEqual(["hold the studio", "input paste", "release the studio"]);
       socket.close();
       await vi.waitFor(() => expect(away).toBe(0));
+    } finally { journal.close(); control.close(); lock.release(); await studio.close(); }
+  });
+
+  it("lets any tab answer an interrupt, and the tab that uses its screen holds it (GH-224)", async () => {
+    const { data, run } = await setUp();
+    const lock = takeLock(join(run.dir, "owner.lock"))!;
+    const commands: string[] = [];
+    const journal = openJournal(run.dir);
+    const control = await listen(run.dir, {
+      command(command, by) { commands.push(`${command} ${by}`); },
+      input(input) { commands.push(`input ${input.type}`); },
+      answer(value) { commands.push(`answer ${value}`); journal.append({ type: "release" }); },
+      away() {},
+    });
+    const studio = await studioOn(data);
+    try {
+      const { socket, last } = watch(studio.port, "shop/1");
+      journal.append({ type: "phase-started", phase: "record" });
+      journal.append({ type: "held", gate: { before: "step", step: 0 }, interrupt: { message: "Type the code", input: "secret" } });
+      await vi.waitFor(() => expect(last()).toMatchObject({ state: "held",
+        held: { gate: { before: "step", step: 0 }, by: "the script", interrupt: { message: "Type the code", input: "secret" } } }));
+      expect(last()).not.toHaveProperty("yours");
+      expect(last()!.held).not.toHaveProperty("until");
+      socket.send(JSON.stringify({ v: 1, type: "input", input: { type: "key", key: "Tab" } }));
+      await vi.waitFor(() => expect(last()).toMatchObject({ yours: true }));
+      socket.send(JSON.stringify({ v: 1, type: "answer", value: "hunter2" }));
+      await vi.waitFor(() => expect(last()).toMatchObject({ state: "running" }));
+      expect(last()).not.toHaveProperty("yours");
+      expect(commands).toEqual(["input key", "answer hunter2"]);
+      socket.close();
     } finally { journal.close(); control.close(); lock.release(); await studio.close(); }
   });
 

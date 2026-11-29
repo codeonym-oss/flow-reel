@@ -436,6 +436,7 @@ details.fold .today { min-width: 0 } .spent { max-width: 560px }
 .held-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 20px 12px; padding: 10px 14px;
   border: 1px solid var(--you); border-radius: 10px; background: var(--now-soft) }
 .held-bar .what { flex: 1; min-width: 240px; font-size: 14px }
+.held-bar .answer { min-width: 200px; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 8px; font: inherit; background: var(--sheet); color: var(--ink) }
 /* A held run the tab holds takes the person's pointer and keys (GH-223). */
 .frame.live.yours { cursor: default; outline: 2px solid var(--you); outline-offset: -2px; touch-action: none }
 .frame.live.yours:focus-visible { outline-width: 3px }

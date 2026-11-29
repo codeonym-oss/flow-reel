@@ -8,6 +8,9 @@ export type State = typeof STATES[number];
 /** A named point where a run can be held: before a phase, or before a step of the script being recorded. */
 export type Gate = { before: "phase"; phase: Phase } | { before: "step"; step: number };
 
+/** What the script asks a person, held by `interrupt` inside its step (GH-224 decision 001); never the value typed. */
+export interface Interrupting { message: string; input?: "text" | "secret" }
+
 /** What happens to a run, as its journal keeps it. */
 export type RunEvent =
   /** The run exists; a check says so, a compose says nothing (GH-168 decision 001). */
@@ -21,8 +24,11 @@ export type RunEvent =
   | { type: "phase-finished"; phase: Phase; reused?: true }
   /** A client asked the run to hold at the next gate: `by` names it ("the studio"). */
   | { type: "hold"; by: string }
-  /** It is held at `gate`, and waits for a person until `until` (an ISO time, GH-221 decision 002). */
-  | { type: "held"; gate: Gate; until: string }
+  /** It is held at `gate`, and waits for a person until `until` (an ISO time, GH-221 decision 002), or with no end. An
+   * interrupt holds it inside the step `gate` names, with no hold asked (GH-224). */
+  | { type: "held"; gate: Gate; until?: string; interrupt?: Interrupting }
+  /** A person uses the screen of a run an interrupt holds: it waits until `until`, and no longer goes on by itself. */
+  | { type: "stepped-in"; until: string }
   /** Its controlling client is gone: it waits until `until`, `limits.away` from then, if that is sooner. */
   | { type: "away"; until: string }
   /** A client let a held run go on: to the next gate, or on. */
@@ -58,8 +64,8 @@ export interface RunState {
   holding: boolean;
   /** The client that holds it, or wants it held. */
   holder?: string;
-  /** Where a held run is held, the state it goes back to, and until when it waits for a person. */
-  held?: { gate: Gate; from: "queued" | "running"; until: string };
+  /** Where a held run is held, the state it goes back to, until when it waits for a person, and what an interrupt asks. */
+  held?: { gate: Gate; from: "queued" | "running"; until?: string; interrupt?: Interrupting };
   /** The phase it was let start after being held before it: it isn't held there twice. */
   passed?: Phase;
   /** A client asked the run to end; its driver is ending it. */
@@ -126,14 +132,19 @@ export function next(run: RunState | undefined, event: RunEvent): RunState {
       return { ...run, holding: true, holder: event.by };
     case "held": {
       if (run.state === "held") return refuse("it is held");
-      if (!run.holding) return refuse("nobody asked it to hold");
-      const { gate } = event;
+      const { gate, interrupt } = event;
+      if (!run.holding && !interrupt) return refuse("nobody asked it to hold");
+      if (interrupt && gate.before !== "step") return refuse("an interrupt holds it inside a step");
       if (gate.before === "phase" ? run.phase !== undefined || gate.phase !== nextPhase(run) : run.phase !== "record" && run.phase !== "check") {
         return refuse("it isn't at that gate");
       }
       if (gate.before === "phase" && gate.phase === run.passed) return refuse("it was let through that gate");
-      return { ...rest, state: "held", holding: false, held: { gate, from: run.state as "queued" | "running", until: event.until } };
+      return { ...rest, state: "held", holding: false, held: { gate, from: run.state as "queued" | "running",
+        ...(event.until === undefined ? {} : { until: event.until }), ...(interrupt ? { interrupt } : {}) } };
     }
+    case "stepped-in":
+      if (run.state !== "held" || !run.held?.interrupt) return refuse("no interrupt holds it");
+      return { ...run, held: { ...run.held, until: event.until } };
     case "away":
       if (run.state !== "held" || !run.held) return refuse("it isn't held");
       return { ...run, held: { ...run.held, until: event.until } };
@@ -145,6 +156,7 @@ export function next(run: RunState | undefined, event: RunEvent): RunState {
       }
       const { held, holder, ...without } = run;
       const { gate, from } = held;
+      if (held.interrupt && event.type === "step") return refuse("an interrupt asks for an answer");
       return { ...without, state: from, holding: event.type === "step", ...(event.type === "step" && holder ? { holder } : {}),
         ...(gate.before === "phase" ? { passed: gate.phase } : {}) };
     }

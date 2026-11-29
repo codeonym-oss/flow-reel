@@ -138,7 +138,8 @@ export function planTimeline(
       ms(insertions.filter((i) => i.frame < frame).reduce((n, i) => n + i.frames, 0));
     const needed = holdMs ? startMs + holdMs : visualEnd;
     const extra = Math.max(0, Math.ceil((needed - visualEnd) * fps / 1000 - 1e-9));
-    const result = { ...step, startMs, actionEndMs: mapWith(step.actionEndMs), endMs: visualEnd + ms(extra) };
+    // A step that opens where a hold joined two parts acts there too: its start and its action's end meet.
+    const result = { ...step, startMs, actionEndMs: Math.max(startMs, mapWith(step.actionEndMs)), endMs: visualEnd + ms(extra) };
     if (extra) {
       insertions.push({ frame, frames: extra });
       order();

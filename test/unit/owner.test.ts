@@ -114,6 +114,9 @@ describe("a run's process", () => {
     await expect(other.input({ type: "key", key: "s" })).rejects.toThrow("the studio controls it");
     await expect(studio.input({ type: "paste", text: "hunter2" })).rejects.toThrow(/^it isn't held before a step$/);
     await expect(studio.input({ type: "key", key: "" })).rejects.toThrow(/^a key must have a name/);
+    // Nothing asks: an answer is refused, and only the client that holds it may give one (GH-224).
+    await expect(other.answer()).rejects.toThrow("the studio controls it");
+    await expect(studio.answer("x")).rejects.toThrow(/^it isn't asking anything$/);
     studio.close();
     await until(() => readJournal(run.dir).some(({ type }) => type === "away"));
     await other.send("release");

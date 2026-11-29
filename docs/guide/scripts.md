@@ -31,7 +31,7 @@ export default script({ url: "http://localhost:4173" }, async ({ page, comment }
 ## The body's context
 
 The body receives `page` (a Playwright `Page`) and the standalone words: `comment`, `sound`, `flash`, `zoomIn`,
-`zoomOut`, `speedUp`, `skip`, `card` and `lowerThird`. Take only the ones you use:
+`zoomOut`, `speedUp`, `skip`, `card`, `lowerThird` and `interrupt`. Take only the ones you use:
 
 ```ts
 export default script({ url }, async ({ page, comment, card, speedUp }) => { /* ... */ });
@@ -87,6 +87,33 @@ sound(Sounds.feedback.SUCCESS);
 ```
 
 Don't add sleeps. For waits longer than a few seconds, use [`speedUp` or `skip`](picture.md#long-waits).
+
+## Asking a person
+
+Some steps only a person can do: a login with a second factor, a one-time code, a payment. `interrupt` holds the run
+there with a message in the studio, and stops the recording until it goes on, so the reel shows none of it:
+
+```ts
+await interrupt("Sign in with your test account", { until: page.getByText("Welcome") });
+const code = await interrupt("Type the code sent to your phone", { input: "secret" });
+await page.getByLabel("Code").fill(code);
+```
+
+While it waits, anyone watching the run in the studio can use its app in the live picture, or press **Continue**.
+It goes on when:
+
+- someone presses Continue, or types the value it asks for, with `input: "text"` or `"secret"` (typed unseen). The
+  value goes to the script and is never written, in the run's folder or anywhere else. Fill a secret into a password
+  field: what a script types there is kept in the reel only as a mask.
+- the `until` element appears.
+- its `timeout` (in milliseconds) runs out, with `autoResolve: true`: then it returns `default`. Without
+  `autoResolve`, the run stops. The timeout is `limits.held` by default, and `"never"` waits until someone comes. Once
+  someone uses its app, it waits `limits.held` from then, and no longer goes on by itself.
+
+`autoResolve` can't go with `until` or with `"never"`, and with `input` it needs a `default`: those are refused when the
+script reaches them. A run started with `--unattended`, or with `FLOW_REEL_UNATTENDED=1` (for CI), has nobody to ask:
+an `autoResolve` interrupt goes on at once, and any other fails its step with its message. In a check, the studio
+shows the message and Continue, without the app's picture.
 
 ## Fixed so every compose is the same
 

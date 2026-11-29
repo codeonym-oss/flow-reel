@@ -25,7 +25,9 @@ export type ServerMessage = { v: typeof STUDIO_API_VERSION } & (
  * `input` to a run the tab holds (GH-223). */
 export type ClientMessage = { v: typeof STUDIO_API_VERSION } & (
   | { type: "ping" | "cancel" | "hold" | "step" | "release" }
-  | { type: "input"; input: Input });
+  | { type: "input"; input: Input }
+  /** Answers the interrupt that holds the run; `value` is what was typed for its input (GH-224). */
+  | { type: "answer"; value?: string });
 export type { Input };
 
 /** Where a run is held: before a phase, or before a step (0-based) while it records. */
@@ -53,7 +55,9 @@ export interface LiveRun {
   /** Who asked it to hold at its next gate. */
   holding?: string;
   /** Where it is held, who holds it, since when, and until when it waits for a person (GH-221). */
-  held?: { gate: HeldGate; by: string; since: string; until: string };
+  held?: { gate: HeldGate; by: string; since: string; until?: string;
+    /** What the script asks, held by `interrupt` (GH-224): Continue, or the value typed, answers it. */
+    interrupt?: { message: string; input?: "text" | "secret" } };
   /** This tab holds it, or asked it to hold. */
   yours?: true;
   /** Why it ended, unless it is done. */

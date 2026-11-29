@@ -21,7 +21,8 @@ export interface CheckedSteps {
   steps: { comment?: string; startMs: number; endMs: number }[];
 }
 
-export async function check({ scriptsDir, script: path, brand, out }: RecordJob, integration: Integration, report: Report, holds?: Holds): Promise<void> {
+export async function check({ scriptsDir, script: path, brand, out }: RecordJob, integration: Integration, report: Report, holds?: Holds,
+  unattended = false): Promise<void> {
   const file = join(scriptsDir, path);
   const script = await integration.load(file);
   checkBrandFiles(scriptsDir, brand);
@@ -36,7 +37,7 @@ export async function check({ scriptsDir, script: path, brand, out }: RecordJob,
   try {
     session = await script.open();
     try {
-      await session.run(stageOf({ clock, events, timer, scriptsDir, dir: dirname(file), brand }));
+      await session.run(stageOf({ clock, events, timer, scriptsDir, dir: dirname(file), brand, holds, unattended }));
       await timer.finish();
     } catch (error) {
       await keepFailed(error, session, out, path, script.viewport);
