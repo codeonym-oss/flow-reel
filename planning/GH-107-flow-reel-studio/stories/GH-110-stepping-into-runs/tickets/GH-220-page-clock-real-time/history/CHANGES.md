@@ -1,3 +1,4 @@
 - 2026-11-29: drafted in the story pass of GH-110, decided alone.
 - 2026-11-29: tracked as #220.
 - 2026-11-29: ticket pass, decided alone: decision 001; impl.md; status planned.
+- 2026-11-29: done in #228.

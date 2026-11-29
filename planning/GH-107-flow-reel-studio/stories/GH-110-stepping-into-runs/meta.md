@@ -3,7 +3,7 @@ kind: story
 title: Stepping in
 key: GH-110
 parent: GH-107
-status: tracked
+status: done
 branch:
 tracker-url: https://github.com/codeonym-oss/flow-reel/issues/110
 mr:
