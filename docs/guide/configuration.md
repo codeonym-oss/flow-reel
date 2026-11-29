@@ -1,11 +1,12 @@
 # Configure the composer
 
 The composer's **settings** are the integration that runs the script, the voice that speaks its comments, and the
-brand that cards and overlays follow. They come from three places, and the first one that sets a value wins:
+brand that cards and overlays follow. They come from four places, and the first one that sets a value wins:
 
 1. **flags** on `flow-reel compose`;
 2. **`flow-reel.json`** at the workspace's root;
-3. **the defaults.**
+3. **the [global configuration](#the-global-configuration)**, for every workspace on this computer;
+4. **the defaults.**
 
 ```json
 {
@@ -51,6 +52,22 @@ npx flow-reel compose reels/settings.reel.ts --voice openai --save-config   # sw
 ```
 
 Every key is in [flow-reel.json](../reference/settings.md).
+
+## The global configuration
+
+`config.json` in flow-reel's [data folder](runs.md#where-runs-are) sets the defaults of every workspace on this
+computer: `integration`, `voice`, `limits` and `keepRuns`. The brand stays in each workspace, since its files are the
+workspace's. `flow-reel config` writes it:
+
+```sh
+npx flow-reel config set voice '{"adapter":"openai","speaker":"nova"}' --global
+npx flow-reel config list      # in a workspace: each value, and whether it is local, global or a default
+```
+
+- **A voice entry is taken whole** from the nearest level that has one: a workspace with its own `voice` uses none of
+  the global one's speaker, model or endpoint.
+- `limits` are taken one phase at a time; `integration` and `keepRuns` from the nearest level.
+- The environment sets no setting.
 
 ## Credentials
 

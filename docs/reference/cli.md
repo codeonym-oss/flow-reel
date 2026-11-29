@@ -145,6 +145,26 @@ no copy left to play: its reel stays in the output folder.
 
 The studio needs no account and no internet: its fonts and code come with flow-reel.
 
+## `config`
+
+Shows and changes the [global configuration](../guide/configuration.md#the-global-configuration), which sets the
+defaults of every workspace on this computer, or the workspace's `flow-reel.json`.
+
+```sh
+npx flow-reel config set voice '{"adapter":"openai","speaker":"nova"}' --global
+npx flow-reel config set voice.speaker coral          # this workspace's flow-reel.json
+npx flow-reel config get voice.adapter
+npx flow-reel config unset voice
+npx flow-reel config list                             # what applies here, and from where
+```
+
+- `--local` is the default inside a workspace; outside one, give `--global`.
+- A key is a dotted path, such as `voice.adapter` or `limits.render`. A value that reads as JSON is JSON (`30`,
+  `true`, an object); anything else is text.
+- `list` prints `key = value  (level)`, the level being `local`, `global` or `default`; with `--global` or
+  `--local`, only that file's values. `--json` prints the rows.
+- A change that would make the file invalid is refused, naming why.
+
 ## `export`
 
 ```sh

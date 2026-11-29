@@ -176,7 +176,12 @@ _Avoid:_ TTS, transcription model.
 
 **Settings**
 Which integration and voice the composer uses, and the voice's speaker and language. They come from flags, then the
-workspace's `flow-reel.json`, then the defaults.
+workspace's `flow-reel.json`, then the **global configuration**, then the defaults.
+
+**Global configuration**
+`config.json` in flow-reel's data folder: the settings every workspace on this computer starts from. The workspace's
+`flow-reel.json` is the **local** configuration.
+_Avoid:_ user config, home config.
 _Avoid:_ options (a script's own options, such as `url` and `autoZoom`).
 
 **Recording**

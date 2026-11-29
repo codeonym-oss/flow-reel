@@ -33,6 +33,15 @@ const start = (data: string, root: string, script = "reels/a.reel.ts"): Promise<
 };
 
 describe("a run's folder", () => {
+  it("takes its limits and keepRuns from the workspace, then the global configuration (GH-111 decision 001)", async () => {
+    const data = folder();
+    writeFileSync(join(data, "config.json"), JSON.stringify({ version: 1, limits: { render: 30, record: 20 }, keepRuns: 2 }));
+    const root = project({ "reels/a.reel.ts": "a" });
+    writeFileSync(join(root, "flow-reel.json"), JSON.stringify({ ...config, limits: { render: 10 } }));
+    const { request } = await start(data, root);
+    expect(request).toMatchObject({ limits: { record: 20, voice: 60, render: 10 }, keepRuns: 2 });
+  });
+
   it("holds what was asked, a copy of the scripts folder, and the clips of the reel it replaces", async () => {
     const data = folder();
     const root = project({ "reels/a.reel.ts": "a", "reels/helpers/login.ts": "h", "reels/brand/logo.svg": "l", ".env": "SECRET",

@@ -4,6 +4,7 @@ import { type Settings, type SettingsFlags, credentialsFor, resolveSettings } fr
 import { type RunState } from "../run/machine.ts";
 import type { OtherKind } from "../run/phases.ts";
 import { type Workspace, findScript, findWorkspace, reelFolder } from "../workspace/workspace.ts";
+import { layered, readGlobal } from "../workspace/global.ts";
 import { localSlug, rememberWorkspace } from "./data.ts";
 import { detectEngine, ensureImage, packageVersion } from "./engine.ts";
 import { whatNext } from "./resume.ts";
@@ -31,7 +32,7 @@ export interface Started { id: string; run: Run; workspace: Workspace; settings:
 export async function startCompose(data: string, { path, out, sound = true, flags = {}, env = process.env, say, from, kind }: ComposeAsk): Promise<Started> {
   const { workspace, script } = findScript(path);
   const known = rememberWorkspace(data, workspace);
-  const settings = resolveSettings(workspace.config, flags);
+  const settings = resolveSettings(layered(workspace.config, readGlobal(data)), flags);
   // Only a compose speaks, so only it needs a key.
   const credentials = kind ? [] : credentialsFor(settings, env);
   const version = packageVersion();

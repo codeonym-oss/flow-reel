@@ -8,6 +8,7 @@ import type { Brand } from "../composer/cards/brand.ts";
 import { DEFAULT_KEEP_RUNS, DEFAULT_LIMITS, type Limits } from "../workspace/limits.ts";
 import type { Settings } from "../settings.ts";
 import { type Workspace, type WorkspaceScript, skipped } from "../workspace/workspace.ts";
+import { readGlobal } from "../workspace/global.ts";
 import { workspaceDir } from "./data.ts";
 import { copyFile, copyTree, describeFiles, listFiles, sha256, slashes, treeHash, writeDurable } from "./files.ts";
 
@@ -91,11 +92,12 @@ export async function createRun(data: string, { workspace, script, settings, sou
     mkdirSync(previous);
     keepClips(reel, previous);
     const { id, title } = workspace.config.workspace;
+    const global = readGlobal(data);
     const request: RunRequest = { version: 1, flowReel, workspace: { id, title, root: workspace.root },
       script: { name: script.name, path: script.path, sha256: await sha256(join(scripts, script.path)),
         folder: treeHash(await describeFiles(scripts, listFiles(scripts))) },
       scripts: workspace.config.scripts, settings, brand: workspace.config.brand ?? {}, sound,
-      limits: { ...DEFAULT_LIMITS, ...workspace.config.limits }, keepRuns: workspace.config.keepRuns ?? DEFAULT_KEEP_RUNS,
+      limits: { ...DEFAULT_LIMITS, ...global.limits, ...workspace.config.limits }, keepRuns: workspace.config.keepRuns ?? global.keepRuns ?? DEFAULT_KEEP_RUNS,
       reel, credentials, from, ...(kind ? { kind } : {}), startedAt: new Date().toISOString() };
     writeDurable(join(building, REQUEST_FILE), `${JSON.stringify(request, null, 2)}\n`);
     for (;;) {
