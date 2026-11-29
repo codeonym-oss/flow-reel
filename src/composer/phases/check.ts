@@ -11,6 +11,7 @@ import type { Report } from "../progress.ts";
 import type { ComposerEvent } from "../schema/events.ts";
 import { STEPS_FILE } from "../schema/files.ts";
 import { stepTimer } from "../steps.ts";
+import type { Holds } from "../holds.ts";
 import { type RecordJob, stageOf } from "./record.ts";
 
 /** What a check leaves: the steps that worked, timed from the script's start. */
@@ -20,7 +21,7 @@ export interface CheckedSteps {
   steps: { comment?: string; startMs: number; endMs: number }[];
 }
 
-export async function check({ scriptsDir, script: path, brand, out }: RecordJob, integration: Integration, report: Report): Promise<void> {
+export async function check({ scriptsDir, script: path, brand, out }: RecordJob, integration: Integration, report: Report, holds?: Holds): Promise<void> {
   const file = join(scriptsDir, path);
   const script = await integration.load(file);
   checkBrandFiles(scriptsDir, brand);
@@ -28,7 +29,9 @@ export async function check({ scriptsDir, script: path, brand, out }: RecordJob,
   const started = performance.now();
   const clock = { now: () => performance.now() - started };
   const events: ComposerEvent[] = [];
-  const timer = stepTimer({ clock, idle: () => session.idle(), opened: ({ startMs, ...step }) => report({ type: "step", ...step, t: Math.round(startMs) }) });
+  // A check has no capture: a hold only waits (GH-222 decision 002).
+  const timer = stepTimer({ clock, idle: () => session.idle(), opened: ({ startMs, ...step }) => report({ type: "step", ...step, t: Math.round(startMs) }),
+    gate: holds && ((index) => holds.before(index)) });
   let session!: Awaited<ReturnType<typeof script.open>>;
   try {
     session = await script.open();

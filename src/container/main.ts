@@ -9,6 +9,7 @@ import { record } from "../composer/phases/record.ts";
 import { render } from "../composer/phases/render.ts";
 import { makeGif } from "../composer/media/gif.ts";
 import { voice } from "../composer/phases/voice.ts";
+import { holds } from "../composer/holds.ts";
 import type { Integration } from "../composer/ports.ts";
 import { readJson } from "../composer/schema/read.ts";
 import { type CueSheet, validateCues } from "../composer/schema/cues.ts";
@@ -29,14 +30,17 @@ process.stdout.write = process.stderr.write.bind(process.stderr) as typeof proce
 const send = (message: ContainerMessage) => new Promise<void>((resolve) => { write(`${JSON.stringify(message)}\n`, () => resolve()); });
 const report = (message: ContainerMessage) => { void send(message); };
 
+// The script stops before a step while the run's process holds it (GH-222 decision 002).
+const held = holds((step) => report({ type: "gate", step }));
+
 async function run(request: ContainerRequest): Promise<void> {
   switch (request.phase) {
     case "record":
       return record({ scriptsDir: MOUNTS.scripts, script: request.script, brand: request.brand, out: MOUNTS.out },
-        INTEGRATIONS[request.integration], report);
+        INTEGRATIONS[request.integration], report, held);
     case "check":
       return check({ scriptsDir: MOUNTS.scripts, script: request.script, brand: request.brand, out: MOUNTS.out },
-        INTEGRATIONS[request.integration], report);
+        INTEGRATIONS[request.integration], report, held);
     case "voice":
       return voice({ cues: readJson<CueSheet>(join(MOUNTS.record, CUES_FILE), validateCues), previous: MOUNTS.previous, out: MOUNTS.out },
         // The run's process asked the voice, and saved its answers (GH-112 decision 001).
@@ -64,7 +68,8 @@ const grab = () => {
   pictures = startPictures(sendPicture, () => { pictures = undefined; setTimeout(grab, 1000).unref(); });
 };
 const input = lineReader((line) => {
-  if (request.phase !== "record") return;
+  if (line === "hold" || line === "step" || line === "release") return held.input(line);
+  if (request.phase !== "record" || (line !== "watch" && line !== "unwatch")) return;
   watching = (line as ContainerInput) === "watch";
   if (watching) grab();
   else { pictures?.stop(); pictures = undefined; }

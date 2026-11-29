@@ -1,7 +1,7 @@
 // The first phase: replays a script through the integration while capturing the display, and writes the capture and the
 // cue sheet. It runs in the composer's container; it is the only phase that runs the script.
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { type Brand, checkBrandFiles } from "../cards/brand.ts";
@@ -10,7 +10,8 @@ import { cardRequest, cardWords } from "../cards/words.ts";
 import { zoomOutEvent, zoomOutSettings } from "../effects.ts";
 import { keepFailed } from "../failed.ts";
 import { screenFor, startDisplay } from "../media/display.ts";
-import { FPS, durationMs, firstFrameOfColour, startRecording, videoFrames } from "../media/recording.ts";
+import { FPS, type Recording, durationMs, firstFrameOfColour, joinCaptures, startRecording, videoFrames } from "../media/recording.ts";
+import type { Holds } from "../holds.ts";
 import type { Integration, Session, Stage } from "../ports.ts";
 import type { Report } from "../progress.ts";
 import type { CueSheet } from "../schema/cues.ts";
@@ -46,7 +47,7 @@ export interface RecordJob {
 
 const ARCH: Record<string, string> = { x64: "amd64", arm64: "arm64" };
 
-export async function record({ scriptsDir, script: path, brand, out }: RecordJob, integration: Integration, report: Report): Promise<void> {
+export async function record({ scriptsDir, script: path, brand, out }: RecordJob, integration: Integration, report: Report, holds?: Holds): Promise<void> {
   const file = join(scriptsDir, path);
   const script = await integration.load(file);
   checkBrandFiles(scriptsDir, brand);
@@ -56,7 +57,7 @@ export async function record({ scriptsDir, script: path, brand, out }: RecordJob
   let replayed: Awaited<ReturnType<typeof replay>>;
   try {
     const session = await script.open();
-    try { replayed = await replay(session, { capture, viewport, scriptsDir, dir: dirname(file), brand, report }); }
+    try { replayed = await replay(session, { capture, viewport, scriptsDir, dir: dirname(file), brand, report, holds }); }
     catch (error) {
       await keepFailed(error, session, out, path, viewport);
       throw error;
@@ -64,14 +65,14 @@ export async function record({ scriptsDir, script: path, brand, out }: RecordJob
   } finally {
     display.kill();
   }
-  const { steps, events, cutMs } = replayed;
+  const { steps, events, cutMs, gaps } = replayed;
   const cues: CueSheet = {
     version: 1,
     script: { file: path, sha256: createHash("sha256").update(readFileSync(file)).digest("hex") },
     integration: integration.name,
     platform: `linux/${ARCH[process.arch] ?? process.arch}`,
     viewport, fps: FPS, autoZoom: script.autoZoom,
-    capture: { file: CAPTURE_FILE, frames: videoFrames(capture), cutMs },
+    capture: { file: CAPTURE_FILE, frames: videoFrames(capture), cutMs, ...(gaps.length ? { gaps } : {}) },
     steps, events,
   };
   writeFileSync(join(out, CUES_FILE), `${JSON.stringify(cues, null, 2)}\n`);
@@ -107,9 +108,15 @@ export function stageOf({ clock, events, timer, scriptsDir, dir, brand }: { cloc
   };
 }
 
-/** Replays the open script while capturing; its times come back on the video's clock, `cutMs` into the capture. */
-async function replay(session: Session, { capture, viewport, scriptsDir, dir, brand, report }: { capture: string;
-  viewport: [number, number]; scriptsDir: string; dir: string; brand: Brand; report: Report }) {
+/** A part of the capture: a hold while recording ends one, going on starts the next (GH-222 decision 001). */
+interface Part { file: string; recording: Recording; startAt: number; markMs: number; ranMs?: number }
+
+/**
+ * Replays the open script while capturing, in parts when it is held, and joins them into `capture`; its times come
+ * back on the video's clock, `cutMs` into the capture, with the gaps where later parts start.
+ */
+async function replay(session: Session, { capture, viewport, scriptsDir, dir, brand, report, holds }: { capture: string;
+  viewport: [number, number]; scriptsDir: string; dir: string; brand: Brand; report: Report; holds?: Holds }) {
   const events: ComposerEvent[] = [];
   // Each click and typing with a box is also reported, for the live picture's target (GH-138 decision 004).
   const [width, height] = viewport;
@@ -123,49 +130,82 @@ async function replay(session: Session, { capture, viewport, scriptsDir, dir, br
     }
     return log(...added);
   };
-  const recording = await startRecording(capture, screenFor(viewport));
-  const until = (ms: number) => sleep(Math.max(0, ms - recording.now()));
-  await until(MARK_AT_MS);
-  const markMs = recording.now();
-  await session.showMarker(MARK_RGB);
-  await until(markMs + MARK_HOLD_MS);
-  await session.hideMarker();
-  await until(CUT_MS + LEAD_IN_MS);
-  const timer = stepTimer({ clock: recording, idle: () => session.idle(), opened: ({ startMs, ...step }) =>
+  // The script's clock runs across the parts, and stands still between them.
+  const parts: Part[] = [];
+  const clock = { now: () => { const part = parts.at(-1)!; return part.startAt + part.recording.now(); } };
+  const startPart = async (startAt: number, leadMs: number) => {
+    const file = join(dirname(capture), `capture-${parts.length + 1}.mp4`);
+    const recording = await startRecording(file, screenFor(viewport));
+    const until = (ms: number) => sleep(Math.max(0, ms - recording.now()));
+    await until(MARK_AT_MS);
+    const markMs = recording.now();
+    parts.push({ file, recording, startAt, markMs });
+    await session.showMarker(MARK_RGB);
+    await until(markMs + MARK_HOLD_MS);
+    await session.hideMarker();
+    await until(CUT_MS + leadMs);
+  };
+  const stopPart = async () => {
+    const part = parts.at(-1)!;
+    if (part.ranMs === undefined) part.ranMs = await part.recording.stop();
+  };
+  await startPart(0, LEAD_IN_MS);
+  const timer = stepTimer({ clock, idle: () => session.idle(), opened: ({ startMs, ...step }) =>
     // On the video's clock as near as it is known before the marker is found: the video starts about CUT_MS in (GH-139 decision 001).
-    report({ type: "step", ...step, t: Math.max(0, startMs - CUT_MS) }) });
-  let ranMs = 0;
+    report({ type: "step", ...step, t: Math.max(0, startMs - CUT_MS) }),
+    gate: holds && ((index) => holds.before(index, {
+      pause: stopPart,
+      resume: async () => { const last = parts.at(-1)!; await startPart(last.startAt + last.ranMs!, 0); },
+    })) });
   try {
-    await session.run(stageOf({ clock: recording, events, timer, scriptsDir, dir, brand }));
+    await session.run(stageOf({ clock, events, timer, scriptsDir, dir, brand }));
     // A zoom the script never zoomed out of eases out as the script ends (story decision 011).
     const lastZoom = events.findLast((e) => e.type === "zoom");
     if (lastZoom?.type === "zoom" && lastZoom.zoom === "in") {
-      events.push(zoomOutEvent(recording.now(), zoomOutSettings()));
+      events.push(zoomOutEvent(clock.now(), zoomOutSettings()));
     }
     await timer.finish();
     await sleep(TAIL_MS);
   } finally {
-    ranMs = await recording.stop();
+    await stopPart();
   }
-  const captureMs = durationMs(capture);
-  if (captureMs < ranMs * (1 - MAX_SHORTFALL)) {
-    const behind = Math.round((1 - captureMs / ranMs) * 100);
-    throw new Error(`the screen capture fell ${behind} % behind real time (${captureMs} ms of video for ` +
-      `${Math.round(ranMs)} ms recorded), so its timing can't be trusted. The machine is too busy: close other ` +
-      "apps or containers and compose again, or compose on a machine with more CPU.");
-  }
-
-  const markFrameMs = firstFrameOfColour(capture, MARK_RGB, CUT_MS);
-  if (markFrameMs === undefined || markFrameMs < markMs) throw new Error("the timing marker isn't in the capture");
-  // The video starts on the capture frame nearest CUT_MS in on-screen time; times move from the composer's clock to it.
   const frameMs = 1000 / FPS;
-  const cutMs = markFrameMs + Math.round((CUT_MS - markMs) / frameMs) * frameMs;
-  const shift = markFrameMs - markMs - cutMs;
-  for (const s of timer.steps) {
-    s.startMs = Math.round(s.startMs + shift);
-    s.actionEndMs = Math.round(s.actionEndMs + shift);
-    s.endMs = Math.round(s.endMs + shift);
+  let before = 0;
+  const measured = parts.map((part) => {
+    const captureMs = durationMs(part.file);
+    if (captureMs < part.ranMs! * (1 - MAX_SHORTFALL)) {
+      const behind = Math.round((1 - captureMs / part.ranMs!) * 100);
+      throw new Error(`the screen capture fell ${behind} % behind real time (${captureMs} ms of video for ` +
+        `${Math.round(part.ranMs!)} ms recorded), so its timing can't be trusted. The machine is too busy: close other ` +
+        "apps or containers and compose again, or compose on a machine with more CPU.");
+    }
+    const markFrameMs = firstFrameOfColour(part.file, MARK_RGB, CUT_MS);
+    if (markFrameMs === undefined || markFrameMs < part.markMs) throw new Error("the timing marker isn't in the capture");
+    // Each part starts on the capture frame nearest CUT_MS in on-screen time.
+    const cutMs = markFrameMs + Math.round((CUT_MS - part.markMs) / frameMs) * frameMs;
+    const at = before;
+    before += videoFrames(part.file) * frameMs;
+    return { ...part, at, cutMs, delay: markFrameMs - part.markMs };
+  });
+  if (measured.length === 1) renameSync(measured[0].file, capture);
+  else {
+    joinCaptures(measured.map(({ file }) => file), capture, join(dirname(capture), "parts.txt"));
+    for (const { file } of measured) rmSync(file);
+    rmSync(join(dirname(capture), "parts.txt"));
   }
-  for (const e of events) e.t += shift;
-  return { steps: timer.steps, events, cutMs };
+  // Times move from the script's clock to the video's: the joined capture's, from the first part's cut.
+  const { cutMs } = measured[0];
+  const toVideo = (t: number) => {
+    const part = measured.findLast(({ startAt }) => t >= startAt) ?? measured[0];
+    return part.at + (t - part.startAt) + part.delay - cutMs;
+  };
+  for (const s of timer.steps) {
+    s.startMs = Math.round(toVideo(s.startMs));
+    s.actionEndMs = Math.round(toVideo(s.actionEndMs));
+    s.endMs = Math.round(toVideo(s.endMs));
+  }
+  for (const e of events) e.t = toVideo(e.t);
+  // Each later part's start, up to its cut, is left out of the video.
+  const gaps = measured.slice(1).map(({ at, cutMs: partCut }) => ({ t: at - cutMs, durationMs: partCut }));
+  return { steps: timer.steps, events, cutMs, gaps };
 }

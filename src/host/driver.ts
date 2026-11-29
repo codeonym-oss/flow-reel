@@ -4,7 +4,7 @@ import type { Entry } from "../run/journal.ts";
 import { type RunEvent, type RunState, isEnded, todo } from "../run/machine.ts";
 import { limitMs, overLimit } from "../workspace/limits.ts";
 import { type Phase, RESULTS, type ResultPhase } from "../run/phases.ts";
-import type { PhaseHooks } from "./container.ts";
+import type { Gates, PhaseHooks } from "./container.ts";
 import { type Journal, openJournal } from "./journal.ts";
 import { resultProblem } from "./results.ts";
 import type { Run } from "./run-folder.ts";
@@ -44,12 +44,19 @@ export function drive(run: Run, work: Work): Driver {
   const cancelled = new AbortController();
   const { limits } = run.request;
   let wake = () => {};
+  // While a phase runs a script: what reaches its container, the phase's end, and its limit going on (GH-222).
+  let steer: ((input: "hold" | "step" | "release") => void) | undefined;
+  let endPhase: ((reason: Error) => void) | undefined;
+  let goOn: (() => void) | undefined;
   // A held run waits for a person until its time runs out, then is stopped (GH-221 decision 002).
   let waiting: ReturnType<typeof setTimeout> | undefined;
   const waitFor = (until: string) => {
     clearTimeout(waiting);
     waiting = setTimeout(() => {
-      if (journal.state.state === "held") { append({ type: "stopped", reason: "nobody came" }); wake(); }
+      if (journal.state.state !== "held") return;
+      append({ type: "stopped", reason: "nobody came" });
+      endPhase?.(new Error("nobody came"));
+      wake();
     }, Math.max(0, Date.parse(until) - Date.now()));
   };
   const minutesFromNow = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
@@ -77,16 +84,47 @@ export function drive(run: Run, work: Work): Driver {
   async function doPhase(phase: Phase): Promise<void> {
     append({ type: "phase-started", phase });
     const over = new AbortController();
-    const limit = limitMs(limits, phase);
-    const timer = limit === undefined ? undefined : setTimeout(() => over.abort(new Error(overLimit(limits, phase))), limit);
+    const ended = new AbortController();
+    endPhase = (reason) => ended.abort(reason);
+    // The limit doesn't count while the run is held inside the phase (GH-222 decision 002).
+    let left = limitMs(limits, phase);
+    let since = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const count = () => {
+      if (left === undefined) return;
+      since = Date.now();
+      timer = setTimeout(() => over.abort(new Error(overLimit(limits, phase))), left);
+    };
+    count();
+    goOn = () => { if (timer === undefined) count(); };
+    const gates: Gates = {
+      attach(send) {
+        steer = send;
+        if (journal.state.holding) send("hold");
+        return () => { steer = undefined; };
+      },
+      held(step) {
+        // A release crossed it: the container has the release too, and goes on.
+        if (!journal.state.holding) return;
+        clearTimeout(timer);
+        timer = undefined;
+        if (left !== undefined) left -= Date.now() - since;
+        const until = minutesFromNow(limits.held);
+        append({ type: "held", gate: { before: "step", step }, until });
+        waitFor(until);
+      },
+    };
     try {
-      const done = await work.phase(phase, { signal: AbortSignal.any([cancelled.signal, over.signal]), log: work.log, report: (what) => append({ type: "progress", phase, what }) });
+      const done = await work.phase(phase, { signal: AbortSignal.any([cancelled.signal, over.signal, ended.signal]), log: work.log,
+        report: (what) => append({ type: "progress", phase, what }), gates });
       if (done) reel = done;
     } catch (error) {
       if (journal.state.cancelling) return append({ type: "cancelled" });
+      // Stopped while it was held: nobody came.
+      if (isEnded(journal.state)) return;
       work.log(String((error as Error).stack ?? error));
       return append({ type: "failed", phase, message: (error as Error).message });
-    } finally { clearTimeout(timer); }
+    } finally { clearTimeout(timer); endPhase = undefined; goOn = undefined; }
     append({ type: "phase-finished", phase });
   }
 
@@ -113,8 +151,13 @@ export function drive(run: Run, work: Work): Driver {
 
   return {
     control(event) {
+      const atStep = journal.state.held?.gate.before === "step";
       append(event);
-      if (event.type === "step" || event.type === "release") clearTimeout(waiting);
+      if (event.type === "hold" || (event.type === "release" && !atStep)) steer?.(event.type);
+      if (event.type === "step" || event.type === "release") {
+        clearTimeout(waiting);
+        if (atStep) { steer?.(event.type); goOn?.(); }
+      }
       if (event.type === "cancel") cancelled.abort(new Error("the run was cancelled"));
       wake();
     },
@@ -123,7 +166,7 @@ export function drive(run: Run, work: Work): Driver {
       if (state === "held" && held) {
         const until = minutesFromNow(limits.away);
         if (until < held.until) { append({ type: "away", until }); waitFor(until); }
-      } else if (holding) append({ type: "release" });
+      } else if (holding) { append({ type: "release" }); steer?.("release"); }
       wake();
     },
     ended: toTheEnd(),

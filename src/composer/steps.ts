@@ -33,9 +33,11 @@ export interface StepTimerOptions {
   warn?: (message: string) => void;
   /** Called as a step opens, with its start on the clock. */
   opened?: (step: { index: number; comment?: string; startMs: number }) => void;
+  /** Awaited before each step starts, before it settles: a hold stops there (GH-222). */
+  gate?: (index: number) => Promise<void>;
 }
 
-export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.warn, opened = () => {} }: StepTimerOptions) {
+export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.warn, opened = () => {}, gate }: StepTimerOptions) {
   const steps: TranscriptStep[] = [];
   const queued: string[] = [];
   let open: { comment?: string; startMs: number; actionEndMs: number } | undefined;
@@ -53,6 +55,7 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
   };
 
   async function start(comment: string | undefined) {
+    await gate?.(steps.length);
     const settle = clock.now() + STEP_SETTLE_MS;
     await settled();
     await until(settle);

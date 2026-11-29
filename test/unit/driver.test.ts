@@ -2,6 +2,7 @@ import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { drive, type Work } from "../../src/host/driver.ts";
+import { holds } from "../../src/composer/holds.ts";
 import { JOURNAL_FILE, openJournal, readJournal } from "../../src/host/journal.ts";
 import type { Run } from "../../src/host/run-folder.ts";
 import { whatNext } from "../../src/host/resume.ts";
@@ -186,6 +187,62 @@ describe("driving a run", () => {
     } }));
     expect(await going.ended).toMatchObject({ state: "done" });
     expect(types(other)).not.toContain("held");
+  });
+
+  describe("held while it records (GH-222)", () => {
+    /** A recording of three steps, which its container holds before as the driver says. */
+    const recording = (run: Run, passed: number[], hold?: () => void): Work["phase"] => async (phase, { gates, signal }) => {
+      if (phase !== "record") return doPhase(run, phase);
+      const held = holds((step) => gates!.held(step));
+      const detach = gates!.attach((input) => held.input(input));
+      try {
+        hold?.();
+        for (let step = 0; step < 3; step++) {
+          await Promise.race([held.before(step), new Promise((_, reject) => signal!.addEventListener("abort", () => reject(signal!.reason as Error)))]);
+          passed.push(step);
+        }
+      } finally { detach(); }
+      await doPhase(run, phase);
+    };
+
+    it("holds before a step, steps to the next and goes on, and its limit doesn't count meanwhile", async () => {
+      const run = await startRun(folder());
+      run.request.limits = { ...run.request.limits, record: 0.002 };
+      const passed: number[] = [];
+      const gates: unknown[] = [];
+      const driver: ReturnType<typeof drive> = drive(run, working(run, {
+        phase: recording(run, passed, () => driver.control({ type: "hold", by: "the studio" })),
+        added(entry) {
+          if (entry.type !== "held") return;
+          gates.push(entry.gate);
+          setTimeout(() => driver.control({ type: gates.length === 1 ? "step" : "release" }), 300);
+        },
+      }));
+      expect(await driver.ended).toMatchObject({ state: "done" });
+      expect(gates).toEqual([{ before: "step", step: 0 }, { before: "step", step: 1 }]);
+      expect(passed).toEqual([0, 1, 2]);
+    });
+
+    it("stops a run held before a step that nobody comes to, and ends its phase", async () => {
+      const run = await startRun(folder());
+      run.request.limits = { ...run.request.limits, held: 0.001 };
+      const passed: number[] = [];
+      const driver: ReturnType<typeof drive> = drive(run, working(run, { phase: recording(run, passed, () => driver.control({ type: "hold", by: "the studio" })) }));
+      expect(await driver.ended).toMatchObject({ state: "stopped", ended: { phase: "record", message: "nobody came" } });
+      expect(passed).toEqual([]);
+    });
+
+    it("lets go a hold released before its step, whatever crosses it", async () => {
+      const run = await startRun(folder());
+      const passed: number[] = [];
+      const driver: ReturnType<typeof drive> = drive(run, working(run, { phase: recording(run, passed, () => {
+        driver.control({ type: "hold", by: "the studio" });
+        driver.control({ type: "release" });
+      }) }));
+      expect(await driver.ended).toMatchObject({ state: "done" });
+      expect(passed).toEqual([0, 1, 2]);
+      expect(types(run)).not.toContain("held");
+    });
   });
 
   it("fails when a phase is over its limit, after ending it", async () => {

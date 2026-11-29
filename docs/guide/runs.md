@@ -94,9 +94,10 @@ done all the same, and says where its own reel is.
 ## Hold a run
 
 The studio's run page holds a run at its next **gate**: before a phase, or before a step while it records. A held run
-waits for you: **Step** lets it go on to the next gate and hold there, **Release** lets it go on, and **Cancel run** ends
-it. The tab that holds a run controls it; another tab or computer only watches until it lets go. `watch` prints who
-holds a run, where, and since when.
+waits for you: **Step** lets it go on to the next gate and hold there, **Release** lets it go on, and **Cancel run**
+ends it. Held while it records, the run stops capturing until it goes on, and the reel leaves the hold out: it looks as
+if nobody stopped. The tab that holds a run controls it; another tab or computer only watches until it lets go. `watch`
+prints who holds a run, where, and since when.
 
 Nobody comes, and a held run stops after `limits.held` minutes (15). Its tab is closed, and it stops `limits.away` minutes
 (5) later, unless someone lets it go on. A stopped run can be resumed.
@@ -104,7 +105,8 @@ Nobody comes, and a held run stops after `limits.held` minutes (15). Its tab is 
 ## Time limits
 
 A phase that hangs ends with its limit's name. The defaults are 60 minutes for recording, 60 for voicing and 120 for
-rendering. `held` and `away` are how long a [held run](#hold-a-run) waits for a person. Change them in `flow-reel.json`:
+rendering. `held` and `away` are how long a [held run](#hold-a-run) waits for a person; the time it waits doesn't
+count against its phase's limit. Change them in `flow-reel.json`:
 
 ```json
 {

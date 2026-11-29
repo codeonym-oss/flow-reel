@@ -19,10 +19,13 @@ export type ContainerMessage = PhaseProgress
   /** The last message of a phase that didn't finish; the container's exit code isn't 0 either. */
   | { type: "failed"; message: string }
   /** A picture of the virtual screen, a base64 JPEG, while someone watches the recording (GH-138 decision 001). */
-  | { type: "picture"; jpeg: string };
+  | { type: "picture"; jpeg: string }
+  /** It stopped before step `step` (0-based), held, until its input says `step` or `release` (GH-222 decision 002). */
+  | { type: "gate"; step: number };
 
-/** What a run's process says to its container, one per line on its input: someone watches the recording, or nobody. */
-export type ContainerInput = "watch" | "unwatch";
+/** What a run's process says to its container, one per line on its input: someone watches the recording, or nobody;
+ * hold before the next step, go on to the next step and hold there, or go on. */
+export type ContainerInput = "watch" | "unwatch" | "hold" | "step" | "release";
 
 /** Where a container finds what its phase reads, and writes. Each is a mount, read-only except `out`. */
 export const MOUNTS = { scripts: "/scripts", previous: "/previous", spoken: "/spoken", record: "/record", voice: "/voice", plan: "/plan", reel: "/reel", out: "/out" } as const;
