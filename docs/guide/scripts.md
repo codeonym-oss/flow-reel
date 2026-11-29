@@ -37,8 +37,8 @@ The body receives `page` (a Playwright `Page`) and the standalone words: `commen
 export default script({ url }, async ({ page, comment, card, speedUp }) => { /* ... */ });
 ```
 
-Locators gain the chained words: `.comment()`, `.sound()`, `.flash()`, `.zoomIn()`, `.zoomOut()`, `.callout()` and
-`.highlight()`.
+Locators gain the chained words: `.comment()`, `.sound()`, `.flash()`, `.zoomIn()`, `.zoomOut()`, `.callout()`,
+`.highlight()` and `.redact()`.
 
 ## Steps and comments
 
@@ -103,8 +103,8 @@ While it waits, anyone watching the run in the studio can use its app in the liv
 It goes on when:
 
 - someone presses Continue, or types the value it asks for, with `input: "text"` or `"secret"` (typed unseen). The
-  value goes to the script and is never written, in the run's folder or anywhere else. Fill a secret into a password
-  field: what a script types there is kept in the reel only as a mask.
+  value goes to the script and is never written, in the run's folder or anywhere else. Type it only into a password
+  field or a [redacted](#keeping-things-private) one: anywhere else would show it, so the step fails.
 - the `until` element appears.
 - its `timeout` (in milliseconds) runs out, with `autoResolve: true`: then it returns `default`. Without
   `autoResolve`, the run stops. The timeout is `limits.held` by default, and `"never"` waits until someone comes. Once
@@ -114,6 +114,28 @@ It goes on when:
 script reaches them. A run started with `--unattended`, or with `FLOW_REEL_UNATTENDED=1` (for CI), has nobody to ask:
 an `autoResolve` interrupt goes on at once, and any other fails its step with its message. In a check, the studio
 shows the message and Continue, without the app's picture.
+
+## Keeping things private
+
+`redact` covers what the reel mustn't show, such as an email, a balance or a key the app displays:
+
+```ts
+await page.getByTestId("account-email").redact();
+await page.frameLocator("#billing").getByText(/IBAN/).redact({ style: "blur" });
+```
+
+Every element the locator matches is covered for the rest of the run, in its own frame: a black block (the default)
+or a blur, drawn in the page itself, so the reel, the studio's live picture and the stills never hold what is under
+it. The cover follows the element as the page scrolls and changes, and covers what is inside it. An element the page
+adds later is covered from its first frame: while a script has covers, what the page adds shows about a frame late. An
+element already there whose text changes so that the locator matches it now can show until it is covered: redact a
+container for that.
+
+**Redact at the top of the script.** What the script does before its first action is done before the reel starts, so
+those elements are covered from the reel's first frame.
+
+What a script types into a password field or a redacted one is kept only as a mask, as long as the text, in the reel
+and the run's files.
 
 ## Fixed so every compose is the same
 

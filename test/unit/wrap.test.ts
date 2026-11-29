@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { Sounds, type ComposerEvent, type Sound } from "../../src/composer/schema/events.ts";
 import { wrapPage, wrapScript } from "../../src/adapters/playwright/wrap.ts";
+import { redactStyle } from "../../src/adapters/playwright/redact.ts";
 
 // A fake of the Playwright surface the wrapper touches: the page, its mouse and locators. Every call lands in `calls`.
 interface Box { x: number; y: number; width: number; height: number }
@@ -123,6 +124,26 @@ describe("wrapPage", () => {
     await p.getByRole("textbox", { name: "Code" }).fill("s3cret-é");
     await p.keyboard.type("hunter2");
     expect(events.filter((e) => e.type === "type").map((e) => e.type === "type" && e.text)).toEqual(["*******•", "*******"]);
+  });
+
+  it("types a secret only into a password or redacted field (GH-225)", async () => {
+    const stage = { comment() {}, sound() {}, action: <T>(run: () => Promise<T>) => run(), checkEffect() {}, overlay: async () => {},
+      secret: (text: string) => text.includes("s3cret") };
+    const { page, calls } = fakePage({ "textbox Code": { x: 100, y: 100, width: 200, height: 30 }, "textbox Name": { x: 100, y: 200, width: 200, height: 30 } },
+      0, 0, false, { "textbox Code": "password" });
+    const p = wrapScript(page, { clock: { now: () => 0 }, events, sleep: async () => {}, stage }).page;
+    await p.getByRole("textbox", { name: "Code" }).fill("s3cret");
+    await expect(p.getByRole("textbox", { name: "Name" }).fill("my s3cret")).rejects
+      .toThrow("textbox Name isn't a password field or redacted: a secret typed there would show in the reel");
+    await expect(p.keyboard.type("s3cret")).rejects.toThrow("the focused element isn't a password field or redacted");
+    expect(calls.filter((call) => call.includes("s3cret"))).toEqual(['pressSequentially textbox Code "s3cret" 60']);
+  });
+
+  it("refuses a redaction's unknown style (GH-225)", () => {
+    expect(redactStyle(undefined)).toBe("block");
+    expect(redactStyle({ style: "blur" })).toBe("blur");
+    expect(() => redactStyle({ style: "pixelate" })).toThrow('style must be "block" or "blur"');
+    expect(() => redactStyle({ colour: "red" })).toThrow('unknown option "colour"');
   });
 
   it("wraps chained locators too", async () => {
@@ -279,6 +300,7 @@ describe("wrapPage with a stage", () => {
       async overlay(kind: string, props: Record<string, unknown>, _options: unknown, bounds?: () => Promise<unknown>) {
         log.push(`overlay ${kind} ${JSON.stringify(props)} ${JSON.stringify(await bounds?.())}`);
       },
+      secret: (text: string) => text.includes("s3cret"),
     };
     const script = wrapScript(page, { clock, events, sleep, warn: (m) => warnings.push(m), stage });
     return { log, p: script.page, script };

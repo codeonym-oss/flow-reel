@@ -132,6 +132,13 @@ declare module "playwright-core" {
     callout(text: string, options?: CalloutOptions): Promise<void>;
     /** Spotlights this element alone, like `callout` without the bubble. */
     highlight(options?: OverlayOptions): Promise<void>;
+    /**
+     * Covers every element this locator matches, in its frame, for the rest of the run: a black block (the default)
+     * or a blur, drawn in the page, so neither the reel, the live picture nor a still shows what is under it. What a
+     * script types into it is kept only as a mask. Redact before the script's first action to cover it from the reel's
+     * first frame: `await page.getByTestId("email").redact()`.
+     */
+    redact(options?: { style?: "block" | "blur" }): Promise<void>;
   }
 }
 

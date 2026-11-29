@@ -59,7 +59,8 @@ export const playwright: Integration = {
               // Playwright names a locator by role as getByRole('button', { name: … }).
               const role = target?.match(/getByRole\('([a-z]+)'/)?.[1];
               const elements = role ? await page.getByRole(role as Parameters<Page["getByRole"]>[0]).evaluateAll((found, max) =>
-                found.slice(0, max).map((el) => {
+                // A redacted element's words stay out of what a failed run keeps (GH-225).
+                found.filter((el) => !el.closest("[data-flow-reel-redact]")).slice(0, max).map((el) => {
                   const { x, y, width, height } = el.getBoundingClientRect();
                   const name = (el.getAttribute("aria-label") ?? (el as HTMLElement).innerText ?? el.textContent ?? "").trim().replace(/\s+/g, " ");
                   return { name: name.slice(0, 80), box: { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) } };
