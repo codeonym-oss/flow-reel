@@ -117,7 +117,8 @@ describe.skipIf(process.platform === "win32")("preflight.mjs", () => {
       return [found.image?.fix, found["voice-image"]?.fix, found.voice.status];
     };
     const pull = "docker pull ghcr.io/codeonym-oss/";
-    expect(await images("openai")).toEqual([`${pull}flow-reel:${supported}`, undefined, "fail"]);
+    // No flow-reel is installed here, so whether its key is saved is a note.
+    expect(await images("openai")).toEqual([`${pull}flow-reel:${supported}`, undefined, "note"]);
     expect(await images("qwen3-tts-0.6b")).toEqual([`${pull}flow-reel:${supported}`, `${pull}flow-reel-voice:${supported}`, "ok"]);
     // No voice: a silent reel, and a note to ask the person for one (GH-198).
     expect(await images(undefined)).toEqual([`${pull}flow-reel:${supported}`, undefined, "note"]);
@@ -139,27 +140,40 @@ describe.skipIf(process.platform === "win32")("preflight.mjs", () => {
     expect(checks(found.stdout).script.status).toBe("ok");
   });
 
-  it("checks a cloud voice's key variable, never its value (GH-49)", async () => {
+  it("checks that a cloud voice's key is saved for its server, never its value (GH-210)", async () => {
     const fake = fakePath("voices", { version: true, info: true, image: true });
     const { dir, script } = project("voices project");
-    const voice = async (config: unknown, version: string, env: NodeJS.ProcessEnv = {}) => {
+    // A flow-reel installed in the workspace whose `key list --json` prints the saved keys.
+    const keys: object[] = [];
+    mkdirSync(join(dir, "node_modules/flow-reel/dist"), { recursive: true });
+    writeFileSync(join(dir, "node_modules/flow-reel/package.json"), JSON.stringify({ version: supported }));
+    writeFileSync(join(dir, "node_modules/flow-reel/dist/cli.js"), `console.log(require("fs").readFileSync(${JSON.stringify(join(dir, "keys.json"))}, "utf8"))`);
+    const voice = async (config: unknown) => {
       writeFileSync(join(dir, "flow-reel.json"), JSON.stringify(config));
-      const result = await run(preflight, ["--script", script, "--version", version, "--json"], fake.path,
-        { OPENAI_API_KEY: "", MY_KEY: "", ...env });
+      writeFileSync(join(dir, "keys.json"), JSON.stringify(keys));
+      const result = await run(preflight, ["--script", script, "--json"], fake.path, { OPENAI_API_KEY: "sk-in-the-environment" });
       return { ...checks(result.stdout).voice, exit: result.status };
     };
-    expect(await voice(workspace(), supported)).toMatchObject({ exit: 0, detail: "no voice is set: the reel will be silent, with captions" });
-    expect(await voice(workspace({ voice: { adapter: "qwen3-tts-0.6b" } }), supported)).toMatchObject({ exit: 0, detail: expect.stringContaining("local voice") });
-    expect(await voice(workspace({ voice: { adapter: "openai" } }), supported))
-      .toMatchObject({ exit: 1, detail: "openai needs OPENAI_API_KEY, which isn't set here" });
-    const secret = "sk-preflight-secret";
-    const ok = await voice(workspace({ voice: { adapter: "openai", apiKeyEnv: "MY_KEY" } }), supported, { MY_KEY: secret });
-    expect(ok).toMatchObject({ exit: 0, detail: "openai, key in MY_KEY" });
-    expect(JSON.stringify(ok)).not.toContain(secret);
-    expect(await voice(workspace({ voice: { adapter: "openai", apiKey: secret } }), supported))
+    expect(await voice(workspace())).toMatchObject({ exit: 0, detail: "no voice is set: the reel will be silent, with captions" });
+    expect(await voice(workspace({ voice: { adapter: "qwen3-tts-0.6b" } }))).toMatchObject({ exit: 0, detail: expect.stringContaining("local voice") });
+    // An exported key doesn't count.
+    const missing = await voice(workspace({ voice: { adapter: "openai" } }));
+    expect(missing).toMatchObject({ exit: 1, detail: "openai needs OPENAI_API_KEY (global), which isn't saved",
+      fix: expect.stringContaining("npx flow-reel key set OPENAI_API_KEY --global") });
+    keys.push({ name: "OPENAI_API_KEY", scope: "global", server: "https://api.openai.com", store: "keychain" });
+    expect(await voice(workspace({ voice: { adapter: "openai" } }))).toMatchObject({ exit: 0, detail: "openai, key OPENAI_API_KEY (global) saved for https://api.openai.com" });
+    expect(await voice(workspace({ voice: { adapter: "openai", baseUrl: "https://elsewhere.example/v1" } })))
+      .toMatchObject({ exit: 1, detail: expect.stringContaining("would send OPENAI_API_KEY (global) to https://elsewhere.example") });
+    // A local key is the workspace's own.
+    const local = { adapter: "openai-compatible", baseUrl: "http://localhost:8880/v1", model: "kokoro", key: { name: "MY_KEY", scope: "local" } };
+    keys.push({ name: "MY_KEY", scope: "local", workspace: "another12345", server: "http://localhost:8880", store: "file" });
+    expect(await voice(workspace({ voice: local }))).toMatchObject({ exit: 1, detail: "openai-compatible needs MY_KEY (local), which isn't saved" });
+    keys.push({ name: "MY_KEY", scope: "local", workspace: "k3v9q2m7x5ta", server: "http://localhost:8880", store: "file" });
+    expect(await voice(workspace({ voice: local }))).toMatchObject({ exit: 0 });
+    expect(await voice(workspace({ voice: { adapter: "openai", apiKey: "sk-in-the-file" } })))
       .toMatchObject({ exit: 1, detail: expect.stringContaining("voice.apiKey") });
-    expect(await voice(workspace({ voice: { adapter: "openai-compatible", baseUrl: "http://localhost:8880/v1", model: "kokoro" } }),
-      supported)).toMatchObject({ exit: 0, detail: "openai-compatible at http://localhost:8880/v1, with no key" });
+    expect(await voice(workspace({ voice: { adapter: "openai-compatible", baseUrl: "http://localhost:8880/v1", model: "kokoro" } })))
+      .toMatchObject({ exit: 0, detail: "openai-compatible at http://localhost:8880/v1, with no key" });
   });
 
   it("fails an app that doesn't answer or answers an error, and notes a redirect", async () => {

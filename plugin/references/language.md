@@ -266,7 +266,7 @@ npx flow-reel compose reels/settings.reel.ts             # writes reels/out/sett
 npx flow-reel compose reels/settings.reel.ts --detach    # starts it and returns; it goes on by itself
 npx flow-reel compose reels/settings.reel.ts --no-sound  # mutes every sound; they stay in the event log
 npx flow-reel compose reels/settings.reel.ts --speaker Serena --language english
-npx flow-reel compose reels/settings.reel.ts --voice openai --speaker nova   # a cloud voice; needs OPENAI_API_KEY set
+npx flow-reel compose reels/settings.reel.ts --voice openai --speaker nova   # a cloud voice; needs OPENAI_API_KEY saved
 npx flow-reel verify reels/out/settings.reel
 npx flow-reel compare reels/out/a.reel reels/out/b.reel
 ```
@@ -328,13 +328,13 @@ keep their large files, 5).
 | speaker | local: `Aiden`, `Dylan`, `Eric`, `Ono_Anna`, `Ryan`, `Serena`, `Sohee`, `Uncle_Fu`, `Vivian`; cloud: any of the provider's | `Ryan`; cloud: below |
 | language | local: `chinese`, `english`, `french`, `german`, `italian`, `japanese`, `korean`, `portuguese`, `russian`, `spanish`; cloud: `auto` or an ISO 639-1 code | `english`; cloud: `auto` |
 | model | cloud only: any of the provider's | below |
-| apiKeyEnv | cloud only: the environment variable holding the key | below |
+| key | cloud only: `{ "name", "scope" }` of a key saved with `flow-reel key set`, scope `global` or `local` | the usual key below, global |
 | baseUrl | cloud only: the provider's endpoint, a proxy, or an OpenAI-compatible server | the provider's |
 
 The local voice runs on the CPU: expect about a minute per short comment on a laptop, and several GB of memory. A
 cloud voice speaks a whole script in seconds, and needs a key and a network:
 
-| voice | Default model | Default speaker | Key variable |
+| voice | Default model | Default speaker | Usual key |
 |---|---|---|---|
 | `openai` | `gpt-4o-mini-tts` | `coral` | `OPENAI_API_KEY` |
 | `gemini` | `gemini-3.8-flash-tts` | `Kore` | `GEMINI_API_KEY` |
@@ -342,19 +342,23 @@ cloud voice speaks a whole script in seconds, and needs a key and a network:
 | `together` | `canopylabs/orpheus-3b-0.1-ft` | `tara` | `TOGETHER_API_KEY` |
 | `groq` | `canopylabs/orpheus-v1-english` | `troy` | `GROQ_API_KEY` |
 | `elevenlabs` | `eleven_multilingual_v2` | `JBFqnCBsd6RMkjVDRZzb` (a voice ID) | `ELEVENLABS_API_KEY` |
-| `openai-compatible` | none: set `model` and `baseUrl` | `alloy` | none: set `apiKeyEnv` if the server needs a key |
+| `openai-compatible` | none: set `model` and `baseUrl` | `alloy` | none: set `key` if the server needs one |
 
 ```json
-{ "voice": { "adapter": "openai", "model": "gpt-4o-mini-tts", "speaker": "coral", "apiKeyEnv": "OPENAI_API_KEY" } }
+{ "voice": { "adapter": "openai", "model": "gpt-4o-mini-tts", "speaker": "coral", "key": { "name": "OPENAI_API_KEY", "scope": "global" } } }
 ```
 
-- **The key never goes in a file.** `flow-reel.json` names the variable (`apiKeyEnv`); a file with `apiKey` is
-  refused. The person sets the variable in their shell (`export OPENAI_API_KEY=...`); don't ask them to paste the
-  key into the conversation, and don't print it.
+- **The key never goes in a file, and never through you.** `flow-reel.json` names the key (`key`); a file with
+  `apiKey` is refused. The person saves it in their own terminal, `npx flow-reel key set OPENAI_API_KEY`, which asks
+  for it without showing it. Don't ask them to paste the key into the conversation, don't run `key set` with a value,
+  and don't print one. An exported variable isn't read.
+- **A key goes only to the server it was saved for.** A voice whose `baseUrl` points elsewhere is refused before the
+  run starts; a key for another server is the person's choice (`flow-reel key set <NAME> --server <url>`), never
+  yours.
 - flow-reel passes a cloud voice's model, speaker and language on unchecked: a wrong one fails with the provider's
   own message. Only Together AI and ElevenLabs use the language; the others detect it from the text.
 - Comments go four at a time; rate limits and server errors are retried. A rejected key fails at once, naming the
-  variable. Claude isn't a voice: Anthropic has no speech API.
+  key. Claude isn't a voice: Anthropic has no speech API.
 
 An unchanged comment with unchanged voice settings (adapter, model, speaker, language) reuses its clip from the
 previous reel (the reel cache), so recomposing after a small change speaks only the changed lines, and a cloud voice
