@@ -2,14 +2,16 @@
 // container's argument; the container answers with one JSON message per line on its output, and ends when its input
 // closes. Both sides are the same version of flow-reel: the image's tag is the package's version.
 import type { Brand } from "../composer/cards/brand.ts";
+import type { Question } from "../composer/interrupt.ts";
 import type { PhaseProgress } from "../composer/progress.ts";
 import type { VoiceSettings } from "../settings.ts";
 
-/** The phases that need the browser, the voice or ffmpeg, so a container. */
+/** The phases that need the browser, the voice or ffmpeg, so a container. `unattended`: nobody answers an interrupt
+ * (GH-224 decision 003). */
 export type ContainerRequest =
-  | { phase: "record"; script: string; brand: Brand; integration: string }
+  | { phase: "record"; script: string; brand: Brand; integration: string; unattended?: true }
   /** The script's steps in the app, with no capture (GH-168 decision 002). */
-  | { phase: "check"; script: string; brand: Brand; integration: string }
+  | { phase: "check"; script: string; brand: Brand; integration: string; unattended?: true }
   | { phase: "voice"; voice: VoiceSettings }
   | { phase: "render"; brand: Brand }
   /** A GIF of the reel the run copied (GH-187 decision 001). */
@@ -21,13 +23,17 @@ export type ContainerMessage = PhaseProgress
   /** A picture of the virtual screen, a base64 JPEG, while someone watches the recording (GH-138 decision 001). */
   | { type: "picture"; jpeg: string }
   /** It stopped before step `step` (0-based), held, until its input says `step` or `release` (GH-222 decision 002). */
-  | { type: "gate"; step: number };
+  | { type: "gate"; step: number }
+  /** An interrupt asks a person something; `answer` on its input ends it (GH-224). */
+  | { type: "interrupt"; question: Question }
+  /** The element the interrupt waited for appeared: the script goes on. */
+  | { type: "resolved" };
 
 /** What a run's process says to its container, one per line on its input: someone watches the recording, or nobody;
  * hold before the next step, go on to the next step and hold there, or go on; or a person's input to the held run, as
- * `input` and its JSON (GH-223 decision 001). */
+ * `input` and its JSON (GH-223 decision 001); or the answer to an interrupt, as `answer` and `{ value? }` (GH-224). */
 export type ContainerInput = "watch" | "unwatch" | Steering;
-export type Steering = "hold" | "step" | "release" | `input ${string}`;
+export type Steering = "hold" | "step" | "release" | `input ${string}` | `answer ${string}`;
 
 /** Where a container finds what its phase reads, and writes. Each is a mount, read-only except `out`. */
 export const MOUNTS = { scripts: "/scripts", previous: "/previous", spoken: "/spoken", record: "/record", voice: "/voice", plan: "/plan", reel: "/reel", out: "/out" } as const;

@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { type ContainerInput, type ContainerMessage, type ContainerRequest, type Steering, MOUNTS, READS, lineReader, messageReader } from "../container/protocol.ts";
+import type { Question } from "../composer/interrupt.ts";
 import type { PhaseProgress } from "../composer/progress.ts";
 import type { Engine } from "./engine.ts";
 import type { Screen } from "./screen.ts";
@@ -52,6 +53,10 @@ export interface Gates {
   /** `send` reaches the container until the returned function is called. */
   attach(send: (input: Steering) => void): () => void;
   held(step: number): void;
+  /** The script asks a person something (GH-224). */
+  asked(question: Question): void;
+  /** The element the question waited for appeared. */
+  resolved(): void;
 }
 
 const GRACE_MS = 5000;
@@ -67,6 +72,8 @@ export function runContainer(phase: PhaseContainer, { report, log, signal, scree
       if (message.type === "failed") failure = message.message;
       else if (message.type === "picture") screen?.picture(message.jpeg);
       else if (message.type === "gate") gates?.held(message.step);
+      else if (message.type === "interrupt") gates?.asked(message.question);
+      else if (message.type === "resolved") gates?.resolved();
       else report(message);
     }, log);
     const diagnostics = lineReader(log);

@@ -23,12 +23,14 @@ export interface ComposeAsk {
   from: StartedFrom;
   /** A check of the script's steps (GH-168), or a GIF of its reel (GH-187), instead of a compose. */
   kind?: OtherKind;
+  /** Nobody answers its interrupts (GH-224 decision 003). */
+  unattended?: boolean;
 }
 
 export interface Started { id: string; run: Run; workspace: Workspace; settings: Settings }
 
 /** Starts a run of a script, and returns once its process owns it. */
-export async function startCompose(data: string, { path, out, sound = true, flags = {}, say, from, kind }: ComposeAsk): Promise<Started> {
+export async function startCompose(data: string, { path, out, sound = true, flags = {}, say, from, kind, unattended }: ComposeAsk): Promise<Started> {
   const { workspace, script } = findScript(path);
   const known = rememberWorkspace(data, workspace);
   const settings = resolveSettings(layered(workspace.config, readGlobal(data)), flags);
@@ -38,7 +40,8 @@ export async function startCompose(data: string, { path, out, sound = true, flag
   const engine = detectEngine();
   const image = await ensureImage(engine, version, "composer", say);
   if (!kind && !settings.voice) say("no voice is set: the reel is silent, with captions. To give it one, set voice.adapter in flow-reel.json, such as \"qwen3-tts-0.6b\" for the local voice, or see https://docs.codeonym.work/projects/flow-reel/en/latest/guide/voices/");
-  const run = await createRun(data, { workspace, script, settings, sound, reel: reelFolder(workspace, script, out), flowReel: version, from, ...(kind ? { kind } : {}) });
+  const run = await createRun(data, { workspace, script, settings, sound, reel: reelFolder(workspace, script, out), flowReel: version, from,
+    ...(kind ? { kind } : {}), ...(unattended ? { unattended: true } : {}) });
   await startProcess(run, { engine, image });
   return { id: `${localSlug(known)}/${run.number}`, run, workspace, settings };
 }

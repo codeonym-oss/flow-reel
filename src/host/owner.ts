@@ -46,6 +46,10 @@ export async function ownRun(run: Run, work: Work, started: () => void = () => {
         if (!driver) throw new Error("it is starting");
         driver.input(input);
       },
+      answer(value) {
+        if (!driver) throw new Error("it is starting");
+        driver.answer(value);
+      },
       away() { driver?.away(); },
     }, screen);
     try {

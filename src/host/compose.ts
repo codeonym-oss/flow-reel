@@ -26,8 +26,8 @@ export interface Composing {
 }
 
 const containerRequest = ({ request }: Run, phase: Exclude<ContainerRequest["phase"], "gif">): ContainerRequest => {
-  const { script, settings, brand } = request;
-  if (phase === "record" || phase === "check") return { phase, script: script.path, brand, integration: settings.integration };
+  const { script, settings, brand, unattended } = request;
+  if (phase === "record" || phase === "check") return { phase, script: script.path, brand, integration: settings.integration, ...(unattended ? { unattended } : {}) };
   return phase === "voice" ? { phase, voice: settings.voice! } : { phase, brand };
 };
 

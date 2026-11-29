@@ -29,7 +29,8 @@ function fakePage(boxes: Record<string, Box>, boxLatencyMs = 0, clickLatencyMs =
     pressSequentially: async (v: string, o: { delay: number; timeout?: number }) =>
       void calls.push(`pressSequentially ${name} "${v}" ${o.delay}${describe(o)}`),
     press: async (key: string) => void calls.push(`press ${name} ${key}`),
-    evaluate: async (_fn: unknown, types: string[]) => types.includes(inputTypes[name]),
+    // Asked with the input types that take a value, or alone whether it is a password field.
+    evaluate: async (_fn: unknown, types?: string[]) => types ? types.includes(inputTypes[name]) : inputTypes[name] === "password",
     scrollIntoViewIfNeeded: async () => {
       const b = boxes[name];
       scrollX = b.x + b.width / 2 - 960;
@@ -46,7 +47,8 @@ function fakePage(boxes: Record<string, Box>, boxLatencyMs = 0, clickLatencyMs =
     viewportSize: () => ({ width: 1920, height: 1080 }),
     getByRole: (role: string, o: { name: string }) => locator(`${role} ${o.name}`),
     locator: (selector: string) => locator(selector),
-    evaluate: async () => { calls.push("evaluate"); return 42; },
+    // Whether the focused element is a password field, or what a script evaluates.
+    evaluate: async (fn: unknown) => String(fn).includes("activeElement") ? inputTypes.focused === "password" : (calls.push("evaluate"), 42),
     mouse: {
       move: async (x: number, y: number) => void calls.push(`move ${Math.round(x)},${Math.round(y)}`),
       // `nestedScroller`: the wheel lands on an inner scroll area, so the page itself doesn't move.
@@ -113,6 +115,14 @@ describe("wrapPage", () => {
     ]);
     expect(events.at(-1)).toMatchObject({ type: "type", text: "hello", charDelayMs: 60, target: "textbox Name",
       bounds: { x: 100, y: 100, width: 200, height: 30 } });
+  });
+
+  it("logs only a mask of what it types into a password field, keeping its timing (GH-224)", async () => {
+    const { page } = fakePage({ "textbox Code": { x: 100, y: 100, width: 200, height: 30 } }, 0, 0, false, { "textbox Code": "password", focused: "password" });
+    const p = wrap(page);
+    await p.getByRole("textbox", { name: "Code" }).fill("s3cret-é");
+    await p.keyboard.type("hunter2");
+    expect(events.filter((e) => e.type === "type").map((e) => e.type === "type" && e.text)).toEqual(["*******•", "*******"]);
   });
 
   it("wraps chained locators too", async () => {

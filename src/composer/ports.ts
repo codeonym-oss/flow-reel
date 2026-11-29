@@ -37,6 +37,11 @@ export interface Stage {
    * element a callout or a highlight points at.
    */
   overlay(kind: OverlayKind, props: Record<string, unknown>, options: unknown, bounds?: () => Promise<Bounds | undefined>): Promise<void>;
+  /**
+   * Asks a person to do something, as an action of its step (GH-224): holds the run until it is answered, or until
+   * `appeared` finds the `until` element; resolves to the value typed, or the default.
+   */
+  interrupt(message: unknown, options: unknown, appeared?: () => Promise<boolean>): Promise<string | undefined>;
 }
 
 /** One script, open in its E2E tool and ready to replay. */

@@ -1,6 +1,6 @@
 // The public API a script imports (GH-27 decisions 001 and 008; GH-30 decisions 001-005; GH-32 decisions 001-006;
 // GH-61; the cards, GH-76 decisions 001-008).
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 import type { Sound } from "./composer/schema/events.ts";
 import type { FlashOptions, SkipOptions, ZoomInOptions, ZoomOutOptions } from "./composer/effects.ts";
 export { Sounds, type Sound } from "./composer/schema/events.ts";
@@ -187,6 +187,27 @@ export interface ScriptContext {
   lowerThird(lowerThird: LowerThird): Promise<void>;
   /** The cards: `await card.intro({ title: "…" })`, `card.chapter`, `card.feature`, `card.image`, `card.compare`, `card.outro`, `card.custom`. */
   card: Cards;
+  /**
+   * Asks a person to do something only a person can, such as a login, a one-time code or a payment: the run holds with
+   * `message` in the studio, and the recording stops until it goes on, so the reel shows none of it. Continue, the
+   * `until` element appearing or the value typed for an `input` ends it; with `input`, it returns that value. It waits
+   * `timeout` milliseconds (`limits.held` by default, or `"never"`): then `autoResolve: true` goes on, with `default`,
+   * and otherwise the run stops. Unattended (`--unattended`), an `autoResolve` interrupt goes on at once and any other
+   * fails.
+   */
+  interrupt: Interrupt;
+}
+
+/** The `interrupt` word's options; the combinations that can't go on by themselves are refused. */
+export type InterruptOptions =
+  | { until?: Locator; input?: undefined; default?: undefined; timeout?: number | "never"; autoResolve?: false }
+  | { until?: undefined; input?: undefined; default?: undefined; timeout?: number; autoResolve: true }
+  | { until?: Locator; input: "text" | "secret"; default?: string; timeout?: number | "never"; autoResolve?: false }
+  | { until?: undefined; input: "text" | "secret"; default: string; timeout?: number; autoResolve: true };
+
+export interface Interrupt {
+  (message: string, options: InterruptOptions & { input: "text" | "secret" }): Promise<string>;
+  (message: string, options?: InterruptOptions): Promise<void>;
 }
 
 export type ScriptBody = (context: ScriptContext) => Promise<void>;

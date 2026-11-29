@@ -106,7 +106,8 @@ Nobody comes, and a held run stops after `limits.held` minutes (15). Its tab is 
 
 Held before a step while it records, the run is yours to use from the tab that holds it: the live picture takes your
 clicks, wheel, keys and paste, and plays them on the run's screen. Log in, pick from a menu or fill a form by hand, then
-let the script go on from there. None of it is in the reel, and none of it is written anywhere: not the run's folder,
+let the script go on from there. A script that [asks a person](scripts.md#asking-a-person) holds the same way, for
+anyone watching, and the first to use its app holds it. None of it is in the reel, and none of it is written anywhere: not the run's folder,
 its log or the studio's. Keys your browser keeps for itself, such as Ctrl+W or Ctrl+T, don't reach the app. Copying
 from the app to your computer and dragging files in aren't there yet; a file chooser the app opens can be used in the
 picture.

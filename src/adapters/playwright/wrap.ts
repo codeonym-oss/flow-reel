@@ -55,6 +55,12 @@ const VALUE_INPUT_TYPES = ["date", "datetime-local", "month", "week", "time", "c
 
 type Button = "left" | "right" | "middle";
 interface ActionOptions { button?: Button; position?: { x: number; y: number }; timeout?: number; force?: boolean }
+const isPassword = (el: Element) => el instanceof HTMLInputElement && el.type === "password";
+
+/** What a password field's typing logs: each character as `*`, or `•` when Playwright types it another way, so the
+ * typing's sounds and zoom keep their timing (GH-224 decision 004). */
+export const masked = (text: string): string => [...text].map((char) => /^[\x20-\x7e\r\n]$/.test(char) ? "*" : "•").join("");
+
 const optionsOf = (value: unknown): ActionOptions => (value && typeof value === "object" ? value as ActionOptions : {});
 
 /** What a locator carries from its chained words to its next action. */
@@ -172,9 +178,12 @@ export function wrapScript(page: Page, options: WrapOptions) {
     if (position) events.push({ t: clock.now(), type: "click", ...position, button, target });
   };
 
-  // Logs the typing intent, then types at the fixed readable speed.
-  async function typeText(text: string, target: string, bounds: Bounds | undefined, press: (text: string) => Promise<unknown>) {
-    events.push({ t: clock.now(), type: "type", text, charDelayMs: CHAR_DELAY_MS, target, ...(bounds ? { bounds } : {}) });
+  // Logs the typing intent, then types at the fixed readable speed. Into a password field, only a mask is logged
+  // (GH-224 decision 004).
+  async function typeText(text: string, target: string, bounds: Bounds | undefined, press: (text: string) => Promise<unknown>,
+    hidden: () => Promise<boolean>) {
+    const logged = await hidden().catch(() => false) ? masked(text) : text;
+    events.push({ t: clock.now(), type: "type", text: logged, charDelayMs: CHAR_DELAY_MS, target, ...(bounds ? { bounds } : {}) });
     await paced(text.length * CHAR_DELAY_MS + BUDGET_MS.typeTail, () => press(text));
   }
 
@@ -189,7 +198,8 @@ export function wrapScript(page: Page, options: WrapOptions) {
       return result;
     };
     const typeInto = (text: string, bounds: Bounds | undefined, timeout?: number) =>
-      typeText(text, target, bounds, (t) => locator.pressSequentially(t, { delay: CHAR_DELAY_MS, timeout }));
+      typeText(text, target, bounds, (t) => locator.pressSequentially(t, { delay: CHAR_DELAY_MS, timeout }),
+        () => locator.evaluate(isPassword));
     // Typing sets these inputs' values only through fill(); a click would also open the browser's picker.
     const setsValueDirectly = async () => {
       try {
@@ -305,7 +315,8 @@ export function wrapScript(page: Page, options: WrapOptions) {
       const original = value.bind(obj);
       if (prop === "type") {
         return (text: string) => stage.action(() =>
-          typeText(String(text), "keyboard", undefined, (t) => original(t, { delay: CHAR_DELAY_MS })));
+          typeText(String(text), "keyboard", undefined, (t) => original(t, { delay: CHAR_DELAY_MS }),
+            () => page.evaluate(() => { const el = document.activeElement; return el instanceof HTMLInputElement && el.type === "password"; })));
       }
       if (KEYBOARD_UNCOVERED.has(prop)) {
         return (...args: unknown[]) => { warnOnce(`page.keyboard.${prop}`); return stage.action(() => original(...args)); };

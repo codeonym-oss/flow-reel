@@ -36,6 +36,8 @@ export interface RunRequest {
   from?: StartedFrom;
   /** A check; a compose says nothing (GH-168 decision 001). */
   kind?: OtherKind;
+  /** Nobody answers its interrupts: an `autoResolve` one goes on at once, any other fails (GH-224 decision 003). */
+  unattended?: true;
   startedAt: string;
 }
 
@@ -74,10 +76,11 @@ export interface RunOrder {
   flowReel: string;
   from: StartedFrom;
   kind?: OtherKind;
+  unattended?: true;
 }
 
 /** Makes a run's folder, complete, and gives it the next number. */
-export async function createRun(data: string, { workspace, script, settings, sound, reel, flowReel, from, kind }: RunOrder): Promise<Run> {
+export async function createRun(data: string, { workspace, script, settings, sound, reel, flowReel, from, kind, unattended }: RunOrder): Promise<Run> {
   const runs = runsDir(data, workspace.config.workspace.id);
   mkdirSync(runs, { recursive: true });
   // Built under a name that isn't a number, then renamed: a run is whole or isn't there.
@@ -95,7 +98,7 @@ export async function createRun(data: string, { workspace, script, settings, sou
         folder: treeHash(await describeFiles(scripts, listFiles(scripts))) },
       scripts: workspace.config.scripts, settings, brand: workspace.config.brand ?? {}, sound,
       limits: { ...DEFAULT_LIMITS, ...global.limits, ...workspace.config.limits }, keepRuns: workspace.config.keepRuns ?? global.keepRuns ?? DEFAULT_KEEP_RUNS,
-      reel, from, ...(kind ? { kind } : {}), startedAt: new Date().toISOString() };
+      reel, from, ...(kind ? { kind } : {}), ...(unattended ? { unattended } : {}), startedAt: new Date().toISOString() };
     writeDurable(join(building, REQUEST_FILE), `${JSON.stringify(request, null, 2)}\n`);
     for (;;) {
       const number = Math.max(0, ...runNumbers(runs)) + 1;

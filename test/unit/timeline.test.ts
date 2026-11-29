@@ -247,4 +247,10 @@ it("leaves out where a hold joined two parts of the capture, with no card (GH-22
   const spoken = planTimeline([step(0, 0, 1130, 2000)], { fps: 30, frames: 120, cutMs: 0, gaps: [{ t: 1100, durationMs: 1000 }] });
   expect(spoken.insertions).toEqual([{ frame: 33, frames: 33 }]);
   expect(spoken.skips).toEqual([{ frame: 33, frames: 30 }]);
+  // A step that opens as its part stops, and holds only an interrupt: it starts and acts where the parts meet (GH-224).
+  const asked = planTimeline([{ ...step(0, 605, 1739), actionEndMs: 1633 }], { fps: 30, frames: 248, cutMs: 1033.3333333333333,
+    gaps: [{ t: 600.0000000000002, durationMs: 1033.3333333333333 }] });
+  const [only] = asked.steps;
+  expect(only.actionEndMs).toBeGreaterThanOrEqual(only.startMs);
+  expect(only.endMs).toBeGreaterThanOrEqual(only.actionEndMs);
 });

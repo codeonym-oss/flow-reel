@@ -36,6 +36,9 @@ export interface Driver {
   /** A person's input reaches the script's screen, while the run is held before a step (GH-223 decision 001); throws
    * otherwise. */
   input(input: Input): void;
+  /** Answers the interrupt that holds the run, with the value typed for its `input` (GH-224); throws when there is none,
+   * or the answer doesn't fit. The value is passed on, never written. */
+  answer(value?: string): void;
   /** The state the run ended in. */
   ended: Promise<RunState>;
 }
@@ -53,16 +56,30 @@ export function drive(run: Run, work: Work): Driver {
   let steer: ((input: Steering) => void) | undefined;
   let endPhase: ((reason: Error) => void) | undefined;
   let goOn: (() => void) | undefined;
-  // A held run waits for a person until its time runs out, then is stopped (GH-221 decision 002).
+  // A held run waits for a person until its time runs out, then is stopped (GH-221 decision 002); an interrupt that
+  // resolves by itself goes on instead (GH-224).
   let waiting: ReturnType<typeof setTimeout> | undefined;
-  const waitFor = (until: string) => {
+  const waitFor = (until: string | undefined, expired = () => {
+    append({ type: "stopped", reason: "nobody came" });
+    endPhase?.(new Error("nobody came"));
+  }) => {
     clearTimeout(waiting);
+    if (until === undefined) return;
     waiting = setTimeout(() => {
       if (journal.state.state !== "held") return;
-      append({ type: "stopped", reason: "nobody came" });
-      endPhase?.(new Error("nobody came"));
+      expired();
       wake();
     }, Math.max(0, Date.parse(until) - Date.now()));
+  };
+  // A person who used the screen of a run an interrupt holds: its countdown stopped.
+  let steppedIn = false;
+  /** Lets the run an interrupt holds go on, `answer`ing its container. */
+  const answered = (answer: { value?: string } | undefined) => {
+    clearTimeout(waiting);
+    append({ type: "release" });
+    if (answer) steer?.(`answer ${JSON.stringify(answer)}`);
+    goOn?.();
+    wake();
   };
   const minutesFromNow = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
   // Only a compose publishes a reel; another kind ends with none.
@@ -102,6 +119,12 @@ export function drive(run: Run, work: Work): Driver {
     };
     count();
     goOn = () => { if (timer === undefined) count(); };
+    const stopCount = () => {
+      if (timer === undefined) return;
+      clearTimeout(timer);
+      timer = undefined;
+      if (left !== undefined) left -= Date.now() - since;
+    };
     const gates: Gates = {
       attach(send) {
         steer = send;
@@ -111,12 +134,20 @@ export function drive(run: Run, work: Work): Driver {
       held(step) {
         // A release crossed it: the container has the release too, and goes on.
         if (!journal.state.holding) return;
-        clearTimeout(timer);
-        timer = undefined;
-        if (left !== undefined) left -= Date.now() - since;
+        stopCount();
         const until = minutesFromNow(limits.held);
         append({ type: "held", gate: { before: "step", step }, until });
         waitFor(until);
+      },
+      asked({ step, message, input, timeout, autoResolve }) {
+        stopCount();
+        steppedIn = false;
+        const until = timeout === "never" ? undefined : timeout === undefined ? minutesFromNow(limits.held) : new Date(Date.now() + timeout).toISOString();
+        append({ type: "held", gate: { before: "step", step }, ...(until ? { until } : {}), interrupt: { message, ...(input ? { input } : {}) } });
+        waitFor(until, autoResolve ? () => answered({}) : undefined);
+      },
+      resolved() {
+        if (journal.state.held?.interrupt) answered(undefined);
       },
     };
     try {
@@ -156,6 +187,7 @@ export function drive(run: Run, work: Work): Driver {
 
   return {
     control(event) {
+      if ((event.type === "step" || event.type === "release") && journal.state.held?.interrupt) throw new Error("it asks for an answer: Continue");
       const atStep = journal.state.held?.gate.before === "step";
       append(event);
       if (event.type === "hold" || (event.type === "release" && !atStep)) steer?.(event.type);
@@ -170,13 +202,28 @@ export function drive(run: Run, work: Work): Driver {
       const { state, held, holding } = journal.state;
       if (state === "held" && held) {
         const until = minutesFromNow(limits.away);
-        if (until < held.until) { append({ type: "away", until }); waitFor(until); }
+        if (!held.until || until < held.until) { append({ type: "away", until }); waitFor(until); }
       } else if (holding) { append({ type: "release" }); steer?.("release"); }
       wake();
     },
     input(input) {
-      if (journal.state.held?.gate.before !== "step" || !steer) throw new Error("it isn't held before a step");
+      const { held } = journal.state;
+      if (held?.gate.before !== "step" || !steer) throw new Error("it isn't held before a step");
       steer(`input ${JSON.stringify(input)}`);
+      // A person who steps in stops an interrupt's countdown (story decision 005).
+      if (held.interrupt && !steppedIn) {
+        steppedIn = true;
+        const until = minutesFromNow(limits.held);
+        append({ type: "stepped-in", until });
+        waitFor(until);
+      }
+    },
+    answer(value) {
+      const interrupt = journal.state.held?.interrupt;
+      if (!interrupt) throw new Error("it isn't asking anything");
+      if (interrupt.input && value === undefined) throw new Error("it waits for a value");
+      if (!interrupt.input && value !== undefined) throw new Error("it asks for no value");
+      answered(value === undefined ? {} : { value });
     },
     ended: toTheEnd(),
   };

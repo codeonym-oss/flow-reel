@@ -33,9 +33,11 @@ function addressFor(runDir: string): string {
 /** What the run's process does with the commands: `command` and `input` throw to refuse one; `away` is told when the
  * controlling connection closes (GH-221 decision 001). */
 export interface Commands {
-  command(command: Exclude<Command, "picture" | "input">, by: string): void;
+  command(command: Exclude<Command, "picture" | "input" | "answer">, by: string): void;
   /** A person's input, from the connection that holds the run (GH-223 decision 001). */
   input(input: Input): void;
+  /** The answer to the interrupt that holds the run, with the value typed (GH-224). */
+  answer(value?: string): void;
   away(): void;
 }
 
@@ -65,17 +67,22 @@ export async function listen(runDir: string, handle: Commands, screen?: Screen):
       if (watching) return;
       let answer: Parameters<typeof answerLine>[0] = { ok: true };
       try {
-        const { command, by, input } = readCommand(line, token);
+        const { command, by, input, value } = readCommand(line, token);
+        const others = () => `${controller!.by} controls it, since ${controller!.since.toTimeString().slice(0, 5)}`;
         if (command === "input") {
-          if (controller?.socket !== socket) throw new Error(controller ? `${controller.by} controls it, since ${controller.since.toTimeString().slice(0, 5)}` : "only the client that holds it can use it");
+          if (controller && controller.socket !== socket) throw new Error(others());
           handle.input(input!);
+          // A run an interrupt holds is nobody's: the first to use its screen controls it (GH-224 decision 001).
+          if (!controller) controller = { socket, by, since: new Date() };
+        } else if (command === "answer") {
+          if (controller && controller.socket !== socket) throw new Error(others());
+          handle.answer(value);
+          controller = undefined;
         } else if (command === "picture") {
           if (!screen) throw new Error("this run has no live picture");
           watching = true;
         } else {
-          if (CONTROLLING.includes(command) && controller && controller.socket !== socket) {
-            throw new Error(`${controller.by} controls it, since ${controller.since.toTimeString().slice(0, 5)}`);
-          }
+          if (CONTROLLING.includes(command) && controller && controller.socket !== socket) throw new Error(others());
           handle.command(command, by);
           if (command === "hold") controller = { socket, by, since: new Date() };
           else if (command === "release") controller = undefined;
@@ -133,9 +140,11 @@ export async function sendCommand(runDir: string, command: Command): Promise<voi
 
 /** A connection that controls a run (GH-221 decision 001): its commands, answered in order, until it is closed. */
 export interface Controlling {
-  send(command: Exclude<Command, "picture" | "input">): Promise<void>;
+  send(command: Exclude<Command, "picture" | "input" | "answer">): Promise<void>;
   /** A person's input to the held run (GH-223). */
   input(input: Input): Promise<void>;
+  /** Answers the interrupt that holds the run (GH-224). */
+  answer(value?: string): Promise<void>;
   close(): void;
 }
 
@@ -166,7 +175,8 @@ export async function openControl(runDir: string, by: string): Promise<Controlli
   };
   return {
     send: (command) => line(commandLine(command, control.token, by)),
-    input: (input) => line(commandLine("input", control.token, by, input)),
+    input: (input) => line(commandLine("input", control.token, by, { input })),
+    answer: (value) => line(commandLine("answer", control.token, by, value === undefined ? {} : { value })),
     close() { socket.destroy(); },
   };
 }

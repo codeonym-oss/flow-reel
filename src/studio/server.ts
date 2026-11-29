@@ -152,18 +152,24 @@ function watchRun(found: FoundRun, connection: Connection, say: (message: Server
     let message: Partial<ClientMessage>;
     try { message = JSON.parse(text) as Partial<ClientMessage>; } catch { return connection.close(1003, "not JSON"); }
     const type = message.type;
+    const controlling = () => control ?? (control = openControl(found.run.dir, "the studio")).catch((error: Error) => { control = undefined; throw error; });
+    // An interrupt holds the run for nobody: any tab may answer it, and the first to use its screen holds it (GH-224).
+    const asked = latest?.held?.interrupt !== undefined;
     if (type === "cancel") {
       sendCommand(found.run.dir, "cancel").catch((error: Error) =>
         say({ v: STUDIO_API_VERSION, type: "problem", error: `${found.id} can't be cancelled: ${error.message}` }));
     } else if (type === "hold" || type === "step" || type === "release") {
-      if (!control) (control = openControl(found.run.dir, "the studio")).catch(() => { control = undefined; });
-      control.then((open) => open.send(type)).then(() => { yours = type !== "release"; return sayRun(); })
+      controlling().then((open) => open.send(type)).then(() => { yours = type !== "release"; return sayRun(); })
         .catch((error: Error) => say({ v: STUDIO_API_VERSION, type: "problem", error: `${found.id} can't ${type === "hold" ? "be held" : type}: ${error.message}` }));
     } else if (type === "input" && "input" in message) {
       // Passed on as it is, and never written: an answer names what went wrong, not what was typed (GH-223 decision 003).
-      if (!control || !yours) return say({ v: STUDIO_API_VERSION, type: "problem", error: `${found.id} isn't held from this tab` });
-      control.then((open) => open.input(message.input!))
+      if (!yours && !asked) return say({ v: STUDIO_API_VERSION, type: "problem", error: `${found.id} isn't held from this tab` });
+      controlling().then((open) => open.input(message.input!)).then(() => { if (!yours) { yours = true; return sayRun(); } })
         .catch((error: Error) => say({ v: STUDIO_API_VERSION, type: "problem", error: `${found.id} can't take input: ${error.message}` }));
+    } else if (type === "answer") {
+      if (message.value !== undefined && typeof message.value !== "string") return say({ v: STUDIO_API_VERSION, type: "problem", error: "an answer's value must be text" });
+      controlling().then((open) => open.answer(message.value)).then(() => { yours = false; return sayRun(); })
+        .catch((error: Error) => say({ v: STUDIO_API_VERSION, type: "problem", error: `${found.id} can't be answered: ${error.message}` }));
     }
   });
 }

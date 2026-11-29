@@ -32,7 +32,8 @@ const FORM = `<!doctype html><html><body style="font:20px sans-serif;padding:30p
 <form onsubmit="event.preventDefault(); fetch('/typed', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(this))) })">
 <p><label>User <input name="user"></label></p><p><label>Password <input name="password" type="password"></label></p>
 <p><label>Plan <select name="plan"><option>Free</option><option>Team</option><option>Enterprise</option></select></label></p>
-<p><label>Note <input name="note"></label></p><p><button>Done</button></p></form></body></html>`;
+<p><label>Note <input name="note" oninput="document.getElementById('ready').hidden = !this.value.endsWith('!')"></label></p>
+<p id="ready" hidden>Ready</p><p><button>Done</button></p></form></body></html>`;
 
 beforeAll(async () => {
   mkdirSync(OUT, { recursive: true });
@@ -281,6 +282,62 @@ export default script({ url: "http://localhost:PORT/form", viewport: [960, 540] 
     return text.includes(password) || text.includes(note) ? [path] : [];
   });
   expect([...holding(run), ...holding(join(project.output, "demo.reel"))]).toEqual([]);
+}, 300_000);
+
+it("asks a person in a recording, takes the value they type and the screen they use, and keeps none of it (GH-224)", async () => {
+  const project = workspace("interrupt", `import { script } from "flow-reel";
+export default script({ url: "http://localhost:PORT/form", viewport: [960, 540] }, async ({ page, interrupt }) => {
+  const code = await interrupt("Type the code", { input: "secret" });
+  await page.getByLabel("Password").comment("Fill it in.").fill(code);
+  await interrupt("Type a note", { until: page.getByText("Ready") });
+  await page.getByRole("button", { name: "Done" }).comment("Send it.").click();
+  await page.waitForTimeout(500);
+});
+`);
+  // The element the second interrupt waits for appears with the note's last character.
+  const [code, note] = [`code-${Date.now().toString(36)}`, `note-${Math.random().toString(36).slice(2)}!`];
+  typed = undefined;
+  const running = composing(project);
+  await until(() => { try { return inPhase(lastRun(project), "record"); } catch { return false; } });
+  const run = lastRun(project);
+  const asked = (message: string) => readJournal(run).some((entry) => entry.type === "held" && entry.interrupt?.message === message);
+  const control = await openControl(run, "a test");
+  await until(() => asked("Type the code"));
+  await sleep(1000);
+  await control.answer(code);
+  await until(() => asked("Type a note"));
+  for (const key of ["Tab", "Tab", ...note]) { await control.input({ type: "key", key }); await sleep(100); }
+  expect(await running.exited).toBe(0);
+  control.close();
+
+  // The code was filled into a password field: the reel's typing holds only its mask.
+  expect(typed).toMatchObject({ password: code, note });
+  expect(readJournal(run).map(({ type }) => type)).toContain("stepped-in");
+  const holding = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return holding(path);
+    if (!statSync(path).isFile()) return [];
+    const text = readFileSync(path).toString("latin1");
+    return text.includes(code) || text.includes(note) ? [path] : [];
+  });
+  expect([...holding(run), ...holding(join(project.output, "demo.reel"))]).toEqual([]);
+  expect(readCues(run).capture.gaps).toHaveLength(2);
+  expect(await cli(project, "verify", join(project.output, "demo.reel"))).toMatchObject({ status: 0 });
+}, 300_000);
+
+it("goes on unattended past an interrupt that resolves by itself, and fails on one that needs a person (GH-224)", async () => {
+  const asking = (options: string) => `import { script } from "flow-reel";
+export default script({ url: "http://localhost:PORT/form", viewport: [960, 540] }, async ({ page, interrupt }) => {
+  await interrupt("Log in", ${options});
+  await page.getByRole("textbox", { name: "User" }).fill("ada");
+});
+`;
+  const [passes, fails] = [workspace("unattended-passes", asking('{ autoResolve: true, timeout: 60_000 }')), workspace("unattended-fails", asking("{}"))];
+  const passed = await cli(passes, "check", join(passes.scripts, "demo.reel.ts"), "--unattended");
+  expect(passed.status, passed.stderr).toBe(0);
+  const failed = await cli(fails, "check", join(fails.scripts, "demo.reel.ts"), "--unattended");
+  expect(failed.status).toBe(1);
+  expect(failed.stderr).toContain('interrupt("Log in") needs a person, and nobody answers an unattended run');
 }, 300_000);
 
 describe("a GIF of a reel (GH-187)", () => {
