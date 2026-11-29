@@ -22,7 +22,7 @@ export function planReel(cues: CueSheet, voiced: Voiced, { brand, sound }: { bra
   const skips = seen.flatMap((e) => e.type === "skip" ? [e] : []);
   const cards = seen.flatMap((e) => e.type === "card" ? [e] : []);
   const { mapTime, mapDuration, ...timeline } = planTimeline(steps, { fps, frames: cues.capture.frames, cutMs: cues.capture.cutMs, speedUps,
-    skips: skips.map(({ t, durationMs }) => ({ t, durationMs })), cards: cards.map(({ t, ms }) => ({ t, ms })) });
+    skips: skips.map(({ t, durationMs }) => ({ t, durationMs })), cards: cards.map(({ t, ms }) => ({ t, ms })), gaps: cues.capture.gaps });
   const log: EventLog = { version: 6, autoZoom, events: retimeEvents(seen, { ...timeline, mapTime, mapDuration }) };
   const errors = validateEvents(log);
   if (errors.length) throw new Error(`recording events are invalid:\n  ${errors.join("\n  ")}`);

@@ -236,3 +236,15 @@ describe("cards (GH-76 decision 002)", () => {
     expect(retimeEvents([{ t: 1000, ...card }, { t: 13_000, ...card }], plan).map((e) => e.t)).toEqual([1000, 7500]);
   });
 });
+
+it("leaves out where a hold joined two parts of the capture, with no card (GH-222)", () => {
+  const plan = planTimeline([step(0, 0, 1000), step(1, 2200, 3000)], { fps: 30, frames: 120, cutMs: 0, gaps: [{ t: 1100, durationMs: 1000 }] });
+  expect(plan.skips).toEqual([{ frame: 33, frames: 30 }]);
+  expect(plan.cards).toEqual([]);
+  expect(plan.steps.map(({ startMs }) => startMs)).toEqual([0, 1200]);
+  expect(plan.frames).toBe(90);
+  // A step whose voice outlasts it, ending just inside the gap: its hold is before the gap, not inside it.
+  const spoken = planTimeline([step(0, 0, 1130, 2000)], { fps: 30, frames: 120, cutMs: 0, gaps: [{ t: 1100, durationMs: 1000 }] });
+  expect(spoken.insertions).toEqual([{ frame: 33, frames: 33 }]);
+  expect(spoken.skips).toEqual([{ frame: 33, frames: 30 }]);
+});

@@ -15,8 +15,8 @@ export interface CueSheet {
   fps: number;
   /** False when the script turned automatic zoom off. */
   autoZoom: boolean;
-  /** The capture's frames, and where in it the video starts. */
-  capture: { file: string; frames: number; cutMs: number };
+  /** The capture's frames, where in it the video starts, and the spans left out where a hold joined two parts (GH-222). */
+  capture: { file: string; frames: number; cutMs: number; gaps?: { t: number; durationMs: number }[] };
   /** The script's steps, without audio. */
   steps: TranscriptStep[];
   events: ComposerEvent[];
@@ -39,6 +39,9 @@ export function validateCues(value: unknown): Errors {
   else {
     text(errors, "capture.", value.capture, "file");
     for (const key of ["frames", "cutMs"]) nonNegative(errors, "capture.", value.capture, key);
+    const { gaps } = value.capture;
+    if (gaps !== undefined && !(Array.isArray(gaps) && gaps.every((gap) => isObject(gap) && typeof gap.t === "number" && gap.t >= 0
+      && typeof gap.durationMs === "number" && gap.durationMs >= 0))) errors.push("capture.gaps must be a list of { t, durationMs }");
   }
   // The steps and the events have the transcript's and the event log's shapes.
   const video = { file: "video.mp4", width: viewport[0], height: viewport[1], fps: value.fps, durationMs: 0 };

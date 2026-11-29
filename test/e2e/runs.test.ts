@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { planReel } from "../../src/composer/phases/plan.ts";
+import { openControl } from "../../src/host/control.ts";
 import { readJournal } from "../../src/host/journal.ts";
 import { runState } from "../../src/host/owner.ts";
 import { failedPage } from "../../src/host/results.ts";
@@ -182,6 +183,43 @@ it("takes turns with another run at heavy work (GH-119)", async () => {
   }).sort((a, b) => a.from - b.from);
   expect(work).toHaveLength(4);
   for (const [i, { from }] of work.entries()) expect(i === 0 || from >= work[i - 1].to).toBe(true);
+}, 300_000);
+
+it("records a reel held three times as it records one never held, and leaves the holds out (GH-222)", async () => {
+  const FIVE = `import { script } from "flow-reel";
+export default script({ url: "http://localhost:PORT/", viewport: [960, 540] }, async ({ page, comment }) => {
+  const name = page.getByRole("textbox", { name: "Name" });
+  for (const text of ["A", "Ad", "Ada", "Ada L"]) await name.comment(\`Type \${text}.\`).fill(text);
+  await page.getByRole("button", { name: "Save" }).comment("Save it.").click();
+});
+`;
+  const [never, held] = [workspace("never-held", FIVE), workspace("held-thrice", FIVE)];
+  const plain = composing(never);
+  expect(await plain.exited).toBe(0);
+
+  const holding = composing(held);
+  await until(() => { try { return inPhase(lastRun(held), "record"); } catch { return false; } });
+  const run = lastRun(held);
+  const control = await openControl(run, "a test");
+  await control.send("hold");
+  for (const [step, next] of [[0, "step"], [1, "step"], [2, "release"]] as const) {
+    await until(() => readJournal(run).some((entry) => entry.type === "held" && entry.gate.before === "step" && entry.gate.step === step));
+    await sleep(1500);
+    await control.send(next);
+  }
+  expect(await holding.exited).toBe(0);
+  control.close();
+
+  const cues = readCues(run);
+  expect(cues.capture.gaps).toHaveLength(3);
+  expect(readFileSync(join(run, "log.txt"), "utf8")).not.toContain("capture-");
+  const reel = (project: Project) => JSON.parse(readFileSync(join(project.output, "demo.reel", "transcript.json"), "utf8")) as
+    { video: { durationMs: number }; steps: { startMs: number; endMs: number }[] };
+  const [a, b] = [reel(never), reel(held)];
+  expect(b.steps).toHaveLength(a.steps.length);
+  // The holds' 1.5 s and each part's marker are left out: a few frames apart, where the parts meet.
+  expect(Math.abs(b.video.durationMs - a.video.durationMs)).toBeLessThan(1000);
+  expect(await cli(held, "verify", join(held.output, "demo.reel"))).toMatchObject({ status: 0 });
 }, 300_000);
 
 describe("a GIF of a reel (GH-187)", () => {

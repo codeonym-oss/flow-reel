@@ -2,7 +2,7 @@
 // JSON lines, and ends when this process does.
 import { spawn } from "node:child_process";
 import { join } from "node:path";
-import { type ContainerMessage, type ContainerRequest, MOUNTS, READS, lineReader, messageReader } from "../container/protocol.ts";
+import { type ContainerInput, type ContainerMessage, type ContainerRequest, MOUNTS, READS, lineReader, messageReader } from "../container/protocol.ts";
 import type { PhaseProgress } from "../composer/progress.ts";
 import type { Engine } from "./engine.ts";
 import type { Screen } from "./screen.ts";
@@ -43,12 +43,21 @@ export interface PhaseHooks {
   log(line: string): void;
   /** Ends the container early. */
   signal?: AbortSignal;
+  /** Holds inside a phase that runs a script (GH-222 decision 002): what to tell its container, and that it stopped
+   * before a step. */
+  gates?: Gates;
+}
+
+export interface Gates {
+  /** `send` reaches the container until the returned function is called. */
+  attach(send: (input: "hold" | "step" | "release") => void): () => void;
+  held(step: number): void;
 }
 
 const GRACE_MS = 5000;
 
 /** Runs the phase; resolves when it finished, and rejects with what it said went wrong. */
-export function runContainer(phase: PhaseContainer, { report, log, signal, screen }: PhaseHooks): Promise<void> {
+export function runContainer(phase: PhaseContainer, { report, log, signal, screen, gates }: PhaseHooks): Promise<void> {
   const { engine, name } = phase;
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
@@ -57,6 +66,7 @@ export function runContainer(phase: PhaseContainer, { report, log, signal, scree
     const messages = messageReader((message: ContainerMessage) => {
       if (message.type === "failed") failure = message.message;
       else if (message.type === "picture") screen?.picture(message.jpeg);
+      else if (message.type === "gate") gates?.held(message.step);
       else report(message);
     }, log);
     const diagnostics = lineReader(log);
@@ -71,12 +81,15 @@ export function runContainer(phase: PhaseContainer, { report, log, signal, scree
       setTimeout(() => child.kill("SIGKILL"), 2 * GRACE_MS).unref();
     };
     signal?.addEventListener("abort", stop, { once: true });
-    const detach = phase.request.phase === "record" ? screen?.attach((input) => { if (child.stdin.writable) child.stdin.write(`${input}\n`); }) : undefined;
+    const say = (input: ContainerInput) => { if (child.stdin.writable) child.stdin.write(`${input}\n`); };
+    const detach = phase.request.phase === "record" ? screen?.attach(say) : undefined;
+    const unsteer = phase.request.phase === "record" || phase.request.phase === "check" ? gates?.attach(say) : undefined;
     child.stdin.on("error", () => {}); // the container is gone; its exit says so
     child.once("error", (error) => reject(new Error(`${engine.command} could not start: ${error.message}`, { cause: error })));
     child.once("close", (code, killed) => {
       signal?.removeEventListener("abort", stop);
       detach?.();
+      unsteer?.();
       messages.end();
       diagnostics.end();
       if (signal?.aborted) reject(signal.reason as Error);

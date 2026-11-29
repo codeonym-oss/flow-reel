@@ -73,11 +73,11 @@ function normalizeAudio(bus: string, voice: string, samples: number): void {
 /**
  * The filters that make the capture (input 0) into the timeline's frames, labelled [master]: spans of the capture,
  * cloned frames (GH-32 decision 003) and cards, each from its rendered clip (GH-76 decision 003), the clips being
- * inputs `firstClip` on. Without insertions or stretches it is the capture itself.
+ * inputs `firstClip` on. Without insertions, stretches or skips it is the capture itself.
  */
 function masterFilters(timeline: Timeline, clips: Readonly<Record<string, string>>, firstClip: number,
   [width, height]: [number, number]): { inputs: string[]; filters: string } {
-  if (!timeline.insertions.length && !timeline.stretches.length) return { inputs: [], filters: "[0:v]null[master]" };
+  if (!timeline.insertions.length && !timeline.stretches.length && !timeline.skips.length) return { inputs: [], filters: "[0:v]null[master]" };
   const inputs: string[] = [];
   const filters: string[] = [];
   const labels: string[] = [];

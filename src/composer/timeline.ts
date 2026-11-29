@@ -66,9 +66,11 @@ const CARD_MS = 3000;
 
 export function planTimeline(
   steps: readonly TranscriptStep[],
-  { fps, frames, cutMs, speedUps = [], skips = [], cards = [] }:
+  { fps, frames, cutMs, speedUps = [], skips = [], cards = [], gaps = [] }:
     { fps: number; frames: number; cutMs: number; speedUps?: readonly TimelineSpeedUp[];
-      skips?: readonly TimelineSkip[]; cards?: readonly TimelineCard[] },
+      skips?: readonly TimelineSkip[]; cards?: readonly TimelineCard[];
+      /** Where a hold joined two parts of the capture: left out, with no card (GH-222 decision 001). */
+      gaps?: readonly TimelineSkip[] },
 ): PlannedTimeline {
   const cutFrames = Math.round(cutMs * fps / 1000);
   const ms = (n: number) => n * 1000 / fps;
@@ -85,6 +87,10 @@ export function planTimeline(
     if (frame <= 0 || end > frames) throw new Error(`a skip at ${Math.round(t)} ms is beyond the capture`);
     return { t, frame, frames: end - frame, kept: 0, factor: Infinity };
   });
+  const gapped = gaps.map(({ t, durationMs }) => {
+    const frame = frameAt(t);
+    return { t, frame, frames: Math.min(frames, frameAt(t + durationMs)) - frame, kept: 0, factor: Infinity };
+  }).filter((g) => g.frames > 0);
   // The cards still to place, in the order they were shown: each skip's, and each card word's.
   const due = [
     ...cut.map(({ t, frame }, i) => ({ t, frame, id: `skip${i}`, minMs: SKIP_CARD_MS, exact: false })),
@@ -95,7 +101,7 @@ export function planTimeline(
     }),
   ].sort((a, b) => a.t - b.t);
   // Frames the stretches and skips drop before source frame `at` (fractional inside a stretch, so times inside it scale).
-  const dropped = (at: number) => [...sped, ...cut].reduce((n, s) => n + (at <= s.frame ? 0 : at >= s.frame + s.frames - 1e-9
+  const dropped = (at: number) => [...sped, ...cut, ...gapped].reduce((n, s) => n + (at <= s.frame ? 0 : at >= s.frame + s.frames - 1e-9
     ? s.frames - s.kept : (at - s.frame) * (1 - 1 / s.factor)), 0);
   const sourceAt = (t: number) => t * fps / 1000 + cutFrames;
   const insertions: Insertion[] = [];
@@ -119,7 +125,9 @@ export function planTimeline(
     }
   };
   const finalSteps = steps.map((step) => {
-    const frame = frameAt(step.endMs);
+    // A step that ends where a hold joined two parts ends with the first part: its voice holds that part's last frame.
+    const at = frameAt(step.endMs);
+    const frame = gapped.find((g) => at > g.frame && at < g.frame + g.frames)?.frame ?? at;
     if (frame <= 0 || frame > frames) throw new Error(`step ${step.index + 1} extends beyond the capture`);
     const startMs = mapWith(step.startMs);
     // A comment with no clip (no voice) stays on screen long enough to read its caption (GH-198 decision 001).
@@ -145,7 +153,7 @@ export function planTimeline(
   };
   const cardSpans = placed.map((card): CardSpan => ({ id: card.card!.id, frame: card.frame, frames: card.frames, ...spanOf(card) }))
     .sort((a, b) => a.startMs - b.startMs);
-  for (const s of cut) {
+  for (const s of [...cut, ...gapped]) {
     if (insertions.some((i) => i.frame > s.frame && i.frame < s.frame + s.frames)) throw new Error("a skip overlaps an insertion");
   }
   const stretches = sped.map((s): Stretch => {
@@ -157,8 +165,8 @@ export function planTimeline(
   });
   return {
     fps, sourceFrames: frames, cutFrames,
-    frames: frames + insertions.reduce((n, i) => n + i.frames, 0) - [...sped, ...cut].reduce((n, s) => n + s.frames - s.kept, 0),
-    insertions, stretches, skips: cut.map(({ frame, frames: n }) => ({ frame, frames: n })), cards: cardSpans,
+    frames: frames + insertions.reduce((n, i) => n + i.frames, 0) - [...sped, ...cut, ...gapped].reduce((n, s) => n + s.frames - s.kept, 0),
+    insertions, stretches, skips: [...cut, ...gapped].map(({ frame, frames: n }) => ({ frame, frames: n })).sort((a, b) => a.frame - b.frame), cards: cardSpans,
     steps: finalSteps, mapTime: mapWith,
     mapDuration: (t, durationMs) => durationMs - ms(dropped(sourceAt(t + durationMs)) - dropped(sourceAt(t))),
   };
