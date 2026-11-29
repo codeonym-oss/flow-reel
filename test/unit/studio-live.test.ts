@@ -64,7 +64,7 @@ describe("a run in the studio", () => {
     const screen = new Screen();
     const told: string[] = [];
     screen.attach((input) => told.push(input));
-    const control = await listen(run.dir, { command() {}, away() {} }, screen);
+    const control = await listen(run.dir, { command() {}, input() {}, away() {} }, screen);
     const studio = await studioOn(data);
     try {
       const { socket, pictures, last } = watch(studio.port, "shop/1");
@@ -93,7 +93,7 @@ describe("a run in the studio", () => {
     const { data, run } = await setUp();
     const lock = takeLock(join(run.dir, "owner.lock"))!;
     const commands: string[] = [];
-    const control = await listen(run.dir, { command(command) { commands.push(command); }, away() {} });
+    const control = await listen(run.dir, { command(command) { commands.push(command); }, input() {}, away() {} });
     const studio = await studioOn(data);
     try {
       const { socket, messages, last } = watch(studio.port, "shop/1");
@@ -125,21 +125,26 @@ describe("a run in the studio", () => {
         if (command === "hold") journal.append({ type: "hold", by });
         if (command === "release") journal.append({ type: "release" });
       },
+      input(input) { commands.push(`input ${input.type}`); },
       away() { away++; },
     });
     const studio = await studioOn(data);
     try {
-      const { socket, last } = watch(studio.port, "shop/1");
+      const { socket, last, messages } = watch(studio.port, "shop/1");
       await vi.waitFor(() => expect(last()).toMatchObject({ state: "queued" }));
+      // A tab that doesn't hold the run can't use it (GH-223).
+      socket.send(JSON.stringify({ v: 1, type: "input", input: { type: "key", key: "x" } }));
+      await vi.waitFor(() => expect(messages).toContainEqual(expect.objectContaining({ type: "problem", error: "shop/1 isn't held from this tab" })));
       socket.send(JSON.stringify({ v: 1, type: "hold" }));
       await vi.waitFor(() => expect(last()).toMatchObject({ holding: "the studio", yours: true }));
       journal.append({ type: "held", gate: { before: "phase", phase: "record" }, until: "2026-11-29T10:15:00.000Z" });
       await vi.waitFor(() => expect(last()).toMatchObject({ state: "held", yours: true,
         held: { gate: { before: "phase", phase: "record" }, by: "the studio", since: expect.any(String), until: "2026-11-29T10:15:00.000Z" } }));
+      socket.send(JSON.stringify({ v: 1, type: "input", input: { type: "paste", text: "hunter2" } }));
       socket.send(JSON.stringify({ v: 1, type: "release" }));
       await vi.waitFor(() => expect(last()).toMatchObject({ state: "queued" }));
       expect(last()).not.toHaveProperty("yours");
-      expect(commands).toEqual(["hold the studio", "release the studio"]);
+      expect(commands).toEqual(["hold the studio", "input paste", "release the studio"]);
       socket.close();
       await vi.waitFor(() => expect(away).toBe(0));
     } finally { journal.close(); control.close(); lock.release(); await studio.close(); }

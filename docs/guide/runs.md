@@ -102,6 +102,15 @@ prints who holds a run, where, and since when.
 Nobody comes, and a held run stops after `limits.held` minutes (15). Its tab is closed, and it stops `limits.away` minutes
 (5) later, unless someone lets it go on. A stopped run can be resumed.
 
+### Use the app while it is held
+
+Held before a step while it records, the run is yours to use from the tab that holds it: the live picture takes your
+clicks, wheel, keys and paste, and plays them on the run's screen. Log in, pick from a menu or fill a form by hand, then
+let the script go on from there. None of it is in the reel, and none of it is written anywhere: not the run's folder,
+its log or the studio's. Keys your browser keeps for itself, such as Ctrl+W or Ctrl+T, don't reach the app. Copying
+from the app to your computer and dragging files in aren't there yet; a file chooser the app opens can be used in the
+picture.
+
 ## Time limits
 
 A phase that hangs ends with its limit's name. The defaults are 60 minutes for recording, 60 for voicing and 120 for

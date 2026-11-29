@@ -1,5 +1,6 @@
 // What the studio's server and its web app say to each other (GH-109 decision 008). Types only: the server imports them,
 // and the web app imports them with `import type`, so both sides are checked against the same shapes.
+import type { Input } from "../composer/input.ts";
 
 /** The version of the messages below; a client of another version is refused. */
 export const STUDIO_API_VERSION = 1;
@@ -20,8 +21,12 @@ export type ServerMessage = { v: typeof STUDIO_API_VERSION } & (
   | { type: "problem"; error: string });
 
 /** What the web app sends on a WebSocket, as text: on a run's socket, `cancel` (GH-137 decision 002), and `hold`,
- * `step` and `release`, which the tab's own control connection carries (GH-221 decision 001). */
-export type ClientMessage = { v: typeof STUDIO_API_VERSION; type: "ping" | "cancel" | "hold" | "step" | "release" };
+ * `step` and `release`, which the tab's own control connection carries (GH-221 decision 001), as it carries the person's
+ * `input` to a run the tab holds (GH-223). */
+export type ClientMessage = { v: typeof STUDIO_API_VERSION } & (
+  | { type: "ping" | "cancel" | "hold" | "step" | "release" }
+  | { type: "input"; input: Input });
+export type { Input };
 
 /** Where a run is held: before a phase, or before a step (0-based) while it records. */
 export type HeldGate = { before: "phase"; phase: string } | { before: "step"; step: number };

@@ -24,8 +24,10 @@ export type ContainerMessage = PhaseProgress
   | { type: "gate"; step: number };
 
 /** What a run's process says to its container, one per line on its input: someone watches the recording, or nobody;
- * hold before the next step, go on to the next step and hold there, or go on. */
-export type ContainerInput = "watch" | "unwatch" | "hold" | "step" | "release";
+ * hold before the next step, go on to the next step and hold there, or go on; or a person's input to the held run, as
+ * `input` and its JSON (GH-223 decision 001). */
+export type ContainerInput = "watch" | "unwatch" | Steering;
+export type Steering = "hold" | "step" | "release" | `input ${string}`;
 
 /** Where a container finds what its phase reads, and writes. Each is a mount, read-only except `out`. */
 export const MOUNTS = { scripts: "/scripts", previous: "/previous", spoken: "/spoken", record: "/record", voice: "/voice", plan: "/plan", reel: "/reel", out: "/out" } as const;

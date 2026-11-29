@@ -1,6 +1,6 @@
 // Runs in their own processes, with the real containers: watched, cancelled, killed and resumed (GH-117, GH-118).
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { type Server, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
@@ -26,6 +26,13 @@ let port: number;
 let [visits, spoken] = [0, 0];
 /** Whether the voice answers. */
 let silent = false;
+/** What the form of the remote screen's test sent (GH-223). */
+let typed: Record<string, string> | undefined;
+const FORM = `<!doctype html><html><body style="font:20px sans-serif;padding:30px">
+<form onsubmit="event.preventDefault(); fetch('/typed', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(this))) })">
+<p><label>User <input name="user"></label></p><p><label>Password <input name="password" type="password"></label></p>
+<p><label>Plan <select name="plan"><option>Free</option><option>Team</option><option>Enterprise</option></select></label></p>
+<p><label>Note <input name="note"></label></p><p><button>Done</button></p></form></body></html>`;
 
 beforeAll(async () => {
   mkdirSync(OUT, { recursive: true });
@@ -38,6 +45,12 @@ beforeAll(async () => {
       });
       return;
     }
+    if (req.method === "POST" && req.url === "/typed") {
+      let body = "";
+      req.setEncoding("utf8").on("data", (chunk: string) => { body += chunk; }).on("end", () => { typed = JSON.parse(body); res.end(); });
+      return;
+    }
+    if (req.url === "/form") return void res.writeHead(200, { "content-type": "text/html" }).end(FORM);
     if (req.url === "/") visits++;
     res.writeHead(200, { "content-type": "text/html" }).end(html);
   });
@@ -220,6 +233,54 @@ export default script({ url: "http://localhost:PORT/", viewport: [960, 540] }, a
   // The holds' 1.5 s and each part's marker are left out: a few frames apart, where the parts meet.
   expect(Math.abs(b.video.durationMs - a.video.durationMs)).toBeLessThan(1000);
   expect(await cli(held, "verify", join(held.output, "demo.reel"))).toMatchObject({ status: 0 });
+}, 300_000);
+
+it("takes a person's mouse, keys and paste in a held recording, and keeps none of it (GH-223)", async () => {
+  const project = workspace("remote", `import { script } from "flow-reel";
+export default script({ url: "http://localhost:PORT/form", viewport: [960, 540] }, async ({ page }) => {
+  await page.getByRole("textbox", { name: "User" }).comment("Sign in.").click();
+  await page.getByRole("button", { name: "Done" }).comment("Send it.").click();
+  await page.waitForTimeout(500);
+});
+`);
+  const [password, note] = [`pw-${Date.now().toString(36)}`, `pasted-${Math.random().toString(36).slice(2)}`];
+  typed = undefined;
+  const running = composing(project);
+  await until(() => { try { return inPhase(lastRun(project), "record"); } catch { return false; } });
+  const run = lastRun(project);
+  const control = await openControl(run, "a test");
+  await control.send("hold");
+  const heldAt = (step: number) => readJournal(run).some((entry) => entry.type === "held" && entry.gate.before === "step" && entry.gate.step === step);
+  await until(() => heldAt(0));
+  await control.send("step");
+  await until(() => heldAt(1));
+  const target = readJournal(run).flatMap((entry) => entry.type === "progress" && entry.what.type === "target" ? [entry.what] : []).at(-1);
+  const [x, y, w, h] = target!.box as number[];
+  const keys = async (...names: string[]) => { for (const key of names) { await control.input({ type: "key", key }); await sleep(150); } };
+  await control.input({ type: "move", x: x + w / 2, y: y + h / 2 });
+  await control.input({ type: "down", x: x + w / 2, y: y + h / 2 });
+  await control.input({ type: "up", x: x + w / 2, y: y + h / 2 });
+  await control.input({ type: "key", key: "a", ctrl: true });
+  await keys(..."grace", "Tab", ...password, "Tab");
+  // The select's menu is a window of its own, drawn outside the page.
+  await control.input({ type: "key", key: "ArrowDown", alt: true });
+  await sleep(800);
+  await keys("ArrowDown", "ArrowDown", "Enter", "Tab");
+  await control.input({ type: "paste", text: note });
+  await sleep(500);
+  await control.send("release");
+  expect(await running.exited).toBe(0);
+  control.close();
+
+  expect(typed).toEqual({ user: "grace", password, plan: "Enterprise", note });
+  const holding = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return holding(path);
+    if (!statSync(path).isFile()) return [];
+    const text = readFileSync(path).toString("latin1");
+    return text.includes(password) || text.includes(note) ? [path] : [];
+  });
+  expect([...holding(run), ...holding(join(project.output, "demo.reel"))]).toEqual([]);
 }, 300_000);
 
 describe("a GIF of a reel (GH-187)", () => {

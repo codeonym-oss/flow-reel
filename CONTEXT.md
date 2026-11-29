@@ -147,8 +147,8 @@ A point where a run can be held: before each phase, and before each step while i
 _Avoid:_ breakpoint, checkpoint.
 
 **Controlling client**
-The one connection that holds a run, and alone may step or release it: a studio tab. Others watch. Gone, the run waits
-`limits.away` minutes, then stops.
+The one connection that holds a run, and alone may step or release it, or use its screen: a studio tab. Others watch.
+Gone, the run waits `limits.away` minutes, then stops.
 _Avoid:_ owner (a run's owner is its process), driver.
 
 **Heavy work**

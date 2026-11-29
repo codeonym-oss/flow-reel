@@ -42,6 +42,10 @@ export async function ownRun(run: Run, work: Work, started: () => void = () => {
         if (!driver) throw new Error("it is starting");
         driver.control(command === "hold" ? { type: "hold", by } : { type: command });
       },
+      input(input) {
+        if (!driver) throw new Error("it is starting");
+        driver.input(input);
+      },
       away() { driver?.away(); },
     }, screen);
     try {
