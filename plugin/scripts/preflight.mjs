@@ -80,7 +80,11 @@ function checkWorkspace(found) {
 /** The workspace's voice, and whether its key is set; never reads or prints the key's value. */
 function checkVoice(config) {
   const voice = config?.voice ?? {};
-  const adapter = voice.adapter ?? "qwen3-tts-0.6b";
+  const adapter = voice.adapter;
+  if (!adapter) {
+    return { status: "note", detail: "no voice is set: the reel will be silent, with captions",
+      fix: "ask the person which voice they want, and set voice.adapter in flow-reel.json (references/comments.md, \"The voice\")" };
+  }
   if (!(adapter in CLOUD_KEYS)) return { status: "ok", detail: `${adapter}: a local voice (CPU, about a minute per comment)` };
   if ("apiKey" in voice) {
     return { status: "fail", detail: "flow-reel.json holds a key (voice.apiKey), which flow-reel refuses",
@@ -144,12 +148,14 @@ export async function preflight(args) {
   const workspace = findWorkspace(args.script ? dirname(args.script) : process.cwd());
   add("workspace", checkWorkspace(workspace));
   if (engine && found) {
-    // A cloud voice composes in a smaller image of its own.
-    const suffix = workspace?.config?.voice?.adapter in CLOUD_KEYS ? "-cloud" : "";
-    const image = `ghcr.io/codeonym-oss/flow-reel:${found.version}${suffix}`;
-    add("image", probe(engine, ["image", "inspect", image]).status === 0
+    // One composer image composes with every voice; the local voice is its own server (runtime 0.8).
+    const present = (name, image, what) => add(name, probe(engine, ["image", "inspect", image]).status === 0
       ? { status: "ok", detail: `${image} is present` }
-      : { status: "note", detail: `${image} isn't present; the first compose pulls it (several GB), or builds it if it can't`, fix: `${engine} pull ${image}` });
+      : { status: "note", detail: `${image} isn't present; ${what}`, fix: `${engine} pull ${image}` });
+    present("image", `ghcr.io/codeonym-oss/flow-reel:${found.version}`, "the first compose pulls it (several GB), or builds it if it can't");
+    if (workspace?.config?.voice?.adapter === "qwen3-tts-0.6b") {
+      present("voice-image", `ghcr.io/codeonym-oss/flow-reel-voice:${found.version}`, "the first compose that speaks pulls it (about 4.4 GB)");
+    }
   }
 
   add("voice", checkVoice(workspace?.config));

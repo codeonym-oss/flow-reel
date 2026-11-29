@@ -107,19 +107,20 @@ describe.skipIf(process.platform === "win32")("preflight.mjs", () => {
     expect(readFileSync(fake.log, "utf8")).not.toMatch(/^(pull|build|run)/m);
   });
 
-  it("names the cloud image for a cloud voice, from the runtime that publishes it (GH-101)", async () => {
+  it("names the composer image for every voice, and the voice server's for the local voice (GH-197)", async () => {
     const { dir, script } = project("images project");
     const fake = fakePath("images", { version: true, info: true, image: false });
-    const image = async (adapter: string | undefined, version: string) => {
+    const images = async (adapter: string | undefined) => {
       writeFileSync(join(dir, "flow-reel.json"), JSON.stringify(workspace(adapter ? { voice: { adapter } } : {})));
-      const result = await run(preflight, ["--script", script, "--version", version, "--json"], fake.path);
-      return checks(result.stdout).image.fix;
+      const result = await run(preflight, ["--script", script, "--version", supported, "--json"], fake.path);
+      const found = checks(result.stdout);
+      return [found.image?.fix, found["voice-image"]?.fix, found.voice.status];
     };
-    const pull = "docker pull ghcr.io/codeonym-oss/flow-reel:";
-    expect(await image("openai", "0.7.0")).toBe(`${pull}0.7.0-cloud`);
-    expect(await image("openai-compatible", "0.8.1")).toBe(`${pull}0.8.1-cloud`);
-    expect(await image("qwen3-tts-0.6b", "0.7.0")).toBe(`${pull}0.7.0`);
-    expect(await image(undefined, "0.7.0")).toBe(`${pull}0.7.0`);
+    const pull = "docker pull ghcr.io/codeonym-oss/";
+    expect(await images("openai")).toEqual([`${pull}flow-reel:${supported}`, undefined, "fail"]);
+    expect(await images("qwen3-tts-0.6b")).toEqual([`${pull}flow-reel:${supported}`, `${pull}flow-reel-voice:${supported}`, "ok"]);
+    // No voice: a silent reel, and a note to ask the person for one (GH-198).
+    expect(await images(undefined)).toEqual([`${pull}flow-reel:${supported}`, undefined, "note"]);
     expect(readFileSync(fake.log, "utf8")).not.toMatch(/^(pull|build|run)/m);
   });
 
@@ -147,7 +148,8 @@ describe.skipIf(process.platform === "win32")("preflight.mjs", () => {
         { OPENAI_API_KEY: "", MY_KEY: "", ...env });
       return { ...checks(result.stdout).voice, exit: result.status };
     };
-    expect(await voice(workspace(), supported)).toMatchObject({ exit: 0, detail: expect.stringContaining("local voice") });
+    expect(await voice(workspace(), supported)).toMatchObject({ exit: 0, detail: "no voice is set: the reel will be silent, with captions" });
+    expect(await voice(workspace({ voice: { adapter: "qwen3-tts-0.6b" } }), supported)).toMatchObject({ exit: 0, detail: expect.stringContaining("local voice") });
     expect(await voice(workspace({ voice: { adapter: "openai" } }), supported))
       .toMatchObject({ exit: 1, detail: "openai needs OPENAI_API_KEY, which isn't set here" });
     const secret = "sk-preflight-secret";

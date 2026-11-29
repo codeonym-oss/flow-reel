@@ -52,8 +52,9 @@ Read `<skill-dir>/../../references/language.md` (the only source for words, opti
 
 ## 5. Compose
 
-`npx flow-reel compose <script>`. The local voice is slow on a CPU (about a minute a comment); say so before
-starting, or offer a cloud voice (`<skill-dir>/../../references/comments.md`, "The voice"). For a long compose,
+`npx flow-reel compose <script>`. With no voice set, the reel is silent, with captions: ask the person which voice
+they want first (`<skill-dir>/../../references/comments.md`, "The voice"). The local voice is slow on a CPU (about a
+minute a comment); say so before starting, or offer a cloud voice. For a long compose,
 add `--detach` and `npx flow-reel wait <script>`. If it fails, read `<skill-dir>/../../references/troubleshooting.md` and find the cause before composing again; the old
 reel stays as it was.
 
