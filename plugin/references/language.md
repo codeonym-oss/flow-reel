@@ -267,8 +267,9 @@ export default script({ url: "http://localhost:4173/account" }, async ({ page, c
 
 - `style`: `"block"` (black, the default) or `"blur"`.
 - Redact at the top of the script, before its first action: the reel then starts with it covered.
-- An element the page adds later is covered from its first frame. One already there that comes to match when its
-  text changes can show until it is covered: redact a container for that.
+- An element the page adds later, or whose text changes so that it matches, is covered from its first frame.
+- While a cover finds by text or name (`getByText`, `getByRole` with a name, `getByLabel`, `hasText`), what changes
+  its text shows about a frame late, so a clock can flicker. Prefer `getByTestId` or CSS for covers when you can.
 - What is typed into a password field or a redacted one is kept only as a mask.
 - Redact real people's names, emails, balances and keys the app shows; better still, compose with test data.
 
