@@ -41,17 +41,17 @@ const AT = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** A `flow-reel.json` from before 0.8: it sat beside the scripts and had no workspace. */
 export interface LegacyConfig extends ConfiguredSettings { version: 1; brand?: Brand }
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
+export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-function unknownKey(where: string, value: Record<string, unknown>, keys: readonly string[]): string | undefined {
+export function unknownKey(where: string, value: Record<string, unknown>, keys: readonly string[]): string | undefined {
   const key = Object.keys(value).find((k) => !keys.includes(k));
   return key === undefined ? undefined : `${where}unknown key ${JSON.stringify(key)}; it takes ${keys.join(", ")}`;
 }
 
 const VOICE_KEYS = ["adapter", "speaker", "language", "model", "apiKeyEnv", "baseUrl"] as const;
 
-function validateSettings(value: Record<string, unknown>): string[] {
+export function validateSettings(value: Record<string, unknown>): string[] {
   const errors: string[] = [];
   if (value.integration !== undefined && typeof value.integration !== "string") errors.push("integration must be a string");
   if (value.voice !== undefined) {
@@ -120,7 +120,7 @@ function validateChecks(value: unknown): string[] {
     ...(value.at === undefined || (typeof value.at === "string" && AT.test(value.at)) ? [] : ["checks.at must be a time as HH:MM, 00:00 to 23:59"])];
 }
 
-function validateLimits(value: unknown): string[] {
+export function validateLimits(value: unknown): string[] {
   if (value === undefined) return [];
   if (!isObject(value)) return ["limits must be an object"];
   const extra = unknownKey("limits: ", value, LIMITED);
@@ -128,7 +128,7 @@ function validateLimits(value: unknown): string[] {
     .map((phase) => `limits.${phase} must be a number of minutes, more than 0 and at most ${LONGEST}`)];
 }
 
-const validateKeepRuns = (value: unknown): string[] =>
+export const validateKeepRuns = (value: unknown): string[] =>
   value === undefined || (Number.isInteger(value) && (value as number) >= 1) ? [] : ["keepRuns must be a whole number, at least 1"];
 
 /** A config file as found: today's, or one from before 0.8, whose settings `init` takes over. */
