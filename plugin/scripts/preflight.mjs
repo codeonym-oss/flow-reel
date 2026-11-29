@@ -51,9 +51,25 @@ function installedVersion(from) {
   }
 }
 
-/** Each cloud voice's default key variable; `openai-compatible` has none. */
-const CLOUD_KEYS = { openai: "OPENAI_API_KEY", gemini: "GEMINI_API_KEY", openrouter: "OPENROUTER_API_KEY",
-  together: "TOGETHER_API_KEY", groq: "GROQ_API_KEY", elevenlabs: "ELEVENLABS_API_KEY", "openai-compatible": undefined };
+/** Each cloud voice's usual key, saved global, and its provider's server; `openai-compatible` has neither. */
+const CLOUD = {
+  openai: ["OPENAI_API_KEY", "https://api.openai.com"],
+  gemini: ["GEMINI_API_KEY", "https://generativelanguage.googleapis.com"],
+  openrouter: ["OPENROUTER_API_KEY", "https://openrouter.ai"],
+  together: ["TOGETHER_API_KEY", "https://api.together.ai"],
+  groq: ["GROQ_API_KEY", "https://api.groq.com"],
+  elevenlabs: ["ELEVENLABS_API_KEY", "https://api.elevenlabs.io"],
+  "openai-compatible": [],
+};
+
+/** The keys `flow-reel key list --json` reports: names, scopes and servers, never a value; undefined when it can't run. */
+function savedKeys(workspaceDir) {
+  const installed = installedVersion(workspaceDir);
+  if (!installed) return undefined;
+  const cli = join(dirname(installed.where), "dist/cli.js");
+  const result = spawnSync(process.execPath, [cli, "key", "list", "--json"], { cwd: workspaceDir, encoding: "utf8", timeout: 15_000 });
+  try { return result.status === 0 ? JSON.parse(result.stdout) : undefined; } catch { return undefined; }
+}
 
 /** The workspace's flow-reel.json: the nearest one upward, as flow-reel itself looks for it. */
 function findWorkspace(from) {
@@ -77,25 +93,35 @@ function checkWorkspace(found) {
   return { status: "ok", detail: `${found.config?.workspace?.title} (${found.file}); scripts in ${found.config?.scripts}, reels in ${found.config?.output}` };
 }
 
-/** The workspace's voice, and whether its key is set; never reads or prints the key's value. */
-function checkVoice(config) {
+/** The workspace's voice, and whether its key is saved for its server; never reads or prints the key's value. */
+function checkVoice(config, readKeys) {
   const voice = config?.voice ?? {};
   const adapter = voice.adapter;
   if (!adapter) {
     return { status: "note", detail: "no voice is set: the reel will be silent, with captions",
       fix: "ask the person which voice they want, and set voice.adapter in flow-reel.json (references/comments.md, \"The voice\")" };
   }
-  if (!(adapter in CLOUD_KEYS)) return { status: "ok", detail: `${adapter}: a local voice (CPU, about a minute per comment)` };
+  if (!(adapter in CLOUD)) return { status: "ok", detail: `${adapter}: a local voice (CPU, about a minute per comment)` };
   if ("apiKey" in voice) {
     return { status: "fail", detail: "flow-reel.json holds a key (voice.apiKey), which flow-reel refuses",
-      fix: "remove it, put the key in an environment variable, and name the variable in voice.apiKeyEnv" };
+      fix: "remove it; the person saves the key with `npx flow-reel key set <NAME>` in their own terminal, and voice.key names it" };
   }
-  const variable = voice.apiKeyEnv ?? CLOUD_KEYS[adapter];
-  if (!variable) return { status: "ok", detail: `${adapter} at ${voice.baseUrl ?? "(no baseUrl)"}, with no key` };
-  return process.env[variable]
-    ? { status: "ok", detail: `${adapter}, key in ${variable}` }
-    : { status: "fail", detail: `${adapter} needs ${variable}, which isn't set here`,
-      fix: `the person sets it in the shell that composes (export ${variable}=...); never in flow-reel.json` };
+  const [usual, provider] = CLOUD[adapter];
+  const key = voice.key ?? (usual ? { name: usual, scope: "global" } : undefined);
+  if (!key) return { status: "ok", detail: `${adapter} at ${voice.baseUrl ?? "(no baseUrl)"}, with no key` };
+  const named = `${key.name} (${key.scope})`;
+  const keys = readKeys();
+  const set = `the person runs \`npx flow-reel key set ${key.name} --${key.scope}\` in their own terminal${key.scope === "local" ? ", in the workspace" : ""}; it asks for the key without showing it. Never ask for the key`;
+  if (!keys) return { status: "note", detail: `${adapter} sends ${named}; whether it is saved can't be checked without flow-reel installed here`, fix: set };
+  const saved = keys.find((k) => k.name === key.name && k.scope === key.scope && (key.scope === "global" || k.workspace === config.workspace?.id));
+  if (!saved) return { status: "fail", detail: `${adapter} needs ${named}, which isn't saved`, fix: set };
+  let server = provider;
+  try { if (voice.baseUrl) server = new URL(voice.baseUrl).origin; } catch { /* flow-reel itself says what is wrong */ }
+  if (server && server !== saved.server) {
+    return { status: "fail", detail: `${adapter} would send ${named} to ${server}, but it is saved for ${saved.server} only`,
+      fix: "ask the person whether to trust that server; they fix voice.baseUrl, or save a key for it with `flow-reel key set <NAME> --server <url>`" };
+  }
+  return { status: "ok", detail: `${adapter}, key ${named} saved for ${saved.server}` };
 }
 
 const probe = (cmd, args) => spawnSync(cmd, args, { encoding: "utf8", timeout: 15_000 });
@@ -158,7 +184,7 @@ export async function preflight(args) {
     }
   }
 
-  add("voice", checkVoice(workspace?.config));
+  add("voice", checkVoice(workspace?.config, () => savedKeys(dirname(workspace.file))));
 
   if (args.script) {
     add("script", !existsSync(args.script)

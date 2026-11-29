@@ -32,7 +32,7 @@ login the composer can't replay.
 Run `node <skill-dir>/../../scripts/preflight.mjs --url <app url> --script <script path>`. Fix nothing silently:
 report each failed check and its fix to the person, and do the fix only with their consent (installing flow-reel
 with `npm install --save-dev flow-reel` in their project and `npx flow-reel init --title <title>` at its root are the
-usual ones; a missing cloud voice key is theirs to set in their shell). The first compose pulls a large image.
+usual ones; a missing cloud voice key is theirs to save with `npx flow-reel key set <NAME>` in their own terminal). The first compose pulls a large image.
 
 ## 4. Write the script
 
