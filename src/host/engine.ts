@@ -1,7 +1,7 @@
 // The container engine on this computer, and the composer image matching this package's version (GH-2 decision 004).
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export type EngineName = "docker" | "podman";
@@ -25,8 +25,11 @@ const IMAGES: Record<ImageName, { repository: string; dockerfile: string; contex
 export const imageFor = (version: string, name: ImageName) => `${IMAGES[name].repository}:${version}`;
 
 /** The engine's arguments that build an image from the package's files at `root`. */
-export const buildArgs = (name: ImageName, tag: string, root = ".") =>
-  ["build", "-t", tag, "-f", join(root, IMAGES[name].dockerfile), join(root, IMAGES[name].context)];
+export function buildArgs(name: ImageName, tag: string, root = "."): string[] {
+  // Forward slashes, which the engine takes on every system, so the command reads the same everywhere.
+  const at = (path: string) => (root === "." ? path : path === "." ? root : `${root}/${path}`);
+  return ["build", "-t", tag, "-f", at(IMAGES[name].dockerfile), at(IMAGES[name].context)];
+}
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 

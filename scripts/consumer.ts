@@ -54,9 +54,11 @@ export default script({ url: "http://localhost:${app.port}/", viewport: [960, 54
   assert.match(log, /^run /m);
   const images = [...log.matchAll(/ghcr\.io\/codeonym-oss\/(flow-reel(?:-voice)?):(\S+)/g)];
   for (const [, , tag] of images) assert.match(tag, /^[\d.]+$/);
-  // The local voice is its own server; a cloud voice needs only the composer (GH-112 decision 004).
+  // The local voice is its own server, started from the released image; a cloud voice needs only the composer
+  // (GH-112 decision 004).
   const repositories = [...new Set(images.map(([, repository]) => repository))].sort();
   assert.deepEqual(repositories, target === "cloud" ? ["flow-reel"] : ["flow-reel", "flow-reel-voice"]);
+  if (target === "cloud") assert.doesNotMatch(log, /\bflow-reel-voice\b/);
   const transcript = JSON.parse(readFileSync(join(reel, "transcript.json"), "utf8"));
   assert.deepEqual(validateTranscript(transcript), []);
   assert.deepEqual(validateSync(transcript), []);
@@ -74,6 +76,8 @@ export default script({ url: "http://localhost:${app.port}/", viewport: [960, 54
 
 try {
   await consume("cloud", { voice: fakeVoice(app.port).voice });
+  // A server another test left running would be used as is; this consume starts the released one.
+  await promisify(execFile)("npx", [...args, "voice", "stop"], { cwd: dir, env: { ...process.env, ...npm } });
   await consume("local");
 } finally {
   app.close();
