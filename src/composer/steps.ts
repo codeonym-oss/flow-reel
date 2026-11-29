@@ -35,9 +35,12 @@ export interface StepTimerOptions {
   opened?: (step: { index: number; comment?: string; startMs: number }) => void;
   /** Awaited before each step starts, before it settles: a hold stops there (GH-222). */
   gate?: (index: number) => Promise<void>;
+  /** Awaited before the first action: the video starts then, and what the script does before it is done first
+   * (GH-225 decision 002). */
+  ready?: Promise<unknown>;
 }
 
-export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.warn, opened = () => {}, gate }: StepTimerOptions) {
+export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.warn, opened = () => {}, gate, ready }: StepTimerOptions) {
   const steps: TranscriptStep[] = [];
   const queued: string[] = [];
   let open: { comment?: string; startMs: number; actionEndMs: number } | undefined;
@@ -94,6 +97,7 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
   const action: Stage["action"] = async (run) => {
     // Before any wait: the stack still holds the script's call.
     const line = scriptLine(new Error().stack);
+    await ready;
     if (queued.length) await layDown();
     else if (!open) await start(undefined);
     // After the step before ended, so an overlay lasts through the hold that lets its comment finish.

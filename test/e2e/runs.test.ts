@@ -1,5 +1,5 @@
 // Runs in their own processes, with the real containers: watched, cancelled, killed and resumed (GH-117, GH-118).
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { type Server, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -22,6 +22,7 @@ const OUT = resolve("test/e2e/out/runs");
 const html = readFileSync(resolve("test/e2e/app/index.html"));
 let server: Server;
 let port: number;
+let image: string;
 /** What the app and the voice were asked. */
 let [visits, spoken] = [0, 0];
 /** Whether the voice answers. */
@@ -35,9 +36,29 @@ const FORM = `<!doctype html><html><body style="font:20px sans-serif;padding:30p
 <p><label>Note <input name="note" oninput="document.getElementById('ready').hidden = !this.value.endsWith('!')"></label></p>
 <p id="ready" hidden>Ready</p><p><button>Done</button></p></form></body></html>`;
 
+/** A page of magenta things a reel mustn't show: one at once, one in a frame, one that appears later (GH-225). */
+const PRIVATE = `<!doctype html><html><body style="font:28px sans-serif;margin:30px;height:2400px">
+<style>.private{background:#f0f;color:#000;width:260px;height:120px;margin:10px 0}</style>
+<div class="private">ada@example.com</div>
+<iframe style="border:0;width:300px;height:150px" srcdoc="<div style='background:#f0f;width:260px;height:120px'>in a frame</div>"></iframe>
+<p><button onclick="setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<div class=private>shown later</div>'), 300)">Show</button></p>
+<p><label>Code <input></label></p></body></html>`;
+
+/** For each frame of a video, how many of its pixels at 96×54 are magenta; ffmpeg runs in the image. */
+function magenta(video: string): number[] {
+  const raw = execFileSync("docker", ["run", "--rm", "-u", `${process.getuid!()}:${process.getgid!()}`, "-v", `${resolve(video, "..")}:/r:ro`,
+    "--entrypoint", "ffmpeg", image, "-v", "error", "-i", "/r/video.mp4", "-vf", "scale=96:54,format=rgb24", "-f", "rawvideo", "-"], { maxBuffer: 1 << 28 });
+  const size = 96 * 54 * 3;
+  return Array.from({ length: raw.length / size }, (_, frame) => {
+    let n = 0;
+    for (let i = frame * size; i < (frame + 1) * size; i += 3) if (raw[i] > 170 && raw[i + 1] < 100 && raw[i + 2] > 170) n++;
+    return n;
+  });
+}
+
 beforeAll(async () => {
   mkdirSync(OUT, { recursive: true });
-  prepareImage("composer");
+  image = prepareImage("composer");
   server = createServer((req, res) => {
     if (req.method === "POST" && req.url === "/v1/audio/speech") {
       req.resume().on("end", () => {
@@ -52,6 +73,7 @@ beforeAll(async () => {
       return;
     }
     if (req.url === "/form") return void res.writeHead(200, { "content-type": "text/html" }).end(FORM);
+    if (req.url === "/private") return void res.writeHead(200, { "content-type": "text/html" }).end(PRIVATE);
     if (req.url === "/") visits++;
     res.writeHead(200, { "content-type": "text/html" }).end(html);
   });
@@ -338,6 +360,37 @@ export default script({ url: "http://localhost:PORT/form", viewport: [960, 540] 
   const failed = await cli(fails, "check", join(fails.scripts, "demo.reel.ts"), "--unattended");
   expect(failed.status).toBe(1);
   expect(failed.stderr).toContain('interrupt("Log in") needs a person, and nobody answers an unattended run');
+}, 300_000);
+
+it("covers what it redacts in every frame of the reel, in a frame and once it appears, and keeps what is typed there as a mask (GH-225)", async () => {
+  const project = workspace("redact", `import { script } from "flow-reel";
+export default script({ url: "http://localhost:PORT/private", viewport: [960, 540] }, async ({ page }) => {
+  await page.locator(".private").redact();
+  await page.frameLocator("iframe").getByText("in a frame").redact();
+  const code = page.getByLabel("Code");
+  await code.redact();
+  await page.getByRole("button", { name: "Show" }).comment("Show the rest.").click();
+  await page.getByText("shown later").waitFor();
+  await code.comment("Type the code.").fill("typed-unseen");
+  await page.mouse.wheel(0, 400);
+  await page.waitForTimeout(500);
+});
+`);
+  const composed = await cli(project, "compose", join(project.scripts, "demo.reel.ts"));
+  expect(composed.status, composed.stderr).toBe(0);
+  const reel = join(project.output, "demo.reel");
+  const frames = magenta(join(reel, "video.mp4"));
+  expect(frames.length).toBeGreaterThan(30);
+  // A magenta box is about 300 cells; none shows in any frame.
+  expect(frames.filter((n) => n > 40)).toEqual([]);
+  const run = lastRun(project);
+  // The run keeps a copy of the script, which says what it types.
+  const holding = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return path === join(run, "scripts") ? [] : holding(path);
+    return statSync(path).isFile() && readFileSync(path).toString("latin1").includes("typed-unseen") ? [path] : [];
+  });
+  expect([...holding(run), ...holding(reel)]).toEqual([]);
 }, 300_000);
 
 describe("a GIF of a reel (GH-187)", () => {

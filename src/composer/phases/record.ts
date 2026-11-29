@@ -90,7 +90,10 @@ export async function record({ scriptsDir, script: path, brand, out }: RecordJob
 export function stageOf({ clock, events, timer, scriptsDir, dir, brand, holds, around, unattended = false }: { clock: { now(): number };
   events: ComposerEvent[]; timer: ReturnType<typeof stepTimer>; scriptsDir: string; dir: string; brand: Brand; holds?: Holds;
   around?: Around; unattended?: boolean }): Stage {
+  // The values typed for secret interrupts, kept in memory only.
+  const secrets: string[] = [];
   return { clock, events, fps: FPS, comment: timer.comment, action: timer.action,
+    secret: (text) => secrets.some((value) => text.includes(value)),
     sound: soundLogger(clock, events),
     speedUp: (factor, run) => timer.speedUp(factor, run, events),
     skip: (run, options) => timer.skip(run, options, events),
@@ -109,8 +112,10 @@ export function stageOf({ clock, events, timer, scriptsDir, dir, brand, holds, a
         throw new Error(`interrupt("${settings.message}") needs a person, and nobody answers an unattended run`);
       }
       const { message: text, input, timeout, autoResolve, until } = settings;
-      return timer.action(async () => await holds.ask({ step: timer.steps.length, message: text, ...(input ? { input } : {}),
+      const value = await timer.action(async () => await holds.ask({ step: timer.steps.length, message: text, ...(input ? { input } : {}),
         ...(timeout === undefined ? {} : { timeout }), autoResolve, ...(until ? { until: true } : {}) }, around, appeared) ?? settings.default);
+      if (input === "secret" && value) secrets.push(value);
+      return value;
     },
     // An overlay is an action of its step, shown until the script's next action (GH-76 decision 007).
     async overlay(kind, props, options, bounds) {
@@ -150,7 +155,8 @@ async function replay(session: Session, { capture, viewport, scriptsDir, dir, br
   // The script's clock runs across the parts, and stands still between them.
   const parts: Part[] = [];
   const clock = { now: () => { const part = parts.at(-1)!; return part.startAt + part.recording.now(); } };
-  const startPart = async (startAt: number, leadMs: number) => {
+  /** Starts a part; the part's video starts once `ready` resolves. */
+  const startPart = async (startAt: number, leadMs: number): Promise<{ ready: Promise<unknown> }> => {
     const file = join(dirname(capture), `capture-${parts.length + 1}.mp4`);
     const recording = await startRecording(file, screenFor(viewport));
     const until = (ms: number) => sleep(Math.max(0, ms - recording.now()));
@@ -160,21 +166,23 @@ async function replay(session: Session, { capture, viewport, scriptsDir, dir, br
     await session.showMarker(MARK_RGB);
     await until(markMs + MARK_HOLD_MS);
     await session.hideMarker();
-    await until(CUT_MS + leadMs);
+    return { ready: until(CUT_MS + leadMs) };
   };
   const stopPart = async () => {
     const part = parts.at(-1)!;
     if (part.ranMs === undefined) part.ranMs = await part.recording.stop();
   };
-  await startPart(0, LEAD_IN_MS);
+  // The script starts once the marker is gone, and its first action waits for the video's start: what it does before,
+  // such as redacting, is done by the video's first frame (GH-225 decision 002).
+  const { ready } = await startPart(0, LEAD_IN_MS);
   const around: Around = {
     pause: stopPart,
-    resume: async () => { const last = parts.at(-1)!; await startPart(last.startAt + last.ranMs!, 0); },
+    resume: async () => { const last = parts.at(-1)!; await (await startPart(last.startAt + last.ranMs!, 0)).ready; },
   };
   const timer = stepTimer({ clock, idle: () => session.idle(), opened: ({ startMs, ...step }) =>
     // On the video's clock as near as it is known before the marker is found: the video starts about CUT_MS in (GH-139 decision 001).
     report({ type: "step", ...step, t: Math.max(0, startMs - CUT_MS) }),
-    gate: holds && ((index) => holds.before(index, around)) });
+    gate: holds && ((index) => holds.before(index, around)), ready });
   try {
     await session.run(stageOf({ clock, events, timer, scriptsDir, dir, brand, holds, around, unattended }));
     // A zoom the script never zoomed out of eases out as the script ends (story decision 011).
@@ -222,7 +230,8 @@ async function replay(session: Session, { capture, viewport, scriptsDir, dir, br
     s.actionEndMs = Math.round(toVideo(s.actionEndMs));
     s.endMs = Math.round(toVideo(s.endMs));
   }
-  for (const e of events) e.t = toVideo(e.t);
+  // A sound or an effect the script logged before its first action is at the video's start.
+  for (const e of events) e.t = Math.max(0, toVideo(e.t));
   // Each later part's start, up to its cut, is left out of the video.
   const gaps = measured.slice(1).map(({ at, cutMs: partCut }) => ({ t: at - cutMs, durationMs: partCut }));
   return { steps: timer.steps, events, cutMs, gaps };

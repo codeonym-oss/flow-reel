@@ -42,6 +42,9 @@ export interface Stage {
    * `appeared` finds the `until` element; resolves to the value typed, or the default.
    */
   interrupt(message: unknown, options: unknown, appeared?: () => Promise<boolean>): Promise<string | undefined>;
+  /** Whether `text` holds a value typed for a `secret` interrupt: it may be typed only into a password or redacted
+   * field (GH-225 decision 003). */
+  secret(text: string): boolean;
 }
 
 /** One script, open in its E2E tool and ready to replay. */

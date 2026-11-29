@@ -4,6 +4,7 @@
 // flash(), zoomIn() and zoomOut() (GH-32 decisions 001 and 006).
 import type { Locator, Page } from "playwright";
 import type { Bounds, Point, ComposerEvent, Sound } from "../../composer/schema/events.ts";
+import { focusedUnseen, redactions, typedUnseen } from "./redact.ts";
 import type { Stage } from "../../composer/ports.ts";
 import { easeInOutCubic, moveDuration, pathPoints } from "../../composer/easing.ts";
 import { checkSound } from "../../composer/sounds.ts";
@@ -19,7 +20,7 @@ export interface WrapOptions {
   /** CSS pixels; defaults to the page's emulated viewport. */
   viewport?: [width: number, height: number];
   /** Steps and sounds; without it, actions just run. */
-  stage?: Pick<Stage, "comment" | "sound" | "action" | "checkEffect" | "overlay">;
+  stage?: Pick<Stage, "comment" | "sound" | "action" | "checkEffect" | "overlay" | "secret">;
 }
 
 const CHAR_DELAY_MS = 60;
@@ -55,9 +56,7 @@ const VALUE_INPUT_TYPES = ["date", "datetime-local", "month", "week", "time", "c
 
 type Button = "left" | "right" | "middle";
 interface ActionOptions { button?: Button; position?: { x: number; y: number }; timeout?: number; force?: boolean }
-const isPassword = (el: Element) => el instanceof HTMLInputElement && el.type === "password";
-
-/** What a password field's typing logs: each character as `*`, or `•` when Playwright types it another way, so the
+/** What a password or redacted field's typing logs: each character as `*`, or `•` when Playwright types it another way, so the
  * typing's sounds and zoom keep their timing (GH-224 decision 004). */
 export const masked = (text: string): string => [...text].map((char) => /^[\x20-\x7e\r\n]$/.test(char) ? "*" : "•").join("");
 
@@ -78,7 +77,8 @@ export function wrapPage(page: Page, options: WrapOptions): Page {
 /** The wrapped page and the standalone effect words, which share the wrapper's clock and pointer. */
 export function wrapScript(page: Page, options: WrapOptions) {
   const { clock, events, fps = 30 } = options;
-  const stage = options.stage ?? { comment() {}, sound() {}, action: (run) => run(), checkEffect() {}, overlay: async () => {} };
+  const stage = options.stage ?? { comment() {}, sound() {}, action: (run) => run(), checkEffect() {}, overlay: async () => {}, secret: () => false };
+  const covers = redactions(page);
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const warned = new Set<string>();
   const [vw, vh] = options.viewport ?? [page.viewportSize()?.width ?? 1920, page.viewportSize()?.height ?? 1080];
@@ -178,11 +178,15 @@ export function wrapScript(page: Page, options: WrapOptions) {
     if (position) events.push({ t: clock.now(), type: "click", ...position, button, target });
   };
 
-  // Logs the typing intent, then types at the fixed readable speed. Into a password field, only a mask is logged
-  // (GH-224 decision 004).
+  // Logs the typing intent, then types at the fixed readable speed. Into a password or redacted field, only a mask is
+  // logged (GH-224 decision 004), and only there may a secret be typed (GH-225 decision 003).
   async function typeText(text: string, target: string, bounds: Bounds | undefined, press: (text: string) => Promise<unknown>,
     hidden: () => Promise<boolean>) {
-    const logged = await hidden().catch(() => false) ? masked(text) : text;
+    const unseen = await hidden().catch(() => false);
+    if (!unseen && stage.secret(text)) {
+      throw new Error(`${target === "keyboard" ? "the focused element" : target} isn't a password field or redacted: a secret typed there would show in the reel`);
+    }
+    const logged = unseen ? masked(text) : text;
     events.push({ t: clock.now(), type: "type", text: logged, charDelayMs: CHAR_DELAY_MS, target, ...(bounds ? { bounds } : {}) });
     await paced(text.length * CHAR_DELAY_MS + BUDGET_MS.typeTail, () => press(text));
   }
@@ -199,7 +203,7 @@ export function wrapScript(page: Page, options: WrapOptions) {
     };
     const typeInto = (text: string, bounds: Bounds | undefined, timeout?: number) =>
       typeText(text, target, bounds, (t) => locator.pressSequentially(t, { delay: CHAR_DELAY_MS, timeout }),
-        () => locator.evaluate(isPassword));
+        () => locator.evaluate(typedUnseen));
     // Typing sets these inputs' values only through fill(); a click would also open the browser's picker.
     const setsValueDirectly = async () => {
       try {
@@ -261,6 +265,8 @@ export function wrapScript(page: Page, options: WrapOptions) {
         // Overlays on the element, shown until the script's next action (GH-76 decision 007).
         if (prop === "callout") return (text: unknown, o?: unknown) => stage.overlay("callout", { text }, o, () => bring(locator));
         if (prop === "highlight") return (o?: unknown) => stage.overlay("highlight", {}, o, () => bring(locator));
+        // Covered in the page for the rest of the run; not an action (GH-225).
+        if (prop === "redact") return (o?: unknown) => covers.add(locator, o);
         const value = Reflect.get(obj, prop, receiver);
         if (typeof prop !== "string" || typeof value !== "function") return value;
         const original = value.bind(obj);
@@ -316,7 +322,7 @@ export function wrapScript(page: Page, options: WrapOptions) {
       if (prop === "type") {
         return (text: string) => stage.action(() =>
           typeText(String(text), "keyboard", undefined, (t) => original(t, { delay: CHAR_DELAY_MS }),
-            () => page.evaluate(() => { const el = document.activeElement; return el instanceof HTMLInputElement && el.type === "password"; })));
+            () => page.evaluate(focusedUnseen)));
       }
       if (KEYBOARD_UNCOVERED.has(prop)) {
         return (...args: unknown[]) => { warnOnce(`page.keyboard.${prop}`); return stage.action(() => original(...args)); };

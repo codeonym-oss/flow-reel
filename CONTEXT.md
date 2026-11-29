@@ -151,6 +151,10 @@ The one connection that holds a run, and alone may step or release it, use its s
 Others watch. Gone, the run waits `limits.away` minutes, then stops. A run an interrupt holds is nobody's until
 someone uses its screen.
 
+**Redaction**
+An element a script's `redact` covers, in the page, for the rest of the run; what is typed into it is kept as a mask.
+_Avoid:_ masking (a mask is what is kept of typing), blurring (one of its two styles).
+
 **Interrupt**
 A script's `interrupt`: it holds the run inside its step, with a message, until a person answers it or its element
 appears. The recording stops meanwhile.
