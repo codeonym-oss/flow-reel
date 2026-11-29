@@ -51,7 +51,7 @@ With the built-in local voice this compose took a little over 9 minutes on an 8-
 were speech for the five comments, at 5.5 GiB peak memory. With a cloud voice, the speech takes seconds:
 
 ```sh
-export OPENAI_API_KEY=...
+node dist/cli.js key set OPENAI_API_KEY
 node dist/cli.js compose docs/demos/reels/orbit-tour.reel.ts --out /tmp/reels --voice openai
 ```
 

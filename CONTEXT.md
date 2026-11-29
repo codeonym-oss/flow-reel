@@ -178,7 +178,7 @@ _Avoid:_ TTS, transcription model.
 An API key kept by `flow-reel key set`, in the system keychain or a `credentials.json` only its owner can read. It has a
 name, a scope (global, or local to one workspace) and the one server it may reach. Its value is never written to a
 setting, a run, a reel or a log.
-_Avoid:_ secret, token, credential (credentials are what an integration or voice needs, of which a key is one).
+_Avoid:_ secret, token, credential.
 
 **Settings**
 Which integration and voice the composer uses, and the voice's speaker and language. They come from flags, then the

@@ -1,5 +1,5 @@
 // A workspace for the e2e tests, composed with the built CLI as a person would; its runs stay in test/e2e/out/data.
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -23,7 +23,14 @@ export function makeProject(root: string, files: Record<string, string>, config:
   const title = relative(resolve("test/e2e/out"), root);
   const full: Config = { version: 2, workspace: { id: newId(), slug: slugify(title), title }, scripts: "reels", output: "reels/out", ...config };
   writeFileSync(join(root, "flow-reel.json"), `${JSON.stringify(full, null, 2)}\n`);
+  if (full.voice?.key?.scope === "local" && full.voice.baseUrl) saveKey(root, full.voice.key.name, full.voice.baseUrl, "local");
   return { root, scripts, output: join(scripts, "out") };
+}
+
+/** Saves the fake key for `server`, from standard input, as `flow-reel key set` would for a person (GH-111). */
+export function saveKey(cwd: string, name: string, server: string, scope: "global" | "local"): void {
+  execFileSync(process.execPath, [resolve("dist/cli.js"), "key", "set", name, `--${scope}`, "--server", server, "--stdin"],
+    { cwd, env: cliEnv(), input: FAKE_KEY, stdio: ["pipe", "ignore", "ignore"] });
 }
 
 /** The folder of a project's latest run. */
@@ -33,8 +40,9 @@ export function lastRun(project: Project): string {
   return join(runs, String(Math.max(...readdirSync(runs).map(Number).filter(Number.isInteger))));
 }
 
+/** No Secret Service answers, so the tests' keys go in the data folder's own file, not the keychain of whoever runs them. */
 export const cliEnv = (env: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv =>
-  ({ ...process.env, FLOW_REEL_DATA_DIR: DATA_DIR, OPENAI_API_KEY: FAKE_KEY, ...env });
+  ({ ...process.env, FLOW_REEL_DATA_DIR: DATA_DIR, DBUS_SESSION_BUS_ADDRESS: "unix:path=/nonexistent", ...env });
 
 /**
  * Composes a script of the project and returns its reel's folder and what was printed, which is kept in record.log too.

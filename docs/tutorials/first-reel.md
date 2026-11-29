@@ -163,7 +163,7 @@ Every card and overlay follows the brand set in `flow-reel.json`, beside the key
 ```json
 {
   // ...
-  "voice": { "adapter": "openai", "model": "gpt-4o-mini-tts", "speaker": "coral", "apiKeyEnv": "OPENAI_API_KEY" },
+  "voice": { "adapter": "openai", "model": "gpt-4o-mini-tts", "speaker": "coral" },
   "brand": { "theme": "ink", "accent": "#6366F1" }
 }
 ```

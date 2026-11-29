@@ -18,7 +18,7 @@ Cloud voices detect the language from the text, so translated comments are enoug
 ```json
 {
   // ...
-  "voice": { "adapter": "openai", "speaker": "coral", "apiKeyEnv": "OPENAI_API_KEY" }
+  "voice": { "adapter": "openai", "speaker": "coral" }
 }
 ```
 

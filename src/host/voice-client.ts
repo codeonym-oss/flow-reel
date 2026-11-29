@@ -1,6 +1,6 @@
 // Asking a voice (GH-49; GH-112 decisions 001 and 002): one request per comment to its speech API, at a cloud provider or
 // at the local voice's server. It runs in the run's process, which saves each answer; the composer container turns them
-// into clips. A key is read from the environment variable the settings name, and appears in no message, file or argument.
+// into clips. The key is the saved one the settings name (GH-111 decision 004), and appears in no message, file or argument.
 import type { Voice } from "../composer/ports.ts";
 import type { SpokenAudio } from "../composer/schema/spoken.ts";
 import { type VoiceSettings, voiceName } from "../settings.ts";
@@ -74,7 +74,8 @@ export const PROVIDERS: Record<string, Provider> = {
 };
 
 export interface ClientOptions {
-  env?: NodeJS.ProcessEnv;
+  /** The voice's key, read from the store by `voiceKey`. */
+  key?: string;
   fetch?: typeof fetch;
   /** Requests in flight at once. */
   concurrency?: number;
@@ -98,11 +99,10 @@ export interface VoiceClient {
 }
 
 export function voiceClient(settings: VoiceSettings, options: ClientOptions = {}): VoiceClient {
-  const { adapter, speaker, language, model, apiKeyEnv, baseUrl } = settings;
+  const { adapter, speaker, language, model, baseUrl } = settings;
   const provider = PROVIDERS[adapter];
   if (!provider || !model || !baseUrl) throw new Error(`voice ${adapter} has no speech API with a model and a server`);
-  const { env = process.env, fetch: send = fetch, concurrency = 4, attempts = 4, backoffMs = 1000, timeoutMs = 120_000 } = options;
-  const key = apiKeyEnv ? env[apiKeyEnv] : undefined;
+  const { key, fetch: send = fetch, concurrency = 4, attempts = 4, backoffMs = 1000, timeoutMs = 120_000 } = options;
   const name = `voice ${adapter}`;
 
   async function ask(job: SpeechJob): Promise<SpokenAudio> {
@@ -128,7 +128,7 @@ export function voiceClient(settings: VoiceSettings, options: ClientOptions = {}
         continue;
       }
       const hint = response.status === 401 || response.status === 403
-        ? ` (check the key in ${apiKeyEnv ?? "the environment"})` : "";
+        ? ` (check the key${settings.key ? ` ${settings.key.name}, saved with \`flow-reel key set\`` : ": this voice sends none"})` : "";
       throw new Error(`${name} answered HTTP ${response.status} for step ${job.index + 1}${hint}: ${detail}`);
     }
   }

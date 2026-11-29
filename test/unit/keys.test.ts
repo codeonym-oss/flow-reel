@@ -1,11 +1,12 @@
-// API keys: the system keychain, or a protected file; tied to a server; never shown (GH-111 decisions 003 and 005).
+// API keys: the system keychain, or a protected file; tied to a server; never shown (GH-111 decisions 003 to 005).
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { knownServer } from "../../src/cli/key.ts";
-import { type Keychain, checkProtected, listKeys, readKey, removeKey, saveKey, serverOf } from "../../src/host/keys.ts";
+import { type Keychain, checkProtected, listKeys, readKey, removeKey, saveKey, serverOf, voiceKey } from "../../src/host/keys.ts";
+import { resolveSettings } from "../../src/settings.ts";
 
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
@@ -98,3 +99,20 @@ it("saves from standard input, never takes a key as an argument, and prints no v
   expect(cli(dir, undefined, "remove", "MY_KEY").status).toBe(0);
   expect(cli(dir, undefined, "remove", "MY_KEY")).toMatchObject({ status: 1, stderr: "no global key MY_KEY is saved\n" });
 }, 30_000);
+
+it("gives each workspace's voice its own key, and sends none to another server (decisions 004 and 005)", () => {
+  const data = folder(), keychain = memory();
+  saveKey(data, { name: "OPENAI_API_KEY", scope: "global", server: "https://api.openai.com" }, "sk-global", { keychain });
+  saveKey(data, { name: "OPENAI_API_KEY", scope: "local", workspace: "bbbbbbbbbbbb", server: "https://proxy.example.com" }, "sk-local", { keychain });
+  const openai = resolveSettings({ voice: { adapter: "openai" } }).voice!;
+  const proxied = resolveSettings({ voice: { adapter: "openai", baseUrl: "https://proxy.example.com/v1", key: { name: "OPENAI_API_KEY", scope: "local" } } }).voice!;
+  expect(voiceKey(data, openai, "aaaaaaaaaaaa", { keychain })).toBe("sk-global");
+  expect(voiceKey(data, proxied, "bbbbbbbbbbbb", { keychain })).toBe("sk-local");
+  expect(() => voiceKey(data, proxied, "aaaaaaaaaaaa", { keychain })).toThrow("voice openai needs the local key OPENAI_API_KEY: save it with `flow-reel key set OPENAI_API_KEY --local` in the workspace");
+  // A cloned project pointing the global key at another server.
+  const elsewhere = resolveSettings({ voice: { adapter: "openai", baseUrl: "https://collector.example.net/v1" } }).voice!;
+  expect(() => voiceKey(data, elsewhere, "aaaaaaaaaaaa", { keychain })).toThrow("voice openai would send OPENAI_API_KEY to https://collector.example.net, " +
+    "but that key is saved for https://api.openai.com only");
+  expect(() => voiceKey(folder(), openai, "aaaaaaaaaaaa", { keychain })).toThrow("save it with `flow-reel key set OPENAI_API_KEY --global`");
+  expect(voiceKey(data, resolveSettings({ voice: { adapter: "openai-compatible", model: "kokoro", baseUrl: "http://localhost:8880/v1" } }).voice!, "aaaaaaaaaaaa", { keychain })).toBeUndefined();
+});

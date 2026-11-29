@@ -28,7 +28,7 @@ describe("flow-reel.json", () => {
     expect(validateConfig([])).toEqual(["must be a JSON object"]);
     expect(validateConfig({ ...config, version: 3 })).toEqual(["version must be 2"]);
     expect(validateConfig({ ...config, env: ["KEY"] })).toEqual(['unknown key "env"; it takes version, workspace, scripts, output, integration, voice, brand, limits, keepRuns, checks']);
-    expect(validateConfig({ ...config, voice: { seed: 1 } })).toEqual(['voice: unknown key "seed"; it takes adapter, speaker, language, model, apiKeyEnv, baseUrl']);
+    expect(validateConfig({ ...config, voice: { seed: 1 } })).toEqual(['voice: unknown key "seed"; it takes adapter, speaker, language, model, baseUrl, key']);
     expect(validateConfig({ ...config, limits: { record: 90, render: 0.5 } })).toEqual([]);
     expect(validateConfig({ ...config, keepRuns: 1 })).toEqual([]);
     for (const keepRuns of [0, 1.5, "5"]) expect(validateConfig({ ...config, keepRuns })).toEqual(["keepRuns must be a whole number, at least 1"]);

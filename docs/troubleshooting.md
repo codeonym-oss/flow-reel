@@ -63,12 +63,21 @@ browser and renderer printed, and `npx flow-reel runs` says what can be done wit
   server keeps that memory until 30 minutes after its last comment; `flow-reel voice stop` gives it back at once.
   Recomposing reuses unchanged comments. Switch to a [cloud voice](guide/voices.md#cloud-voices) to make it fast.
 
-**"voice openai needs OPENAI_API_KEY: set it in the environment and compose again"**
-: The key's variable isn't set in this shell. Export it in the shell that runs the compose (`export OPENAI_API_KEY=...`). The key is read from the environment,
-  never from `flow-reel.json`.
+**"voice openai needs the global key OPENAI_API_KEY: save it with `flow-reel key set OPENAI_API_KEY --global`"**
+: No key of that name and scope is saved. Run the command it names; it asks for the key without showing it. An
+  exported `OPENAI_API_KEY` doesn't count.
+
+**"voice openai would send OPENAI_API_KEY to …, but that key is saved for … only"**
+: The voice's `baseUrl` points at another server than the one the key was saved for. If you trust that server, save a
+  key for it (`flow-reel key set <NAME> --server <url>`) and name it in `voice.key`; otherwise fix `baseUrl`. A cloned
+  project can't send your key elsewhere this way.
+
+**"… can be read by others: run `chmod 600 …`"**
+: The credentials file, where keys go without a keychain, lost its protection. Run the command it names.
 
 **A cloud voice rejects the key**
-: It fails at once and names the variable to check. Check the key's value and its access to speech models.
+: It fails at once and names the key to check. Save it again with `flow-reel key set`, and check its access to speech
+  models.
 
 **A cloud voice fails with the provider's message about a model or voice**
 : flow-reel passes `model` and `speaker` on unchecked. Use names from the provider's current list.
@@ -76,8 +85,8 @@ browser and renderer printed, and `npx flow-reel runs` says what can be done wit
 **"unknown speaker" or "unknown language"**
 : A name the built-in local voice doesn't have. See [the built-in local voice](guide/voices.md#the-built-in-local-voice).
 
-**"voice.apiKey: keys don't go in flow-reel.json"**
-: A key in the file is refused. Put the key in an environment variable, and name it with `apiKeyEnv`.
+**"voice.apiKey: keys don't go in a settings file"**
+: A key in the file is refused. Save it with `flow-reel key set`, and name it in `voice.key`.
 
 ## Scripts
 

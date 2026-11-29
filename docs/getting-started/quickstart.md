@@ -59,7 +59,7 @@ It is plain Playwright with two flow-reel words:
 With a cloud voice (recommended, done in seconds):
 
 ```sh
-export OPENAI_API_KEY=...
+npx flow-reel key set OPENAI_API_KEY      # asks for the key, without showing it
 npx flow-reel compose reels/tour.reel.ts --voice openai --save-config
 ```
 

@@ -9,7 +9,7 @@ import { type Command, EXIT, UsageError, parse } from "./command.ts";
 /** The server a known provider's usual key goes to: a key named OPENAI_API_KEY is OpenAI's. */
 export function knownServer(name: string): string | undefined {
   const servers = new Set(Object.values(KNOWN.voices).flatMap(({ cloud }) =>
-    cloud?.apiKeyEnv === name && cloud.baseUrl ? [serverOf(cloud.baseUrl)] : []));
+    cloud?.key === name && cloud.baseUrl ? [serverOf(cloud.baseUrl)] : []));
   return servers.size === 1 ? [...servers][0] : undefined;
 }
 

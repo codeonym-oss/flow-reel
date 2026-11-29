@@ -16,8 +16,9 @@ export const tone = () => {
   return buffer;
 };
 
-/** The settings of the fake voice. */
-export const fakeVoice = (port: number) => ({ voice: { adapter: "openai", speaker: "nova", baseUrl: `http://localhost:${port}/v1` } });
+/** The settings of the fake voice, with a key of the workspace's own, which `makeProject` saves. */
+export const fakeVoice = (port: number) => ({ voice: { adapter: "openai", speaker: "nova", baseUrl: `http://localhost:${port}/v1`,
+  key: { name: "OPENAI_API_KEY", scope: "local" as const } } });
 
 export async function startFixtureApp(): Promise<{ port: number; close: () => void }> {
   const html = readFileSync(resolve("test/e2e/app/index.html"));

@@ -15,8 +15,8 @@ composer starts.
     "model": "gpt-4o-mini-tts",
     "speaker": "coral",
     "language": "auto",
-    "apiKeyEnv": "OPENAI_API_KEY",
-    "baseUrl": "https://api.openai.com/v1"
+    "baseUrl": "https://api.openai.com/v1",
+    "key": { "name": "OPENAI_API_KEY", "scope": "global" }
   },
   "brand": {
     "theme": "paper",
@@ -46,8 +46,9 @@ composer starts.
 | `voice.speaker` | local: `Aiden`, `Dylan`, `Eric`, `Ono_Anna`, `Ryan`, `Serena`, `Sohee`, `Uncle_Fu`, `Vivian`. Cloud: any of the provider's. | `Ryan`, or the provider's |
 | `voice.language` | local: `chinese`, `english`, `french`, `german`, `italian`, `japanese`, `korean`, `portuguese`, `russian`, `spanish`. Cloud: `auto` or ISO 639-1. | `english`, or `auto` |
 | `voice.model` | cloud: any of the provider's | the provider's |
-| `voice.apiKeyEnv` | cloud: an environment variable's name | the provider's |
 | `voice.baseUrl` | cloud: an API root | the provider's |
+| `voice.key.name` | cloud: a [saved key](../guide/voices.md#keys)'s name: capitals, digits and underscores | the provider's usual key |
+| `voice.key.scope` | `global` or `local`: never left out | `global` |
 | `brand.theme` | `ink`, `paper`, `ocean`, `ember` | `ink` |
 | `brand.accent` | `#rrggbb` | the theme's |
 | `brand.logo` | an SVG, PNG, JPEG or WebP path | none |
@@ -58,7 +59,7 @@ composer starts.
 | `checks.every` | `night`, `week` (Mondays) or `never`: when the studio [checks the reels](../guide/runs.md#check-a-script-against-the-app) while it runs; it clicks and types in the app for real | `never` |
 | `checks.at` | `HH:MM`, this computer's time | `02:00` |
 
-- A file with `apiKey` in it is refused: name the variable with `apiKeyEnv`.
+- A file with `apiKey` in it is refused: save the key with `flow-reel key set` and name it in `voice.key`.
 - Brand paths are relative to the scripts folder, and inside it.
 - `compose --save-config` rewrites the integration and the voice.
 

@@ -15,7 +15,7 @@ brand that cards and overlays follow. They come from four places, and the first 
   "scripts": "reels",
   "output": "reels/out",
   "integration": "playwright",
-  "voice": { "adapter": "gemini", "speaker": "Kore", "apiKeyEnv": "GEMINI_API_KEY" },
+  "voice": { "adapter": "gemini", "speaker": "Kore", "key": { "name": "GEMINI_API_KEY", "scope": "global" } },
   "brand": { "theme": "ocean", "logo": "brand/logo.svg" }
 }
 ```
@@ -31,8 +31,8 @@ npx flow-reel compose reels/settings.reel.ts --speaker Puck     # overrides the 
 | `--speaker` | `voice.speaker` | local: see [Voices](voices.md#the-built-in-local-voice). Cloud: any of the provider's. | `Ryan`, or the provider's |
 | `--language` | `voice.language` | local: a language name. Cloud: `auto` or an ISO 639-1 code. | `english`, or `auto` |
 | `--model` | `voice.model` | cloud only: any of the provider's models | the provider's |
-| `--api-key-env` | `voice.apiKeyEnv` | cloud only: the environment variable holding the key | the provider's |
 | `--base-url` | `voice.baseUrl` | cloud only: the provider's endpoint, a proxy, or an OpenAI-compatible server | the provider's |
+| | `voice.key` | cloud only: `{ "name", "scope" }` of a [saved key](voices.md#keys) | the provider's usual key, global |
 | | `brand` | see [Brand](brand.md) | none |
 
 - An unknown name fails before the composer starts, listing the known ones.
@@ -71,6 +71,6 @@ npx flow-reel config list      # in a workspace: each value, and whether it is l
 
 ## Credentials
 
-The built-in local voice needs none. A cloud voice reads its key from the environment variable named by
-`apiKeyEnv`. `flow-reel.json` names the variable, never the key: a file with `apiKey` in it is refused. See
-[Keys stay in the environment](voices.md#keys-stay-in-the-environment).
+The built-in local voice needs none. A cloud voice sends a key saved with `flow-reel key set`, which `voice.key` names;
+`flow-reel.json` never holds the key, and a file with `apiKey` in it is refused. The environment's variables are never
+read. See [Keys](voices.md#keys).

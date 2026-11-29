@@ -39,7 +39,7 @@ export function project(): string {
 export function startRun(data: string, root = project(), kind?: OtherKind): Promise<Run> {
   const found = findScript(join(root, "reels/a.reel.ts"));
   return createRun(data, { ...found, settings: resolveSettings(undefined, { voice: "qwen3-tts-0.6b" }), sound: true, reel: reelFolder(found.workspace, found.script),
-    credentials: [], flowReel: "0.8.0", from: "terminal", ...(kind ? { kind } : {}) });
+    flowReel: "0.8.0", from: "terminal", ...(kind ? { kind } : {}) });
 }
 
 /** Does a phase without a container: its result holds one file. */
