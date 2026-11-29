@@ -3,7 +3,7 @@ kind: story
 title: Voices
 key: GH-112
 parent: GH-107
-status: planned
+status: done
 branch:
 tracker-url: https://github.com/codeonym-oss/flow-reel/issues/112
 mr:
