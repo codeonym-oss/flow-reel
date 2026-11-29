@@ -126,9 +126,10 @@ await page.frameLocator("#billing").getByText(/IBAN/).redact({ style: "blur" });
 
 Every element the locator matches is covered for the rest of the run, in its own frame: a black block (the default)
 or a blur, drawn in the page itself, so the reel, the studio's live picture and the stills never hold what is under
-it. The cover follows the element as the page scrolls and changes, and covers what is inside it. An element that comes
-to match later is covered as soon as it is found, which can take a frame: redact a container that is already there to
-cover what appears inside it from its first frame.
+it. The cover follows the element as the page scrolls and changes, and covers what is inside it. An element the page
+adds later is covered from its first frame: while a script has covers, what the page adds shows about a frame late. An
+element already there whose text changes so that the locator matches it now can show until it is covered: redact a
+container for that.
 
 **Redact at the top of the script.** What the script does before its first action is done before the reel starts, so
 those elements are covered from the reel's first frame.

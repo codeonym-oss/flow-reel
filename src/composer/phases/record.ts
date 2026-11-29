@@ -33,6 +33,8 @@ const MAX_SHORTFALL = 0.03;
 const MARK_AT_MS = 200;
 const MARK_HOLD_MS = 200;
 const CUT_MS = 1000;
+// The script starts once the marker has been gone this long; what it logs before CUT_MS starts the video there.
+const SCRIPT_AT_MS = 700;
 const MARK_RGB: [number, number, number] = [0, 255, 0];
 
 export interface RecordJob {
@@ -166,6 +168,7 @@ async function replay(session: Session, { capture, viewport, scriptsDir, dir, br
     await session.showMarker(MARK_RGB);
     await until(markMs + MARK_HOLD_MS);
     await session.hideMarker();
+    await until(SCRIPT_AT_MS);
     return { ready: until(CUT_MS + leadMs) };
   };
   const stopPart = async () => {
@@ -197,7 +200,9 @@ async function replay(session: Session, { capture, viewport, scriptsDir, dir, br
   }
   const frameMs = 1000 / FPS;
   let before = 0;
-  const measured = parts.map((part) => {
+  // The video starts at CUT_MS, or at the first sound or effect the script logged before it (GH-225 decision 002).
+  const videoAt = Math.min(CUT_MS, ...events.map(({ t }) => t));
+  const measured = parts.map((part, i) => {
     const captureMs = durationMs(part.file);
     if (captureMs < part.ranMs! * (1 - MAX_SHORTFALL)) {
       const behind = Math.round((1 - captureMs / part.ranMs!) * 100);
@@ -207,8 +212,9 @@ async function replay(session: Session, { capture, viewport, scriptsDir, dir, br
     }
     const markFrameMs = firstFrameOfColour(part.file, MARK_RGB, CUT_MS);
     if (markFrameMs === undefined || markFrameMs < part.markMs) throw new Error("the timing marker isn't in the capture");
-    // Each part starts on the capture frame nearest CUT_MS in on-screen time.
-    const cutMs = markFrameMs + Math.round((CUT_MS - part.markMs) / frameMs) * frameMs;
+    // Each part starts on the capture frame at or before its start in on-screen time: the first at `videoAt`, the others
+    // at CUT_MS.
+    const cutMs = markFrameMs + Math.floor(((i === 0 ? videoAt : CUT_MS) - part.markMs) / frameMs) * frameMs;
     const at = before;
     before += videoFrames(part.file) * frameMs;
     return { ...part, at, cutMs, delay: markFrameMs - part.markMs };
@@ -230,8 +236,7 @@ async function replay(session: Session, { capture, viewport, scriptsDir, dir, br
     s.actionEndMs = Math.round(toVideo(s.actionEndMs));
     s.endMs = Math.round(toVideo(s.endMs));
   }
-  // A sound or an effect the script logged before its first action is at the video's start.
-  for (const e of events) e.t = Math.max(0, toVideo(e.t));
+  for (const e of events) e.t = toVideo(e.t);
   // Each later part's start, up to its cut, is left out of the video.
   const gaps = measured.slice(1).map(({ at, cutMs: partCut }) => ({ t: at - cutMs, durationMs: partCut }));
   return { steps: timer.steps, events, cutMs, gaps };

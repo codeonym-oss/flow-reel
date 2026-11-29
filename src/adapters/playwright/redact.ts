@@ -1,6 +1,7 @@
 // `locator.redact()`: covers elements in the page itself, before anything captures it (story GH-110 decision 006,
 // GH-225 decision 001). Each element a redacted locator matches is marked with an attribute that a style sheet covers;
-// the page asks for its elements to be marked again whenever it changes, and a new document stays hidden until they are.
+// the page asks for its elements to be marked again whenever it changes, and a new document, or an element added to one,
+// stays hidden until they are.
 import type { Frame, Locator, Page } from "playwright";
 
 export type RedactStyle = "block" | "blur";
@@ -29,23 +30,38 @@ function watchDocument([attribute, binding, hidden]: [string, string, boolean]) 
   const root = document.documentElement;
   const sheet = document.createElement("style");
   // A block is black over the element and all inside it; a blur leaves its shape.
+  const pending = `${attribute}-pending`;
   sheet.textContent = `[${attribute}="block"]{filter:brightness(0)!important;background:#000!important;caret-color:transparent!important}`
-    + `[${attribute}="blur"]{filter:blur(14px)!important}`;
+    + `[${attribute}="blur"]{filter:blur(14px)!important}[${pending}]{visibility:hidden!important}`;
   const cloak = document.createElement("style");
   cloak.textContent = "html{visibility:hidden!important}";
   root.append(sheet, ...(hidden ? [cloak] : []));
   let asking = false;
   let again = false;
+  // Elements added since the last marking: hidden until the marking that follows them is done.
+  let added: Element[] = [];
   const ask = async () => {
     if (asking) { again = true; return; }
     asking = true;
+    const these = added;
+    added = [];
     try { await (win[binding] as () => Promise<void>)(); } catch { /* the page is going away */ }
     cloak.remove();
+    for (const element of these) element.removeAttribute(pending);
     asking = false;
     if (again) { again = false; void ask(); }
   };
+  // Mutations are seen before the page paints them.
   new MutationObserver((changes) => {
-    if (changes.some((change) => change.attributeName !== attribute)) void ask();
+    let changed = false;
+    for (const change of changes) {
+      if (change.attributeName === attribute || change.attributeName === pending) continue;
+      changed = true;
+      for (const node of change.addedNodes) {
+        if (node instanceof Element) { node.setAttribute(pending, ""); added.push(node); }
+      }
+    }
+    if (changed) void ask();
   }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
   void ask();
 }
