@@ -128,8 +128,10 @@ Every element the locator matches is covered for the rest of the run, in its own
 or a blur, drawn in the page itself, so the reel, the studio's live picture and the stills never hold what is under
 it. The cover follows the element as the page scrolls and changes, and covers what is inside it. An element the page
 adds later is covered from its first frame: while a script has covers, what the page adds shows about a frame late. An
-element already there whose text changes so that the locator matches it now can show until it is covered: redact a
-container for that.
+element already there whose text changes so that the locator matches it now is covered from its first frame too: while
+a cover finds its elements by text or name (`getByText`, `getByRole` with a name, `getByLabel`, `hasText`), what
+changes its text shows about a frame late, so a clock or a counter can flicker. Covers found by `getByTestId`, a role
+without a name or CSS leave what changes alone.
 
 **Redact at the top of the script.** What the script does before its first action is done before the reel starts, so
 those elements are covered from the reel's first frame.

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { Sounds, type ComposerEvent, type Sound } from "../../src/composer/schema/events.ts";
 import { wrapPage, wrapScript } from "../../src/adapters/playwright/wrap.ts";
-import { redactStyle } from "../../src/adapters/playwright/redact.ts";
+import { matchesByText, redactStyle } from "../../src/adapters/playwright/redact.ts";
 
 // A fake of the Playwright surface the wrapper touches: the page, its mouse and locators. Every call lands in `calls`.
 interface Box { x: number; y: number; width: number; height: number }
@@ -137,6 +137,17 @@ describe("wrapPage", () => {
       .toThrow("textbox Name isn't a password field or redacted: a secret typed there would show in the reel");
     await expect(p.keyboard.type("s3cret")).rejects.toThrow("the focused element isn't a password field or redacted");
     expect(calls.filter((call) => call.includes("s3cret"))).toEqual(['pressSequentially textbox Code "s3cret" 60']);
+  });
+
+  it("reads which covers can come to match by text or name (GH-225)", () => {
+    for (const unchanging of ["getByTestId('email')", "locator('.private')", "getByRole('button')", "locator('#a').first()",
+      "locator('iframe').contentFrame().getByTestId('x')", "frameLocator('iframe').locator('td').nth(2)"]) {
+      expect(matchesByText(unchanging), unchanging).toBe(false);
+    }
+    for (const byText of ["getByText(/IBAN/)", "getByRole('cell', { name: 'IBAN' })", "getByLabel('Code')", "locator('div').filter({ hasText: 'a' })",
+      "locator('text=hi')", "getByPlaceholder('x')", "locator('#a').or(locator('#b'))", "Account email", "getByTestId('a').getByText('b')"]) {
+      expect(matchesByText(byText), byText).toBe(true);
+    }
   });
 
   it("refuses a redaction's unknown style (GH-225)", () => {

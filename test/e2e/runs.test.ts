@@ -41,17 +41,21 @@ const PRIVATE = `<!doctype html><html><body style="font:28px sans-serif;margin:3
 <style>.private{background:#f0f;color:#000;width:260px;height:120px;margin:10px 0}</style>
 <div class="private">ada@example.com</div>
 <iframe style="border:0;width:300px;height:150px" srcdoc="<div style='background:#f0f;width:260px;height:120px'>in a frame</div>"></iframe>
-<p><button onclick="setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<div class=private>shown later</div>'), 300)">Show</button></p>
+<p id="ticker" style="background:#00f;color:#fff;width:260px;height:60px;margin:10px 0">0</p>
+<script>let n = 0; setInterval(() => { document.getElementById("ticker").textContent = String(++n); }, 50);</script>
+<p><span id="iban" style="display:inline-block;width:260px;height:60px"></span></p>
+<p><button onclick="setTimeout(() => { document.body.insertAdjacentHTML('beforeend', '<div class=private>shown later</div>');
+const iban = document.getElementById('iban'); iban.textContent = 'IBAN DE89 3704'; iban.style.background = '#f0f'; }, 300)">Show</button></p>
 <p><label>Code <input></label></p></body></html>`;
 
-/** For each frame of a video, how many of its pixels at 96×54 are magenta; ffmpeg runs in the image. */
-function magenta(video: string): number[] {
+/** For each frame of a video, how many of its pixels at 96×54 are magenta, or `colour`; ffmpeg runs in the image. */
+function magenta(video: string, colour = (r: number, g: number, b: number) => r > 170 && g < 100 && b > 170): number[] {
   const raw = execFileSync("docker", ["run", "--rm", "-u", `${process.getuid!()}:${process.getgid!()}`, "-v", `${resolve(video, "..")}:/r:ro`,
     "--entrypoint", "ffmpeg", image, "-v", "error", "-i", "/r/video.mp4", "-vf", "scale=96:54,format=rgb24", "-f", "rawvideo", "-"], { maxBuffer: 1 << 28 });
   const size = 96 * 54 * 3;
   return Array.from({ length: raw.length / size }, (_, frame) => {
     let n = 0;
-    for (let i = frame * size; i < (frame + 1) * size; i += 3) if (raw[i] > 170 && raw[i + 1] < 100 && raw[i + 2] > 170) n++;
+    for (let i = frame * size; i < (frame + 1) * size; i += 3) if (colour(raw[i], raw[i + 1], raw[i + 2])) n++;
     return n;
   });
 }
@@ -367,6 +371,7 @@ it("covers what it redacts in every frame of the reel, in a frame and once it ap
 export default script({ url: "http://localhost:PORT/private", viewport: [960, 540] }, async ({ page }) => {
   await page.locator(".private").redact();
   await page.frameLocator("iframe").getByText("in a frame").redact();
+  await page.getByText(/IBAN/).redact();
   const code = page.getByLabel("Code");
   await code.redact();
   await page.getByRole("button", { name: "Show" }).comment("Show the rest.").click();
@@ -391,6 +396,21 @@ export default script({ url: "http://localhost:PORT/private", viewport: [960, 54
     return statSync(path).isFile() && readFileSync(path).toString("latin1").includes("typed-unseen") ? [path] : [];
   });
   expect([...holding(run), ...holding(reel)]).toEqual([]);
+}, 300_000);
+
+it("leaves what changes alone when no cover matches by text (GH-225)", async () => {
+  const project = workspace("redact-ids", `import { script } from "flow-reel";
+export default script({ url: "http://localhost:PORT/private", viewport: [960, 540] }, async ({ page }) => {
+  await page.locator(".private").redact();
+  await page.getByRole("button", { name: "Show" }).comment("Show the rest.").click();
+  await page.waitForTimeout(1500);
+});
+`);
+  const composed = await cli(project, "compose", join(project.scripts, "demo.reel.ts"));
+  expect(composed.status, composed.stderr).toBe(0);
+  // The ticker changes 20 times a second; it is blue in every frame.
+  const blue = magenta(join(project.output, "demo.reel", "video.mp4"), (r, g, b) => r < 60 && g < 60 && b > 200);
+  expect(blue.filter((n) => n < 40)).toEqual([]);
 }, 300_000);
 
 describe("a GIF of a reel (GH-187)", () => {
