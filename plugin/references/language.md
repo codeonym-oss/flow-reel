@@ -40,6 +40,7 @@ export default script({ url: "http://localhost:4173/" }, async ({ page, comment,
 | `url` | Where the script starts. `localhost` is the machine running the compose. | required |
 | `viewport` | `[width, height]` in whole CSS pixels. | `[1920, 1080]` |
 | `autoZoom` | `false` turns automatic zoom off; the cursor, ripples and `zoomIn` stay. | `true` |
+| `date` | The page's date at the start, `"2026-01-05"` or `"2026-01-05T09:00:00Z"`; its clock runs on from there. | the computer's clock |
 
 Rules:
 - Erasable TypeScript only: no `enum`, `namespace` or parameter properties.
@@ -218,6 +219,59 @@ shown, and it stays until the script's next action, through the hold that lets i
 - Write the comment first and the overlay right after: the comment explains, the overlay points.
 - An overlay stops where a card starts, and can't go inside `speedUp` or `skip`.
 
+## Asking a person
+
+Some steps only a person can do: a login with a second factor, a one-time code, a payment. `interrupt` (from the
+body's context) holds the run there with its message in the studio, and stops the recording until it goes on, so the
+reel leaves that stretch out.
+
+```ts
+import { script } from "flow-reel";
+
+export default script({ url: "http://localhost:4173/login" }, async ({ page, interrupt }) => {
+  await interrupt("Sign in with your test account", { until: page.getByText("Welcome") });
+  const code = await interrupt("Type the code sent to your phone", { input: "secret" });
+  await page.getByLabel("Code").fill(code);
+});
+```
+
+| Option | Meaning |
+|---|---|
+| `until` | A locator: it goes on once that element is visible, while the person uses the app in the studio. |
+| `input` | `"text"` or `"secret"`: it waits for a value and returns it. A secret is never written anywhere. |
+| `timeout` | Milliseconds to wait (default `limits.held`), or `"never"`. Without `autoResolve`, the run stops then. |
+| `autoResolve` | `true`: it goes on by itself at the timeout, returning `default`. Not with `until` or `"never"`. |
+| `default` | What it returns when it goes on by itself; needed with `input` and `autoResolve`. |
+
+- Use it only where a person must act. Never to ask for an API key or a password you could have from the project's
+  test data: ask the person in chat instead.
+- A secret is typed only into a password field or a redacted one; anywhere else the step fails, naming the field.
+- Unattended (`--unattended`, or `FLOW_REEL_UNATTENDED=1` in CI), nobody answers: an `autoResolve` interrupt goes on
+  at once with its `default`, and any other fails its step. A script with such an interrupt can't run in CI.
+
+## Keeping things private
+
+`redact`, chained as `await locator.redact(options?)`, covers every element the locator matches, for the rest of the run, in the page
+itself: the reel, the live picture and the stills never show what is under it.
+
+```ts
+import { script } from "flow-reel";
+
+export default script({ url: "http://localhost:4173/account" }, async ({ page, comment }) => {
+  await page.getByTestId("account-email").redact();
+  await page.frameLocator("#billing").getByText(/IBAN/).redact({ style: "blur" });
+  comment("Your plan and its invoices.");
+  await page.getByRole("link", { name: "Billing" }).click();
+});
+```
+
+- `style`: `"block"` (black, the default) or `"blur"`.
+- Redact at the top of the script, before its first action: the reel then starts with it covered.
+- An element the page adds later is covered from its first frame. One already there that comes to match when its
+  text changes can show until it is covered: redact a container for that.
+- What is typed into a password field or a redacted one is kept only as a mask.
+- Redact real people's names, emails, balances and keys the app shows; better still, compose with test data.
+
 ## The brand
 
 `brand` in `flow-reel.json` sets how every card, overlay and the skip card look; each key is optional, and a card's
@@ -242,8 +296,9 @@ scrolling alone don't zoom. Target bounds are taken before the action. An effect
 
 ## Fixed so every compose is the same
 
-Viewport, device scale, `prefers-reduced-motion`, the page's clock (`2026-01-05T09:00:00Z`) and `Math.random`'s
-seed. Two composes of one script have the same steps, each starting within ±150 ms.
+Viewport, device scale, `prefers-reduced-motion` and `Math.random`'s seed. The page's clock is real time, so logins,
+one-time codes and payments work; a script's `date` fixes where it starts, for apps that show dates. Two composes of
+one script have the same steps, each starting within ±150 ms.
 
 ## The workspace
 
@@ -271,7 +326,7 @@ npx flow-reel verify reels/out/settings.reel
 npx flow-reel compare reels/out/a.reel reels/out/b.reel
 ```
 
-- `compose` flags: `--detach`, `--no-sound`, `--out <dir>`, `--integration <name>`, `--voice <name>`,
+- `compose` flags: `--detach`, `--no-sound`, `--unattended`, `--out <dir>`, `--integration <name>`, `--voice <name>`,
   `--speaker <name>`, `--language <name>`, `--model <id>`, `--api-key-env <variable>`, `--base-url <url>`,
   `--save-config`. Nothing else: no duration, music, camera or export flags.
 - Every command takes `--json` and then prints JSON lines.

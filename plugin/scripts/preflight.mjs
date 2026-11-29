@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Checks what `flow-reel compose` needs, and changes nothing (GH-6 decision 009): Node, an engine whose daemon
-// answers, a runtime the plugin supports, the workspace, the composer image, the voice and its key, the script, and the
-// app's URL.
+// answers, a runtime the plugin supports, the workspace, the composer image, the voice and its key, the script and
+// whether it asks a person (GH-226), and the app's URL.
 // Exit 0: every check passes. 1: a check failed. 2: bad arguments.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -126,6 +126,20 @@ function checkVoice(config, readKeys) {
 
 const probe = (cmd, args) => spawnSync(cmd, args, { encoding: "utf8", timeout: 15_000 });
 
+/** The script's `interrupt` calls that need a person: those without `autoResolve: true`. Read from its text, up to
+ * each call's closing parenthesis. */
+export function askedInterrupts(source) {
+  const asked = [];
+  for (const match of source.matchAll(/\binterrupt\s*\(/g)) {
+    let depth = 1;
+    let end = match.index + match[0].length;
+    while (end < source.length && depth) depth += { "(": 1, ")": -1 }[source[end++]] ?? 0;
+    const call = source.slice(match.index, end);
+    if (!/autoResolve\s*:\s*true/.test(call)) asked.push(source.slice(0, match.index).split("\n").length);
+  }
+  return asked;
+}
+
 async function checkUrl(url) {
   let parsed;
   try { parsed = new URL(url); } catch { return { status: "fail", detail: `${url} is not a URL` }; }
@@ -192,6 +206,11 @@ export async function preflight(args) {
       : !args.script.endsWith(".reel.ts")
         ? { status: "fail", detail: `${args.script} isn't named <name>.reel.ts`, fix: "rename it" }
         : { status: "ok", detail: `${args.script} exists` });
+    const asked = existsSync(args.script) ? askedInterrupts(readFileSync(args.script, "utf8")) : [];
+    if (asked.length) {
+      add("interrupt", { status: "note", detail: `an interrupt needs a person (line ${asked.join(", ")}): a compose waits for an answer in the studio, and an unattended one (--unattended, CI) fails there`,
+        fix: "tell the person; give it autoResolve and a default only if the reel may go on without them" });
+    }
   }
   if (args.url) add("url", await checkUrl(args.url));
   return checks;
