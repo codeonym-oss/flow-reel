@@ -14,8 +14,9 @@ import { needs } from "./home.ts";
 import { Reels } from "./reels.tsx";
 import { Run } from "./run.tsx";
 import { Runs } from "./runs.tsx";
+import { Settings } from "./settings.tsx";
 
-const TITLES: Record<Screen, string> = { home: "Home", reels: "Reels", runs: "Runs", run: "Run" };
+const TITLES: Record<Screen, string> = { home: "Home", reels: "Reels", runs: "Runs", run: "Run", settings: "Settings" };
 /** The side bar: the places that exist (GH-153); a run's page is under Runs. */
 const PLACES = ["home", "reels", "runs"] as const satisfies Screen[];
 
@@ -79,7 +80,7 @@ export function App() {
             {s === "home" && count > 0 && <span class="count" aria-label={`${count} need you`}>{count}</span>}</a>
         ))}
         <span class="spacer" />
-        <a aria-disabled="true" title="Settings come later"><svg viewBox="0 0 20 20" aria-hidden="true">{ICONS.settings}</svg>Settings</a>
+        <a href="/settings" aria-current={screen === "settings" ? "page" : undefined}><svg viewBox="0 0 20 20" aria-hidden="true">{ICONS.settings}</svg>Settings</a>
       </nav>
       <header class="top">
         <Switcher workspaces={workspaces.data ?? []} chosen={chosen} toast={toast} added={workspaces.refresh} />
@@ -92,7 +93,7 @@ export function App() {
       </header>
       <main>
         {server === "gone" && <div class="banner" role="alert">The studio stopped. Run <code>flow-reel studio</code> again to reopen it.</div>}
-        {screen === "home" ? <Home lists={{ reels: reels.data, runs: runs.data, workspaces: workspaces.data, refresh }} project={project} toast={toast} /> : screen === "run" && rest.length ? <Run rest={rest} toast={toast} /> : screen === "run" || screen === "runs" ? <Runs toast={toast} /> : <Reels rest={rest} toast={toast} />}
+        {screen === "home" ? <Home lists={{ reels: reels.data, runs: runs.data, workspaces: workspaces.data, refresh }} project={project} toast={toast} /> : screen === "run" && rest.length ? <Run rest={rest} toast={toast} /> : screen === "run" || screen === "runs" ? <Runs toast={toast} /> : screen === "settings" ? <Settings toast={toast} /> : <Reels rest={rest} toast={toast} />}
       </main>
       <div class="toasts" role="status">{toasts.map((text) => <div class="toast" key={text}>{text}</div>)}</div>
     </div>

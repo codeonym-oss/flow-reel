@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Entry } from "@napi-rs/keyring";
-import type { VoiceSettings } from "../settings.ts";
+import { KNOWN, type VoiceSettings } from "../settings.ts";
 
 export type Scope = "global" | "local";
 
@@ -67,6 +67,13 @@ export function serverOf(url: string): string {
   try { parsed = new URL(url); } catch { throw new Error(`${url} isn't a server's address, such as https://api.example.com`); }
   if (!["http:", "https:"].includes(parsed.protocol)) throw new Error(`${url} isn't an http or https address`);
   return parsed.origin;
+}
+
+/** The server a known provider's usual key goes to: a key named OPENAI_API_KEY is OpenAI's. */
+export function knownServer(name: string): string | undefined {
+  const servers = new Set(Object.values(KNOWN.voices).flatMap(({ cloud }) =>
+    cloud?.key === name && cloud.baseUrl ? [serverOf(cloud.baseUrl)] : []));
+  return servers.size === 1 ? [...servers][0] : undefined;
 }
 
 export function listKeys(data: string): SavedKey[] {

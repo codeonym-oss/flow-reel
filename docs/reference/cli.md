@@ -144,6 +144,12 @@ move 5 seconds, `L` loops the step being played and `C` turns captions on or off
 the reel's length, its size, its files and its sound level every half second, in dBFS. A run whose files were cleaned has
 no copy left to play: its reel stays in the output folder.
 
+**Settings** shows what `config` and `key` do: in a workspace, each setting with the level it comes from (local, global
+or default), and without one the global configuration; **Set** and **Unset** at either level. It lists the saved keys,
+global and the workspace's own, by name, scope, server and store, and saves one typed into a hidden field, which is
+emptied once sent; no page ever shows a key's value. **Try the voice** speaks one line with the workspace's voice and
+its saved key, as a run would; the local voice is tried only while its server runs.
+
 The studio needs no account and no internet: its fonts and code come with flow-reel.
 
 ## `config`
