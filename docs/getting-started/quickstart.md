@@ -66,8 +66,11 @@ npx flow-reel compose reels/tour.reel.ts --voice openai --save-config
 Or with the built-in local voice (no key, offline, about a minute a comment on a laptop CPU):
 
 ```sh
-npx flow-reel compose reels/tour.reel.ts
+npx flow-reel compose reels/tour.reel.ts --voice qwen3-tts-0.6b --save-config
 ```
+
+With no voice at all, `npx flow-reel compose reels/tour.reel.ts` makes a [silent reel](../guide/voices.md#no-voice)
+with captions.
 
 The first compose pulls the composer image (several GB). Later ones start at once. `--save-config` keeps the voice in
 `flow-reel.json`, so the next compose, and anyone sharing your scripts, uses the same one. Commit the file with them.

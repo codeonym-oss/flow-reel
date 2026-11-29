@@ -65,6 +65,10 @@ describe("the files between phases", () => {
     } finally { rmSync(dir, { recursive: true, force: true }); }
     expect(validateVoiced(voiced)).toEqual([]);
     expect(validateVoiced({ ...voiced, clips: [{ step: -1, audio: {} }] })).toContain("clips[0]: step must be a number >= 0");
+    // No voice: no clips, and a voice result without one (GH-112 decision 003).
+    expect(validateVoiced({ version: 1, clips: [] })).toEqual([]);
+    expect(validateVoiced({ version: 1, clips: voiced.clips })).toContain("clips need a voice");
+    expect(validatePlan(planReel(cues, { version: 1, clips: [] }, { brand: {}, sound: true }))).toEqual([]);
     expect(validatePlan(planReel(cues, voiced, { brand: {}, sound: true }) satisfies Plan)).toEqual([]);
     expect(validatePlan({ version: 2 })).toEqual(["version must be 1"]);
   });

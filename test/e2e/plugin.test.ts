@@ -18,7 +18,7 @@ let server: Server;
 beforeAll(async () => {
   prepareImage("composer");
   prepareImage("voice");
-  makeProject(OUT, {});
+  makeProject(OUT, {}, { voice: { adapter: "qwen3-tts-0.6b" } });
   mkdirSync(join(OUT, "reels"), { recursive: true });
   cpSync(join(example, "reels/saved-views.reel.ts"), script);
   const html = readFileSync(join(example, "index.html"));

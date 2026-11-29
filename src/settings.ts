@@ -9,7 +9,8 @@ export interface VoiceSettings {
   /** A cloud voice's model, its API key's environment variable and its endpoint (GH-49 decisions 001 and 003). */
   model?: string; apiKeyEnv?: string; baseUrl?: string;
 }
-export interface Settings { integration: string; voice: VoiceSettings }
+/** Without a voice, a compose is silent, with captions (GH-112 decision 003). */
+export interface Settings { integration: string; voice?: VoiceSettings }
 /** What flags can set; each overrides the file. */
 export interface SettingsFlags {
   integration?: string; voice?: string; speaker?: string; language?: string; model?: string; apiKeyEnv?: string;
@@ -38,7 +39,7 @@ export interface KnownVoice {
 export interface Known {
   integrations: Record<string, { credentials: string[] }>;
   voices: Record<string, KnownVoice>;
-  defaults: { integration: string; voice: string };
+  defaults: { integration: string };
 }
 
 // The cloud voices (GH-49 decision 002). "auto" lets the provider detect the language from the text.
@@ -68,7 +69,7 @@ export const KNOWN: Known = {
       baseUrl: "https://api.elevenlabs.io/v1" }),
     "openai-compatible": cloud("alloy", {}),
   },
-  defaults: { integration: "playwright", voice: "qwen3-tts-0.6b" },
+  defaults: { integration: "playwright" },
 };
 
 const choose = (what: string, value: string, known: readonly string[] | undefined) => {
@@ -84,8 +85,17 @@ export function resolveSettings(file: ConfiguredSettings | undefined, flags: Set
   const integration = choose("integration", flags.integration ?? file?.integration ?? known.defaults.integration,
     Object.keys(known.integrations));
   const fileVoice = file?.voice ?? {};
-  const adapter = choose("voice", flags.voice ?? fileVoice.adapter ?? known.defaults.voice, Object.keys(known.voices));
-  const fromFile = (fileVoice.adapter ?? known.defaults.voice) === adapter ? fileVoice : {};
+  const named = flags.voice ?? fileVoice.adapter;
+  if (named === undefined) {
+    const keys = ["speaker", "language", "model", "apiKeyEnv", "baseUrl"] as const;
+    const flag = keys.find((key) => flags[key] !== undefined);
+    const field = keys.find((key) => fileVoice[key] !== undefined);
+    const given = flag ? `--${flag.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}` : field ? `voice.${field}` : undefined;
+    if (given) throw new Error(`${given} needs a voice: set voice.adapter in ${CONFIG_FILE}, or --voice`);
+    return { integration };
+  }
+  const adapter = choose("voice", named, Object.keys(known.voices));
+  const fromFile = fileVoice.adapter === adapter ? fileVoice : {};
   const voice = known.voices[adapter];
   const chosen: VoiceSettings = {
     adapter,
@@ -113,8 +123,8 @@ export function resolveSettings(file: ConfiguredSettings | undefined, flags: Set
 export function credentialsFor(settings: Settings, env: NodeJS.ProcessEnv, known: Known = KNOWN): string[] {
   const needs = [
     ...known.integrations[settings.integration].credentials.map((name) => [`integration ${settings.integration}`, name]),
-    ...[...known.voices[settings.voice.adapter].credentials, ...(settings.voice.apiKeyEnv ? [settings.voice.apiKeyEnv] : [])]
-      .map((name) => [`voice ${settings.voice.adapter}`, name]),
+    ...(settings.voice ? [...known.voices[settings.voice.adapter].credentials, ...(settings.voice.apiKeyEnv ? [settings.voice.apiKeyEnv] : [])]
+      .map((name) => [`voice ${settings.voice!.adapter}`, name]) : []),
   ];
   const missing = needs.find(([, name]) => !env[name]);
   if (missing) throw new Error(`${missing[0]} needs ${missing[1]}: set it in the environment and compose again`);

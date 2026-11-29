@@ -14,8 +14,8 @@ const record: ContainerRequest = { phase: "record", script: "admin/refund.reel.t
 const phase = (request: ContainerRequest = record, engine: Partial<PhaseContainer["engine"]> = {}): PhaseContainer => ({
   engine: { command: "docker", kind: "docker", desktop: false, ...engine }, image: "image", name: "flow-reel-1", runDir: "/data/1",
   out: "/data/1/out.tmp", request, uid: 1000, gid: 1000 });
-const local: ContainerRequest = { phase: "voice", voice: resolveSettings(undefined).voice };
-const cloud: ContainerRequest = { phase: "voice", voice: resolveSettings({ voice: { adapter: "openai" } }).voice };
+const local: ContainerRequest = { phase: "voice", voice: resolveSettings(undefined, { voice: "qwen3-tts-0.6b" }).voice! };
+const cloud: ContainerRequest = { phase: "voice", voice: resolveSettings({ voice: { adapter: "openai" } }).voice! };
 
 describe("containerArgs", () => {
   it("Linux Docker: the host's network and uid, and only what the phase reads", () => {

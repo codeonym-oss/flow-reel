@@ -26,7 +26,7 @@ npx flow-reel compose reels/settings.reel.ts --speaker Puck     # overrides the 
 | Flag | File | Values | Default |
 |---|---|---|---|
 | `--integration` | `integration` | `playwright` | `playwright` |
-| `--voice` | `voice.adapter` | `qwen3-tts-0.6b`, or a [cloud voice](voices.md#cloud-voices) | `qwen3-tts-0.6b` |
+| `--voice` | `voice.adapter` | `qwen3-tts-0.6b`, or a [cloud voice](voices.md#cloud-voices) | none: [a silent reel](voices.md#no-voice) |
 | `--speaker` | `voice.speaker` | local: see [Voices](voices.md#the-built-in-local-voice). Cloud: any of the provider's. | `Ryan`, or the provider's |
 | `--language` | `voice.language` | local: a language name. Cloud: `auto` or an ISO 639-1 code. | `english`, or `auto` |
 | `--model` | `voice.model` | cloud only: any of the provider's models | the provider's |

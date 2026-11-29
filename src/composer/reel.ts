@@ -23,7 +23,7 @@ export function reelText({ cues, voiced, plan, durationMs, video, composerVersio
     version: 2,
     script: cues.script.file,
     video: { file: video, width: plan.viewport[0], height: plan.viewport[1], fps: plan.fps, durationMs },
-    voice: voiced.voice, steps: plan.timeline.steps,
+    ...(voiced.voice ? { voice: voiced.voice } : {}), steps: plan.timeline.steps,
   };
   const errors = validateSync(transcript);
   if (errors.length) throw new Error(`recording is invalid:\n  ${errors.join("\n  ")}`);
@@ -31,6 +31,6 @@ export function reelText({ cues, voiced, plan, durationMs, video, composerVersio
     script: cues.script,
     composer: { version: composerVersion, platform: cues.platform },
     integration: cues.integration,
-    voice: voiced.voice,
+    ...(voiced.voice ? { voice: voiced.voice } : {}),
   } };
 }

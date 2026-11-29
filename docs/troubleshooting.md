@@ -14,8 +14,11 @@ browser and renderer printed, and `npx flow-reel runs` says what can be done wit
   each. `docker pull ghcr.io/codeonym-oss/flow-reel:<version>` shows progress (`flow-reel-voice:<version>` for the local
   voice).
 
-**A compose pulls `flow-reel-voice` although you want a cloud voice**
-: No voice is set, so it uses the built-in local voice. Set `voice.adapter` in `flow-reel.json`, or `--voice`.
+**"no voice is set: the reel is silent, with captions"**
+: The workspace has no voice. Set `voice.adapter` in `flow-reel.json`, or pass `--voice`. See [Voices](guide/voices.md).
+
+**"--speaker needs a voice"** (or another voice setting)
+: A speaker, language, model, key variable or endpoint was given with no voice to take it. Set `voice.adapter` too.
 
 **"the voice server stopped: …" or "the voice server didn't load its model"**
 : The local voice's server couldn't load its model: it needs more than 5 GiB of memory. Its own words follow the

@@ -1,7 +1,7 @@
 # Voices
 
 The **voice** is the speech model that speaks a script's comments. flow-reel has one built-in local voice and seven
-cloud voices.
+cloud voices. A workspace has none until you set one: without a voice, [a reel is silent](#no-voice), with captions.
 
 :::{tip}
 **Prefer a cloud voice.** It speaks a whole script in seconds, sends four comments at a time, and needs only an
@@ -21,6 +21,18 @@ more than 5 GiB of memory.
 
 Every voice composes with the same composer image. The built-in local voice adds its own image, the
 [voice server](#the-voice-server), pulled the first time a compose needs it.
+
+## No voice
+
+With no `voice.adapter` in `flow-reel.json` and no `--voice`, a compose speaks nothing. The reel has the same video,
+sounds and captions, and no `audio/` folder. Each comment stays on screen long enough to read its caption: 15
+characters a second, and at least 1.5 seconds. The compose says so first:
+
+```text
+no voice is set: the reel is silent, with captions. To give it one, set voice.adapter in flow-reel.json, …
+```
+
+`--speaker`, `--language`, `--model`, `--api-key-env` and `--base-url` need a voice: on their own, they're refused.
 
 ## Cloud voices
 

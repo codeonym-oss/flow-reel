@@ -9,13 +9,13 @@ flow-reel has two parts with the same version:
 - **The npm package:** the `flow-reel` command and the script words you import (`script`, `Sounds`). It runs on your
   machine.
 - **The composer:** the container image that replays the script, records it and renders the video. `flow-reel compose`
-  pulls the one your voice needs the first time. If it can't be pulled, it is built locally once, which takes a few
+  pulls it the first time, and the voice server too for the local voice. If it can't be pulled, it is built locally once, which takes a few
   minutes.
 
 | Voice | Composer image | Size on disk |
 |---|---|---|
 | Every compose | `ghcr.io/codeonym-oss/flow-reel:<version>` | about 2.6 GB |
-| The [built-in local voice](../guide/voices.md#the-built-in-local-voice), the default | `ghcr.io/codeonym-oss/flow-reel-voice:<version>`, the [voice server](../guide/voices.md#the-voice-server) | about 4.4 GB |
+| The [built-in local voice](../guide/voices.md#the-built-in-local-voice) | `ghcr.io/codeonym-oss/flow-reel-voice:<version>`, the [voice server](../guide/voices.md#the-voice-server) | about 4.4 GB |
 
 ## Requirements
 

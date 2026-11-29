@@ -28,7 +28,7 @@ function project(files: Record<string, string>): string {
 }
 const start = (data: string, root: string, script = "reels/a.reel.ts"): Promise<Run> => {
   const found = findScript(join(root, script));
-  return createRun(data, { ...found, settings: resolveSettings(undefined), sound: true, reel: reelFolder(found.workspace, found.script),
+  return createRun(data, { ...found, settings: resolveSettings(undefined, { voice: "qwen3-tts-0.6b" }), sound: true, reel: reelFolder(found.workspace, found.script),
     credentials: [], flowReel: "0.8.0", from: "terminal" });
 };
 
@@ -76,7 +76,7 @@ describe("a run's folder", () => {
     const root = project({ "reels/a.reel.ts": "a" });
     const found = findScript(join(root, "reels/a.reel.ts"));
     unlinkSync(found.script.file);
-    await expect(createRun(data, { ...found, settings: resolveSettings(undefined), sound: true, reel: "x", credentials: [], flowReel: "0.8.0", from: "terminal" })).rejects.toThrow();
+    await expect(createRun(data, { ...found, settings: resolveSettings(undefined, { voice: "qwen3-tts-0.6b" }), sound: true, reel: "x", credentials: [], flowReel: "0.8.0", from: "terminal" })).rejects.toThrow();
     expect(readdirSync(runsDir(data, "abcdefghijkl"))).toEqual([]);
   });
 });

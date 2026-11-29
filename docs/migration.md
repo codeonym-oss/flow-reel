@@ -11,6 +11,13 @@
 3. **Look for reels in the output folder**, `<scripts folder>/out/` by default. Move the ones you have there before you
    compose, so that their clips are reused, and change the paths your CI and pages use.
 4. **Remove what 0.7 left:** `work/` in each reel, and any `*.reel.partial/` folder. 0.8 writes neither.
+5. **Name the voice.** 0.8 has no default voice: with none set, a compose makes a [silent reel](guide/voices.md#no-voice)
+   with captions. If your reels used 0.7's built-in voice, set it in `flow-reel.json`:
+   `"voice": { "adapter": "qwen3-tts-0.6b" }`. Its clips are the same as 0.7's, so recomposing reuses them.
+6. **Update the images your CI pulls or caches.** One composer image, `ghcr.io/codeonym-oss/flow-reel:<version>`,
+   composes with every voice. The `-cloud` tag is gone. The local voice is its own
+   [voice server](guide/voices.md#the-voice-server), `ghcr.io/codeonym-oss/flow-reel-voice:<version>`, which a run
+   starts when it needs it and which stops after 30 minutes without a comment.
 
 | 0.7 | 0.8 |
 |---|---|
@@ -24,6 +31,9 @@
 | `work/` in the reel | in the [run](guide/runs.md#where-runs-are), in flow-reel's data folder |
 | closing the terminal ends the compose | it goes on; Ctrl+C cancels it |
 | exit 1 for everything that fails | 1 failed, 3 stopped, 4 cancelled ([exit codes](reference/cli.md#exit-codes)) |
+| the built-in local voice by default | no voice by default: a silent reel with captions |
+| `flow-reel:<version>` (6.9 GB, local voice inside) and `flow-reel:<version>-cloud` | `flow-reel:<version>` (2.6 GB) for every voice, and `flow-reel-voice:<version>` (4.4 GB) for the local voice |
+| the local voice loads its model for each compose | its server keeps it loaded; `flow-reel voice start\|stop\|status` |
 
 Reels made by 0.7 still verify and compare. The transcript, event log and manifest formats haven't changed.
 

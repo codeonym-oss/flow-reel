@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planTimeline } from "../../src/composer/timeline.ts";
+import { planTimeline, readingMs } from "../../src/composer/timeline.ts";
 import type { TranscriptStep } from "../../src/composer/schema/transcript.ts";
 
 const step = (index: number, startMs: number, endMs: number, durationMs?: number): TranscriptStep => ({
@@ -27,6 +27,15 @@ it("keeps long actions and blank steps without extra speech padding", () => {
   const plan = planTimeline([step(0, 0, 2000, 500), step(1, 2100, 2301)], { fps: 30, frames: 90, cutMs: 0 });
   expect(plan.insertions).toEqual([]);
   expect(plan.steps[1].endMs).toBeCloseTo(2333.333333);
+});
+
+it("holds a comment with no clip long enough to read its caption (GH-198 decision 001)", () => {
+  expect([readingMs(undefined), readingMs("  "), readingMs("Hello"), readingMs("x".repeat(45))]).toEqual([0, 0, 1500, 3000]);
+  const silent = { ...step(0, 500, 1000), comment: "Filter the list" };
+  const plan = planTimeline([silent, step(1, 1200, 1500)], { fps: 30, frames: 90, cutMs: 1000 });
+  // Read from 500 ms for 1500 ms: the step ends at 2000 ms, 30 frames after its picture.
+  expect(plan.insertions).toEqual([{ frame: 60, frames: 30 }]);
+  expect(plan.steps[0].endMs).toBe(2000);
 });
 
 it("maps gaps and boundary events once while retaining action durations", async () => {

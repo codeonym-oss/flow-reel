@@ -70,8 +70,9 @@ with your scripts.
 - **Cloud voices:** set `voice.adapter` in `flow-reel.json` (or `--voice`), and export the provider's key
   (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, …). The key stays in the environment: it's passed into
   the container by name, and never written to a file, the reel or the command line.
-- **The built-in local voice is Qwen3-TTS 0.6B** (`qwen3-tts-0.6b`), the only local model built in today. It's the
-  default, and works offline with no key: nine speakers, ten languages.
+- **The built-in local voice is Qwen3-TTS 0.6B** (`qwen3-tts-0.6b`), the only local model built in today. It's set with
+  `"voice": { "adapter": "qwen3-tts-0.6b" }`, and works offline with no key: nine speakers, ten languages.
+- **No voice set:** the reel is silent, with captions.
 - **Self-hosted voices:** any server that speaks OpenAI's `/audio/speech` API, such as a self-hosted Kokoro, works
   through `openai-compatible` with a `baseUrl`.
 - **The reel cache:** unchanged comments reuse their clips from the previous reel, so a recompose speaks (and pays

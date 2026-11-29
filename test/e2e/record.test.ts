@@ -35,7 +35,7 @@ export default script(${JSON.stringify({ url: `http://localhost:${p}/`, viewport
 interface Run { project: Project; reel: string; transcript: Transcript; events: EventLog }
 
 async function recordOnce(name: string): Promise<Run> {
-  const project = makeProject(join(OUT, name), { "demo.reel.ts": script(port) });
+  const project = makeProject(join(OUT, name), { "demo.reel.ts": script(port) }, { voice: { adapter: "qwen3-tts-0.6b" } });
   const { reel } = await compose(project);
   return { project, reel,
     transcript: JSON.parse(readFileSync(join(reel, "transcript.json"), "utf8")),

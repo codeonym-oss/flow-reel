@@ -17,22 +17,27 @@ const folder = () => {
 const config: Config = { version: 2, workspace: { id: "abcdefghijkl", slug: "shop", title: "Shop" }, scripts: "reels", output: "reels/out" };
 /** The arguments that compose with these settings, which the engine's command line shows. */
 const runArgs = (settings: Settings) => containerArgs({ engine: { command: "docker", kind: "docker", desktop: false },
-  image: "image", name: "flow-reel", runDir: "/run", out: "/run/out", uid: 1, gid: 1, request: { phase: "voice", voice: KNOWN.voices[settings.voice.adapter] ? settings.voice : DEFAULTS.voice } });
-const DEFAULTS = { integration: "playwright", voice: { adapter: "qwen3-tts-0.6b", speaker: "Ryan", language: "english" } };
+  image: "image", name: "flow-reel", runDir: "/run", out: "/run/out", uid: 1, gid: 1, request: { phase: "voice", voice: settings.voice && KNOWN.voices[settings.voice.adapter] ? settings.voice : LOCAL.voice } });
+const DEFAULTS = { integration: "playwright" };
+const LOCAL = { integration: "playwright", voice: { adapter: "qwen3-tts-0.6b", speaker: "Ryan", language: "english" } };
 // A cloud voice as it would be added: another adapter that declares its credential.
 const known: Known = { ...KNOWN, voices: { ...KNOWN.voices,
   "cloud-fake": { speakers: ["Nova"], languages: ["english"], speaker: "Nova", language: "english", credentials: ["FAKE_TOKEN"] } } };
 
-it("uses the defaults when nothing is set", () => {
+it("has no voice when none is set (GH-112 decision 003)", () => {
   expect(resolveSettings(undefined)).toEqual(DEFAULTS);
   expect(resolveSettings({})).toEqual(DEFAULTS);
+  expect(() => resolveSettings({ voice: { speaker: "Aiden" } })).toThrow("voice.speaker needs a voice: set voice.adapter in flow-reel.json, or --voice");
+  expect(() => resolveSettings(undefined, { apiKeyEnv: "KEY" })).toThrow("--api-key-env needs a voice");
 });
 
-it("takes a flag over the file over the default (GH-33 decision 001)", () => {
-  const file = { voice: { speaker: "Aiden", language: "french" } };
+it("takes the voice's defaults, then the file, then a flag (GH-33 decision 001)", () => {
+  expect(resolveSettings({ voice: { adapter: "qwen3-tts-0.6b" } })).toEqual(LOCAL);
+  expect(resolveSettings(undefined, { voice: "qwen3-tts-0.6b" })).toEqual(LOCAL);
+  const file = { voice: { adapter: "qwen3-tts-0.6b", speaker: "Aiden", language: "french" } };
   expect(resolveSettings(file).voice).toEqual({ adapter: "qwen3-tts-0.6b", speaker: "Aiden", language: "french" });
   expect(resolveSettings(file, { speaker: "Serena" }).voice).toEqual({ adapter: "qwen3-tts-0.6b", speaker: "Serena", language: "french" });
-  expect(resolveSettings(undefined, { language: "german" }).voice).toEqual({ adapter: "qwen3-tts-0.6b", speaker: "Ryan", language: "german" });
+  expect(resolveSettings(undefined, { voice: "qwen3-tts-0.6b", language: "german" }).voice).toEqual({ adapter: "qwen3-tts-0.6b", speaker: "Ryan", language: "german" });
 });
 
 it("leaves the file's speaker and language out when a flag picks another voice", () => {
@@ -43,15 +48,15 @@ it("leaves the file's speaker and language out when a flag picks another voice",
 it("names the known values when one is unknown", () => {
   expect(() => resolveSettings(undefined, { integration: "cypress" })).toThrow('unknown integration "cypress"; known integrations: playwright');
   expect(() => resolveSettings(undefined, { voice: "x" })).toThrow('unknown voice "x"; known voices: qwen3-tts-0.6b');
-  expect(() => resolveSettings({ voice: { speaker: "ryan" } })).toThrow(
+  expect(() => resolveSettings({ voice: { adapter: "qwen3-tts-0.6b", speaker: "ryan" } })).toThrow(
     'unknown speaker "ryan"; known speakers: Aiden, Dylan, Eric, Ono_Anna, Ryan, Serena, Sohee, Uncle_Fu, Vivian');
-  expect(() => resolveSettings(undefined, { language: "English" })).toThrow('unknown language "English"; known languages: chinese,');
+  expect(() => resolveSettings(undefined, { voice: "qwen3-tts-0.6b", language: "English" })).toThrow('unknown language "English"; known languages: chinese,');
 });
 
 it("saves the settings in the config, and keeps the rest of it", () => {
   const dir = folder();
-  writeConfig(dir, withSettings({ ...config, brand: { theme: "ocean" } }, DEFAULTS));
-  expect(JSON.parse(readFileSync(join(dir, "flow-reel.json"), "utf8"))).toEqual({ ...config, brand: { theme: "ocean" }, ...DEFAULTS });
+  writeConfig(dir, withSettings({ ...config, brand: { theme: "ocean" } }, LOCAL));
+  expect(JSON.parse(readFileSync(join(dir, "flow-reel.json"), "utf8"))).toEqual({ ...config, brand: { theme: "ocean" }, ...LOCAL });
 });
 
 it("needs each credential an adapter declares, and keeps its value out of everything written (decision 004)", () => {
@@ -65,7 +70,7 @@ it("needs each credential an adapter declares, and keeps its value out of everyt
   const dir = folder();
   writeConfig(dir, withSettings(config, settings));
   // What the transcript and the manifest record about the voice: its settings, never its credentials.
-  const voiceRecord = { adapter: settings.voice.adapter, voice: settings.voice.speaker, seed: 0, language: settings.voice.language };
+  const voiceRecord = { adapter: settings.voice!.adapter, voice: settings.voice!.speaker, seed: 0, language: settings.voice!.language };
   for (const written of [args.join(" "), readFileSync(join(dir, "flow-reel.json"), "utf8"), JSON.stringify(voiceRecord)]) {
     expect(written).not.toContain(secret);
   }
@@ -86,8 +91,8 @@ describe("cloud voices (GH-49)", () => {
 
   it("takes the key's variable from the file or a flag, and refuses a key in the file", () => {
     const file = { voice: { adapter: "groq", apiKeyEnv: "MY_GROQ_KEY" } };
-    expect(resolveSettings(file).voice.apiKeyEnv).toBe("MY_GROQ_KEY");
-    expect(resolveSettings(file, { apiKeyEnv: "OTHER" }).voice.apiKeyEnv).toBe("OTHER");
+    expect(resolveSettings(file).voice?.apiKeyEnv).toBe("MY_GROQ_KEY");
+    expect(resolveSettings(file, { apiKeyEnv: "OTHER" }).voice?.apiKeyEnv).toBe("OTHER");
     expect(() => resolveSettings(file, { apiKeyEnv: "sk-abc123-def" })).toThrow("voice.apiKeyEnv must name an environment variable");
     expect(validateConfig({ ...config, voice: { adapter: "openai", apiKey: "sk-123" } })).toEqual([
       'voice.apiKey: keys don\'t go in flow-reel.json; put the key in an environment variable and name it with "apiKeyEnv"']);
@@ -103,7 +108,7 @@ describe("cloud voices (GH-49)", () => {
   });
 
   it("refuses cloud settings for the local voice", () => {
-    expect(() => resolveSettings(undefined, { model: "x" })).toThrow("voice qwen3-tts-0.6b runs locally and takes no model (--model)");
+    expect(() => resolveSettings(undefined, { voice: "qwen3-tts-0.6b", model: "x" })).toThrow("voice qwen3-tts-0.6b runs locally and takes no model (--model)");
   });
 
   it("needs the key's variable set, gives it to no container, and writes no key anywhere", () => {

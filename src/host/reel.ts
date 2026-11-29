@@ -30,7 +30,7 @@ export async function buildReel(runDir: string, composerVersion: string): Promis
   rmSync(building, { recursive: true, force: true });
   mkdirSync(building);
   linkFile(join(resultDir(runDir, "render"), VIDEO_FILE), join(building, VIDEO_FILE));
-  mkdirSync(join(building, "audio"));
+  if (voiced.clips.length) mkdirSync(join(building, "audio"));
   for (const { audio } of voiced.clips) linkFile(join(resultDir(runDir, "voice"), audio.file), join(building, audio.file));
   writeFileSync(join(building, "transcript.json"), json(text.transcript));
   writeFileSync(join(building, "events.json"), json(text.events));
