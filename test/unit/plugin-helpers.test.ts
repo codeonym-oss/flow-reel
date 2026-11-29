@@ -99,6 +99,19 @@ describe.skipIf(process.platform === "win32")("preflight.mjs", () => {
     expect(checks(down.stdout).engine).toMatchObject({ status: "fail", detail: "docker installed but not answering" });
   });
 
+  it("notes each interrupt that needs a person, and not one that goes on by itself (GH-226)", async () => {
+    const { script } = project("asks");
+    const fake = fakePath("asks", { version: true, info: true, image: true });
+    writeFileSync(script, ['await interrupt("Sign in", { until: page.getByText("Welcome") });',
+      'await interrupt("Wait for the mail", { timeout: 5000, autoResolve: true });',
+      'const code = await interrupt("The code", { input: "secret" });'].join("\n"));
+    const asked = checks((await run(preflight, ["--script", script, "--version", supported, "--json"], fake.path)).stdout).interrupt;
+    expect(asked).toMatchObject({ status: "note" });
+    expect(asked.detail).toContain("line 1, 3");
+    writeFileSync(script, 'await interrupt("Wait", { autoResolve: true });');
+    expect(checks((await run(preflight, ["--script", script, "--version", supported, "--json"], fake.path)).stdout).interrupt).toBeUndefined();
+  });
+
   it("reports a missing image with the pull command, and never pulls it", async () => {
     const fake = fakePath("no-image", { version: true, info: true, image: false });
     const result = await run(preflight, ["--script", project("no image").script, "--version", supported, "--json"], fake.path);

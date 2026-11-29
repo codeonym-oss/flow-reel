@@ -136,6 +136,14 @@ describe("what the plugin teaches", () => {
     expect(wrong).toEqual([]);
   });
 
+  it("teaches asking a person and redacting, in the language and the reel skill (GH-226)", () => {
+    for (const file of ["references/language.md", "skills/reel/SKILL.md"]) {
+      const { text } = docs.find(d => d.file.split(/[\\/]/).join("/") === file)!;
+      expect(text, file).toContain("`interrupt`");
+      expect(text, file).toContain("`redact`");
+    }
+  });
+
   it("doesn't teach the 0.1 words", () => {
     const old = docs.filter(({ text }) => /\b(demo|step|sfx)\(|--no-sfx|flow-reel record|\.transcript\.json/.test(text)).map(d => d.file);
     expect(old).toEqual([]);
