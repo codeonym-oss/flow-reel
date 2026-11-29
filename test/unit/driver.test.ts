@@ -326,15 +326,20 @@ describe("driving a run", () => {
 
     it("stops counting down once a person uses the screen", async () => {
       const run = await startRun(folder());
+      let heldAt: number | undefined;
+      let answeredAt: number | undefined;
       const driver: ReturnType<typeof drive> = drive(run, working(run, {
         phase: asking(run, { timeout: 100, autoResolve: true }, []),
         added(entry) {
-          if (entry.type === "held") driver.input({ type: "key", key: "Tab" });
-          if (entry.type === "stepped-in") setTimeout(() => driver.answer(), 300);
+          if (entry.type === "held") { heldAt = Date.now(); driver.input({ type: "key", key: "Tab" }); }
+          if (entry.type === "stepped-in") setTimeout(() => { answeredAt = Date.now(); driver.answer(); }, 300);
         },
       }));
       expect(await driver.ended).toMatchObject({ state: "done" });
       expect(types(run)).toContain("stepped-in");
+      // It went on by the answer, after the 100 ms it would have gone on by itself.
+      expect(types(run).filter((type) => type === "release")).toHaveLength(1);
+      expect(answeredAt! - heldAt!).toBeGreaterThanOrEqual(250);
     });
   });
 

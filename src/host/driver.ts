@@ -144,7 +144,8 @@ export function drive(run: Run, work: Work): Driver {
         steppedIn = false;
         const until = timeout === "never" ? undefined : timeout === undefined ? minutesFromNow(limits.held) : new Date(Date.now() + timeout).toISOString();
         append({ type: "held", gate: { before: "step", step }, ...(until ? { until } : {}), interrupt: { message, ...(input ? { input } : {}) } });
-        waitFor(until, autoResolve ? () => answered({}) : undefined);
+        // Someone who stepped in as it was written already set its wait.
+        if (!steppedIn) waitFor(until, autoResolve ? () => answered({}) : undefined);
       },
       resolved() {
         if (journal.state.held?.interrupt) answered(undefined);
