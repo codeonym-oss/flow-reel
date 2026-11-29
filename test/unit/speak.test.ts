@@ -50,7 +50,7 @@ function run(steps: CueSheet["steps"]): string {
   writeFileSync(join(dir, "record/cues.json"), JSON.stringify(cues));
   return dir;
 }
-const { voice: settings } = resolveSettings({ voice: { adapter: "openai", speaker: "nova" } });
+const settings = resolveSettings({ voice: { adapter: "openai", speaker: "nova" } }).voice!;
 const voice = () => ({ ...settings, baseUrl: base });
 const options = { env: { OPENAI_API_KEY: KEY }, backoffMs: 1 };
 
@@ -87,7 +87,7 @@ it("asks nothing for a comment the reel before voiced the same way", async () =>
 });
 
 it("asks the local voice at its server, one comment at a time, starting it only when a comment needs it", async () => {
-  const { voice: local } = resolveSettings({ voice: { adapter: "qwen3-tts-0.6b", speaker: "Aiden", language: "french" } });
+  const local = resolveSettings({ voice: { adapter: "qwen3-tts-0.6b", speaker: "Aiden", language: "french" } }).voice!;
   let started = 0;
   const localServer = async () => { started++; return base; };
   const dir = run([step(0, "Ouvre la liste."), step(1, "Enregistre."), step(2, "Ferme.")]);

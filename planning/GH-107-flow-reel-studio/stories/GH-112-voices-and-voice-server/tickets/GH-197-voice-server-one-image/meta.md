@@ -3,7 +3,7 @@ kind: ticket
 title: The voice server, and one composer image
 key: GH-197
 parent: GH-112
-status: planned
+status: done
 branch: feat/197-voice-server
 tracker-url: https://github.com/codeonym-oss/flow-reel/issues/197
 mr:

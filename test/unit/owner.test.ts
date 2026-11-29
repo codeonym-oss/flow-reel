@@ -317,7 +317,7 @@ describe("heavy work", () => {
   });
 
   it("is a recording, a render and a local voice, not a cloud voice", () => {
-    const local = resolveSettings(undefined);
+    const local = resolveSettings(undefined, { voice: "qwen3-tts-0.6b" });
     const cloud = resolveSettings({ voice: { adapter: "openai" } });
     expect(PHASES.filter((phase) => isHeavy(phase, local))).toEqual(["record", "voice", "render"]);
     expect(PHASES.filter((phase) => isHeavy(phase, cloud))).toEqual(["record", "render"]);

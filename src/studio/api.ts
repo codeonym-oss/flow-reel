@@ -49,7 +49,8 @@ export interface LiveRun {
   resume?: string;
   /** Why it can't go on, once ended. */
   lost?: string;
-  voice: string;
+  /** None when the run has no voice. */
+  voice?: string;
   /** The flow-reel that started it. */
   flowReel: string;
   /** A check (GH-168) or a gif (GH-187); a compose says nothing. */

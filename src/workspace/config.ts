@@ -168,4 +168,4 @@ export function writeConfig(dir: string, config: Config): void {
 
 /** The config with these settings, everything else kept. */
 export const withSettings = (config: Config, settings: Settings): Config =>
-  ({ ...config, integration: settings.integration, voice: { ...settings.voice } });
+  ({ ...config, integration: settings.integration, ...(settings.voice ? { voice: { ...settings.voice } } : {}) });

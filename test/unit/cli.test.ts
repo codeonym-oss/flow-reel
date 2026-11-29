@@ -38,8 +38,9 @@ it("accepts flags on either side of the script, and checks the settings before i
     expect(run("compose", "--no-sound", script)).toMatchObject({ status: 1, stderr: `flow-reel: ${script} doesn't exist\n` });
     expect(run("init", dir, "--title", "Shop").status).toBe(0);
     writeFileSync(script, "");
-    expect(run("compose", script, "--speaker", "Nobody")).toMatchObject({ status: 1, stderr: expect.stringMatching(/^flow-reel: unknown speaker "Nobody"; known speakers: Aiden, /) });
-    for (const args of [["--no-sound", script], [script, "--no-sound", "--out", join(dir, "o"), "--speaker", "Aiden", "--language", "french"]]) {
+    expect(run("compose", script, "--speaker", "Aiden")).toMatchObject({ status: 1, stderr: "flow-reel: --speaker needs a voice: set voice.adapter in flow-reel.json, or --voice\n" });
+    expect(run("compose", script, "--voice", "qwen3-tts-0.6b", "--speaker", "Nobody")).toMatchObject({ status: 1, stderr: expect.stringMatching(/^flow-reel: unknown speaker "Nobody"; known speakers: Aiden, /) });
+    for (const args of [["--no-sound", script], [script, "--no-sound", "--out", join(dir, "o"), "--voice", "qwen3-tts-0.6b", "--speaker", "Aiden", "--language", "french"]]) {
       expect(run("compose", ...args)).toMatchObject({ status: 1, stderr: "flow-reel: flow-reel needs Docker or Podman: neither was found on PATH\n" });
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }

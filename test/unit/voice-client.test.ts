@@ -47,7 +47,7 @@ afterEach(() => { seen = []; });
 
 /** The settings for `adapter` pointed at the local server, with the key in the environment. */
 const voiceFor = (adapter: string, extra: Record<string, string> = {}, options: ClientOptions = {}) => {
-  const { voice } = resolveSettings({ voice: { adapter, baseUrl: base, ...extra } });
+  const voice = resolveSettings({ voice: { adapter, baseUrl: base, ...extra } }).voice!;
   return voiceClient(voice, { env: { [voice.apiKeyEnv ?? "NONE"]: KEY }, backoffMs: 1, ...options });
 };
 /** What each comment's answer was, by step. */
@@ -104,7 +104,7 @@ it("passes a language only to providers that take one", async () => {
 
 it("sends no key to an OpenAI-compatible server that needs none", async () => {
   answer = (_, res) => res.end(wav(200));
-  const { voice } = resolveSettings({ voice: { adapter: "openai-compatible", baseUrl: `${base}/`, model: "kokoro" } });
+  const voice = resolveSettings({ voice: { adapter: "openai-compatible", baseUrl: `${base}/`, model: "kokoro" } }).voice!;
   await speak(voiceClient(voice, { env: {} }), hi());
   expect(seen[0].url).toBe("/v1/audio/speech");
   expect(seen[0].headers.authorization).toBeUndefined();

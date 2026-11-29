@@ -170,7 +170,8 @@ The adapter between the composer and one E2E tool, such as Playwright.
 _Avoid:_ driver.
 
 **Voice**
-The speech model that speaks comments. It may be local or a cloud service.
+The speech model that speaks comments. It may be local or a cloud service. A workspace without one composes silent
+reels, with captions.
 _Avoid:_ TTS, transcription model.
 
 **Settings**

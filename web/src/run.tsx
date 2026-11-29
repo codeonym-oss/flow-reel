@@ -284,7 +284,7 @@ function Meta({ run }: { run: LiveRun }) {
     <div class="meta">
       <span>{isEnded(run) ? "Took" : "Elapsed"} <b class="mono">{took((end - Date.parse(run.startedAt)) / 1000)}</b></span>
       <span>Started <b class="mono">{when(run.startedAt)}</b></span>
-      <span>Voice <b>{run.voice}</b></span>
+      <span>Voice <b>{run.voice ?? "none"}</b></span>
       <span>flow-reel <b class="mono">{run.flowReel}</b></span>
     </div>
   );

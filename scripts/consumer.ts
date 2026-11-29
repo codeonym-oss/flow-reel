@@ -79,7 +79,7 @@ try {
   await consume("cloud", { voice: fakeVoice(app.port).voice });
   // A server another test left running would be used as is; this consume starts the released one.
   await promisify(execFile)("npx", [...args, "voice", "stop"], { cwd: dir, env: { ...process.env, ...npm } });
-  await consume("local");
+  await consume("local", { voice: { adapter: "qwen3-tts-0.6b" } });
 } finally {
   app.close();
   await promisify(execFile)("npx", [...args, "voice", "stop"], { cwd: dir, env: { ...process.env, ...npm } }).catch(() => {});

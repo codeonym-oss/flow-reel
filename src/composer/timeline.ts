@@ -55,6 +55,12 @@ export interface PlannedTimeline extends Timeline {
 }
 
 // A skip's card shows for at least this long (GH-62 decision 003), a card word's for this long (GH-76 decision 002).
+/** How long a caption without speech stays: 15 characters a second, the usual subtitle pace, and at least 1.5 s. */
+export const readingMs = (comment?: string): number => {
+  const text = (comment ?? "").replace(/\s+/g, " ").trim();
+  return text ? Math.max(1500, Math.ceil(text.length / 15 * 1000)) : 0;
+};
+
 const SKIP_CARD_MS = 1500;
 const CARD_MS = 3000;
 
@@ -116,11 +122,13 @@ export function planTimeline(
     const frame = frameAt(step.endMs);
     if (frame <= 0 || frame > frames) throw new Error(`step ${step.index + 1} extends beyond the capture`);
     const startMs = mapWith(step.startMs);
-    placeCards(step.endMs, step.audio ? startMs + step.audio.durationMs + 200 : 0);
+    // A comment with no clip (no voice) stays on screen long enough to read its caption (GH-198 decision 001).
+    const holdMs = step.audio ? step.audio.durationMs + 200 : readingMs(step.comment);
+    placeCards(step.endMs, holdMs ? startMs + holdMs : 0);
     // The step's picture ends at its frame, after whatever was inserted inside the step.
     const visualEnd = ms(frame - cutFrames - dropped(frame)) +
       ms(insertions.filter((i) => i.frame < frame).reduce((n, i) => n + i.frames, 0));
-    const needed = step.audio ? startMs + step.audio.durationMs + 200 : visualEnd;
+    const needed = holdMs ? startMs + holdMs : visualEnd;
     const extra = Math.max(0, Math.ceil((needed - visualEnd) * fps / 1000 - 1e-9));
     const result = { ...step, startMs, actionEndMs: mapWith(step.actionEndMs), endMs: visualEnd + ms(extra) };
     if (extra) {

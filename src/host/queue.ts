@@ -9,9 +9,9 @@ import { dataOf } from "./run-folder.ts";
 import { runId } from "./runs.ts";
 import { openDatabase } from "./sqlite.ts";
 
-/** Whether a phase is heavy work: a check drives a browser as a recording does; a cloud voice, planning and publishing aren't. */
+/** Whether a phase is heavy work: a check drives a browser as a recording does; a cloud voice, no voice, planning and publishing aren't. */
 export const isHeavy = (phase: Phase, { voice }: Settings): boolean =>
-  phase === "record" || phase === "check" || phase === "render" || phase === "gif" || (phase === "voice" && !KNOWN.voices[voice.adapter].cloud);
+  phase === "record" || phase === "check" || phase === "render" || phase === "gif" || (phase === "voice" && !!voice && !KNOWN.voices[voice.adapter].cloud);
 
 const WRITE_MS = 5000;
 const POLL_MS = 250;

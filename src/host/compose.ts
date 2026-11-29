@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { constants, copyFileSync, existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { planReel } from "../composer/phases/plan.ts";
-import { GIF_FILE, PLAN_FILE } from "../composer/schema/files.ts";
+import { GIF_FILE, PLAN_FILE, VOICED_FILE } from "../composer/schema/files.ts";
 import type { ContainerRequest } from "../container/protocol.ts";
 import type { Phase } from "../run/phases.ts";
 import { type PhaseHooks, runContainer } from "./container.ts";
@@ -27,7 +27,7 @@ export interface Composing {
 const containerRequest = ({ request }: Run, phase: Exclude<ContainerRequest["phase"], "gif">): ContainerRequest => {
   const { script, settings, brand } = request;
   if (phase === "record" || phase === "check") return { phase, script: script.path, brand, integration: settings.integration };
-  return phase === "voice" ? { phase, voice: settings.voice } : { phase, brand };
+  return phase === "voice" ? { phase, voice: settings.voice! } : { phase, brand };
 };
 
 /** Runs one phase, whose inputs are ready, and keeps its result. */
@@ -38,6 +38,8 @@ export async function runPhase(phase: Phase, { run, engine, image }: Composing, 
     uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000 }, hooks));
   switch (phase) {
     case "voice":
+      // Without a voice, nothing is spoken: the reel is silent, with captions (GH-112 decision 003).
+      if (!request.settings.voice) return makeResult(dir, phase, async (out) => writeFileSync(join(out, VOICED_FILE), `${JSON.stringify({ version: 1, clips: [] }, null, 2)}\n`));
       await speak(dir, request.settings.voice, { localServer: () => startVoiceServer(engine, request.flowReel, hooks.log) });
       mkdirSync(spokenDir(dir), { recursive: true });
       return container(phase);

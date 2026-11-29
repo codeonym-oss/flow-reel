@@ -37,6 +37,7 @@ export async function startCompose(data: string, { path, out, sound = true, flag
   const version = packageVersion();
   const engine = detectEngine();
   const image = await ensureImage(engine, version, "composer", say);
+  if (!kind && !settings.voice) say("no voice is set: the reel is silent, with captions. To give it one, set voice.adapter in flow-reel.json, such as \"qwen3-tts-0.6b\" for the local voice, or see https://docs.codeonym.work/projects/flow-reel/en/latest/guide/voices/");
   const run = await createRun(data, { workspace, script, settings, sound, reel: reelFolder(workspace, script, out), credentials, flowReel: version, from, ...(kind ? { kind } : {}) });
   await startProcess(run, { engine, image });
   return { id: `${localSlug(known)}/${run.number}`, run, workspace, settings };
@@ -54,7 +55,7 @@ export async function resumeRun(id: string, run: Run, state: RunState, { env = p
   if ("lost" in next) throw new Error(`${id} can't go on (${next.lost}): compose its script again to start a new run`);
   const { request } = run;
   const missing = next.resume === "voice" ? request.credentials.find((name) => !env[name]) : undefined;
-  if (missing) throw new Error(`voice ${request.settings.voice.adapter} needs ${missing}: set it in the environment and resume again`);
+  if (missing) throw new Error(`voice ${request.settings.voice?.adapter} needs ${missing}: set it in the environment and resume again`);
   if (await changedSince(run)) say(`the scripts have changed since ${id} started: it goes on with the ones it started with`);
   const engine = detectEngine();
   const image = await ensureImage(engine, packageVersion(), "composer", say);
