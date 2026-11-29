@@ -58,7 +58,8 @@ export default script({ url: "http://localhost:${app.port}/", viewport: [960, 54
   // (GH-112 decision 004).
   const repositories = [...new Set(images.map(([, repository]) => repository))].sort();
   assert.deepEqual(repositories, target === "cloud" ? ["flow-reel"] : ["flow-reel", "flow-reel-voice"]);
-  if (target === "cloud") assert.doesNotMatch(log, /\bflow-reel-voice\b/);
+  // The server's container is `flow-reel-voice`; the voice phase's own containers are `flow-reel-voice-<id>`.
+  if (target === "cloud") assert.doesNotMatch(log, /codeonym-oss\/flow-reel-voice|\sflow-reel-voice(\s|$)/m);
   const transcript = JSON.parse(readFileSync(join(reel, "transcript.json"), "utf8"));
   assert.deepEqual(validateTranscript(transcript), []);
   assert.deepEqual(validateSync(transcript), []);
