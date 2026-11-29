@@ -112,6 +112,20 @@ describe.skipIf(process.platform === "win32")("preflight.mjs", () => {
     expect(checks((await run(preflight, ["--script", script, "--version", supported, "--json"], fake.path)).stdout).interrupt).toBeUndefined();
   });
 
+  it("reads interrupts in the script's code only, not in its comments, strings or regular expressions", async () => {
+    const { script } = project("asks in code");
+    const fake = fakePath("asks in code", { version: true, info: true, image: true });
+    writeFileSync(script, [
+      '// await interrupt("an old one")',
+      'const note = "call interrupt( later";',
+      'await interrupt("Has ) in it", { autoResolve: true });',
+      "await page.getByText(/it's [)\"]/).click(); /* interrupt( */",
+      'await interrupt(`code ${n} interrupt(`, { input: "secret", timeout: total / 2 });',
+    ].join("\n"));
+    const asked = checks((await run(preflight, ["--script", script, "--version", supported, "--json"], fake.path)).stdout).interrupt;
+    expect(asked.detail).toContain("(line 5)");
+  });
+
   it("reports a missing image with the pull command, and never pulls it", async () => {
     const fake = fakePath("no-image", { version: true, info: true, image: false });
     const result = await run(preflight, ["--script", project("no image").script, "--version", supported, "--json"], fake.path);

@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 from: person
 found-while: GH-110
-resolved-by:
+resolved-by: fix/226-preflight-reads-code and test/226-preflight-reads-code
 ---
 
 # preflight counts an `interrupt(` in a comment or a string as an interrupt that needs a person
