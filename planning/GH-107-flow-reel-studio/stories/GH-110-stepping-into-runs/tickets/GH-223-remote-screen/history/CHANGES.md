@@ -2,3 +2,4 @@
 - 2026-11-29: tracked as #223.
 - 2026-11-29: ticket pass, decided alone: decisions 001 to 003; impl.md; status planned.
 - 2026-11-29: implemented; decision 001 narrowed to recording (a check has no live picture).
+- 2026-11-29: done in #231.
