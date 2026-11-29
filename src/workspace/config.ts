@@ -3,7 +3,7 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { type Brand, validateBrand } from "../composer/cards/brand.ts";
-import { LIMITED, LONGEST, type Limits } from "./limits.ts";
+import { LIMITS, LONGEST, type Limits } from "./limits.ts";
 import type { Settings, VoiceSettings } from "../settings.ts";
 
 export const CONFIG_FILE = "flow-reel.json";
@@ -129,8 +129,8 @@ function validateChecks(value: unknown): string[] {
 export function validateLimits(value: unknown): string[] {
   if (value === undefined) return [];
   if (!isObject(value)) return ["limits must be an object"];
-  const extra = unknownKey("limits: ", value, LIMITED);
-  return [...(extra ? [extra] : []), ...LIMITED.filter((phase) => value[phase] !== undefined && !(typeof value[phase] === "number" && value[phase] > 0 && value[phase] <= LONGEST))
+  const extra = unknownKey("limits: ", value, LIMITS);
+  return [...(extra ? [extra] : []), ...LIMITS.filter((phase) => value[phase] !== undefined && !(typeof value[phase] === "number" && value[phase] > 0 && value[phase] <= LONGEST))
     .map((phase) => `limits.${phase} must be a number of minutes, more than 0 and at most ${LONGEST}`)];
 }
 

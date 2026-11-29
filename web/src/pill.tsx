@@ -10,7 +10,7 @@ export function Pill({ runs, workspace }: { runs: RunView[]; workspace?: string 
   const doing = run.waiting ? `waiting to ${run.waiting.phase}` : run.state === "held" ? "held" : run.phase ?? run.state;
   return (
     <a class="pill" href={`/run/${run.id}`} title={`Open ${run.id}`}>
-      <i class={run.waiting || run.state === "queued" ? "wait" : "on"} aria-hidden="true" />
+      <i class={run.waiting || run.state === "queued" ? "wait" : run.state === "held" ? "held" : "on"} aria-hidden="true" />
       <b>{run.script}</b><span>{doing}</span>
       <span class="mono">{took((Date.now() - Date.parse(run.startedAt)) / 1000)}</span>
       {waiting > 0 && <span class="faint">+{waiting} waiting</span>}

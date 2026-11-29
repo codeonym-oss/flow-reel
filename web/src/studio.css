@@ -63,7 +63,7 @@ button { font: inherit; color: inherit; cursor: pointer }
   background: var(--sheet); color: var(--ink-2); text-decoration: none; font-size: 12.5px; white-space: nowrap; min-width: 0; overflow: hidden }
 .pill:hover { border-color: var(--ink-3) } .pill b { color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis }
 .pill i { width: 8px; height: 8px; border-radius: 50%; flex: none }
-.pill i.on { background: var(--run); box-shadow: 0 0 0 3px var(--run-soft) } .pill i.wait { border: 1.5px dashed var(--ink-2) }
+.pill i.on { background: var(--run); box-shadow: 0 0 0 3px var(--run-soft) } .pill i.held { background: var(--you); box-shadow: 0 0 0 3px var(--now-soft) } .pill i.wait { border: 1.5px dashed var(--ink-2) }
 
 main { overflow: auto; min-width: 0 }
 .screen { padding-block: 24px 64px; padding-left: 28px; padding-right: max(20px, env(safe-area-inset-right, 0px)); display: grid; gap: 20px; max-width: 1680px }
@@ -107,7 +107,9 @@ main { overflow: auto; min-width: 0 }
 .st { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap }
 .st::before { content: ""; width: 9px; height: 9px; border-radius: 50%; flex: none; box-sizing: border-box }
 .st.done::before { background: var(--run) }
-.st.running, .st.held { color: var(--run-ink) } .st.running::before, .st.held::before { background: var(--run); box-shadow: 0 0 0 3px var(--run-soft) }
+.st.running { color: var(--run-ink) } .st.running::before { background: var(--run); box-shadow: 0 0 0 3px var(--run-soft) }
+/* A held run waits for a person: the accent for what needs one (GH-221). */
+.st.held { color: var(--you) } .st.held::before { background: var(--you); box-shadow: 0 0 0 3px var(--now-soft) }
 .st.stopped::before { border: 1.5px solid var(--ink-2) }
 .st.queued::before, .st.waiting::before { border: 1.5px dashed var(--ink-2) }
 .st.failed { color: var(--fail) } .st.failed::before { content: "✕"; width: auto; height: auto; font-size: 11px; line-height: 1; border-radius: 0 }
@@ -429,3 +431,8 @@ details.fold .today { min-width: 0 } .spent { max-width: 560px }
 .card.settings .lvl-default { color: var(--ink-3) } .card.settings .lvl-local { color: var(--ink) }
 .card.settings .do { text-align: right } .card.settings .do .btn + .btn { margin-left: 6px }
 .card.settings .line { display: flex; gap: 8px; flex-wrap: wrap } .card.settings .line .grow { flex: 1 1 220px }
+
+/* A held run's bar (GH-221): where it waits, who holds it, Step and Release. */
+.held-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 20px 12px; padding: 10px 14px;
+  border: 1px solid var(--you); border-radius: 10px; background: var(--now-soft) }
+.held-bar .what { flex: 1; min-width: 240px; font-size: 14px }

@@ -19,9 +19,12 @@ export type RunEvent =
   | { type: "progress"; phase: Phase; what: Progress }
   /** The phase's result is complete, or an earlier one still holds. */
   | { type: "phase-finished"; phase: Phase; reused?: true }
-  /** A client asked the run to hold at the next gate. */
-  | { type: "hold" }
-  | { type: "held"; gate: Gate }
+  /** A client asked the run to hold at the next gate: `by` names it ("the studio"). */
+  | { type: "hold"; by: string }
+  /** It is held at `gate`, and waits for a person until `until` (an ISO time, GH-221 decision 002). */
+  | { type: "held"; gate: Gate; until: string }
+  /** Its controlling client is gone: it waits until `until`, `limits.away` from then, if that is sooner. */
+  | { type: "away"; until: string }
   /** A client let a held run go on: to the next gate, or on. */
   | { type: "step" }
   | { type: "release" }
@@ -53,8 +56,10 @@ export interface RunState {
   finished: readonly Phase[];
   /** A client wants the run held at the next gate. */
   holding: boolean;
-  /** Where a held run is held, and the state it goes back to. */
-  held?: { gate: Gate; from: "queued" | "running" };
+  /** The client that holds it, or wants it held. */
+  holder?: string;
+  /** Where a held run is held, the state it goes back to, and until when it waits for a person. */
+  held?: { gate: Gate; from: "queued" | "running"; until: string };
   /** The phase it was let start after being held before it: it isn't held there twice. */
   passed?: Phase;
   /** A client asked the run to end; its driver is ending it. */
@@ -118,7 +123,7 @@ export function next(run: RunState | undefined, event: RunEvent): RunState {
     }
     case "hold":
       if (run.state === "held") return refuse("it is held");
-      return { ...run, holding: true };
+      return { ...run, holding: true, holder: event.by };
     case "held": {
       if (run.state === "held") return refuse("it is held");
       if (!run.holding) return refuse("nobody asked it to hold");
@@ -127,13 +132,21 @@ export function next(run: RunState | undefined, event: RunEvent): RunState {
         return refuse("it isn't at that gate");
       }
       if (gate.before === "phase" && gate.phase === run.passed) return refuse("it was let through that gate");
-      return { ...rest, state: "held", holding: false, held: { gate, from: run.state as "queued" | "running" } };
+      return { ...rest, state: "held", holding: false, held: { gate, from: run.state as "queued" | "running", until: event.until } };
     }
+    case "away":
+      if (run.state !== "held" || !run.held) return refuse("it isn't held");
+      return { ...run, held: { ...run.held, until: event.until } };
     case "step": case "release": {
-      if (run.state !== "held" || !run.held) return event.type === "release" && run.holding ? { ...run, holding: false } : refuse("it isn't held");
-      const { held, ...without } = run;
+      if (run.state !== "held" || !run.held) {
+        if (event.type !== "release" || !run.holding) return refuse("it isn't held");
+        const { holder: _, ...free } = run;
+        return { ...free, holding: false };
+      }
+      const { held, holder, ...without } = run;
       const { gate, from } = held;
-      return { ...without, state: from, holding: event.type === "step", ...(gate.before === "phase" ? { passed: gate.phase } : {}) };
+      return { ...without, state: from, holding: event.type === "step", ...(event.type === "step" && holder ? { holder } : {}),
+        ...(gate.before === "phase" ? { passed: gate.phase } : {}) };
     }
     case "cancel":
       return run.cancelling ? refuse("it is being cancelled") : { ...run, cancelling: true };

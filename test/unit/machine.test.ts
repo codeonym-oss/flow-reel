@@ -8,6 +8,7 @@ const through = (...phases: Phase[]): RunEvent[] => phases.flatMap((phase) => [{
 const created: RunEvent = { type: "created" };
 const recording: RunEvent[] = [created, { type: "phase-started", phase: "record" }];
 const done: RunEvent = { type: "done", reel: "/out/a.reel" };
+const UNTIL = "2026-11-29T10:15:00.000Z";
 
 describe("a gif (GH-187)", () => {
   const making: RunEvent = { type: "created", kind: "gif" };
@@ -34,7 +35,7 @@ describe("a check (GH-168)", () => {
     expect(next(failed, { type: "resumed" })).toMatchObject({ state: "queued", kind: "check", finished: [] });
   });
   it("can be held before a step, as a recording can", () => {
-    const held = run(checking, { type: "phase-started", phase: "check" }, { type: "hold" }, { type: "held", gate: { before: "step", step: 1 } });
+    const held = run(checking, { type: "phase-started", phase: "check" }, { type: "hold", by: "the studio" }, { type: "held", gate: { before: "step", step: 1 }, until: UNTIL });
     expect(held).toMatchObject({ state: "held", kind: "check" });
   });
 });
@@ -43,13 +44,13 @@ describe("a check (GH-168)", () => {
 const SITUATIONS: Record<string, RunState> = {
   "new": run(created),
   "waiting to record": run(created, { type: "waiting", phase: "record", behind: "shop#3" }),
-  "asked to hold, before a phase": run(created, { type: "hold" }),
-  "held before recording": run(created, { type: "hold" }, { type: "held", gate: { before: "phase", phase: "record" } }),
+  "asked to hold, before a phase": run(created, { type: "hold", by: "the studio" }),
+  "held before recording": run(created, { type: "hold", by: "the studio" }, { type: "held", gate: { before: "phase", phase: "record" }, until: UNTIL }),
   "recording": run(...recording),
-  "asked to hold, recording": run(...recording, { type: "hold" }),
-  "held before a step": run(...recording, { type: "hold" }, { type: "held", gate: { before: "step", step: 2 } }),
+  "asked to hold, recording": run(...recording, { type: "hold", by: "the studio" }),
+  "held before a step": run(...recording, { type: "hold", by: "the studio" }, { type: "held", gate: { before: "step", step: 2 }, until: UNTIL }),
   "cancelling": run(...recording, { type: "cancel" }),
-  "held and cancelling": run(created, { type: "hold" }, { type: "held", gate: { before: "phase", phase: "record" } }, { type: "cancel" }),
+  "held and cancelling": run(created, { type: "hold", by: "the studio" }, { type: "held", gate: { before: "phase", phase: "record" }, until: UNTIL }, { type: "cancel" }),
   "recorded": run(created, ...through("record")),
   "published": run(created, ...through(...PHASES)),
   "stopped": run(...recording, { type: "stopped", reason: "its process ended" }),
@@ -70,10 +71,11 @@ const EVENTS: Record<string, RunEvent> = {
   "finish voice": { type: "phase-finished", phase: "voice" },
   "reuse record": { type: "phase-finished", phase: "record", reused: true },
   "reuse voice": { type: "phase-finished", phase: "voice", reused: true },
-  "hold": { type: "hold" },
-  "held before record": { type: "held", gate: { before: "phase", phase: "record" } },
-  "held before voice": { type: "held", gate: { before: "phase", phase: "voice" } },
-  "held before step": { type: "held", gate: { before: "step", step: 1 } },
+  "hold": { type: "hold", by: "the studio" },
+  "held before record": { type: "held", gate: { before: "phase", phase: "record" }, until: UNTIL },
+  "held before voice": { type: "held", gate: { before: "phase", phase: "voice" }, until: UNTIL },
+  "held before step": { type: "held", gate: { before: "step", step: 1 }, until: UNTIL },
+  "away": { type: "away", until: "2026-11-29T10:05:00.000Z" },
   "step": { type: "step" },
   "release": { type: "release" },
   "cancel": { type: "cancel" },
@@ -91,13 +93,13 @@ const TAKES: Record<string, Record<string, string>> = {
   "waiting to record": { "waiting record": "queued", "start record": "running", "reuse record": "queued", hold: "queued", cancel: "queued", stopped: "stopped" },
   "asked to hold, before a phase": { "waiting record": "queued", "start record": "running", "reuse record": "queued", hold: "queued",
     "held before record": "held", release: "queued", cancel: "queued", stopped: "stopped" },
-  "held before recording": { step: "queued", release: "queued", cancel: "held", stopped: "stopped" },
+  "held before recording": { away: "held", step: "queued", release: "queued", cancel: "held", stopped: "stopped" },
   "recording": { "progress record": "running", "finish record": "running", hold: "running", cancel: "running", "fail record": "failed", stopped: "stopped" },
   "asked to hold, recording": { "progress record": "running", "finish record": "running", hold: "running", "held before step": "held",
     release: "running", cancel: "running", "fail record": "failed", stopped: "stopped" },
-  "held before a step": { "progress record": "held", step: "running", release: "running", cancel: "held", "fail record": "failed", stopped: "stopped" },
+  "held before a step": { "progress record": "held", away: "held", step: "running", release: "running", cancel: "held", "fail record": "failed", stopped: "stopped" },
   "cancelling": { "progress record": "running", "finish record": "running", hold: "running", cancelled: "cancelled", "fail record": "failed", stopped: "stopped" },
-  "held and cancelling": { step: "queued", release: "queued", cancelled: "cancelled", stopped: "stopped" },
+  "held and cancelling": { away: "held", step: "queued", release: "queued", cancelled: "cancelled", stopped: "stopped" },
   "recorded": { "waiting voice": "queued", "start voice": "running", "reuse voice": "running", hold: "running", cancel: "running", stopped: "stopped" },
   "published": { hold: "running", cancel: "running", stopped: "stopped", done: "done" },
   "stopped": { resumed: "queued" },
@@ -138,17 +140,27 @@ describe("the state machine", () => {
     expect(run(created, { type: "stopped", reason: "nobody came" }).ended).toEqual({ message: "nobody came" });
   });
 
+  it("keeps who holds it and until when, through a step, and forgets them on release (GH-221)", () => {
+    const held = SITUATIONS["held before recording"];
+    expect(held).toMatchObject({ holder: "the studio", held: { until: UNTIL } });
+    expect(next(held, { type: "away", until: "2026-11-29T10:05:00.000Z" }).held?.until).toBe("2026-11-29T10:05:00.000Z");
+    expect(next(held, { type: "step" })).toMatchObject({ holding: true, holder: "the studio" });
+    expect(next(held, { type: "release" })).not.toHaveProperty("holder");
+    expect(next(SITUATIONS["asked to hold, recording"], { type: "release" })).not.toHaveProperty("holder");
+    expect(next(held, { type: "stopped", reason: "nobody came" })).toMatchObject({ state: "stopped", ended: { message: "nobody came" } });
+  });
+
   it("goes back from a hold to where it was, and a step holds again at the next gate", () => {
     expect(next(SITUATIONS["held before recording"], { type: "release" })).toEqual({ ...SITUATIONS.new, passed: "record" });
     // The gate it was let through doesn't hold it again: the next one does.
     const past = next(SITUATIONS["held before recording"], { type: "step" });
     expect(todo(past)).toEqual({ do: "phase", phase: "record" });
-    expect(() => next(past, { type: "held", gate: { before: "phase", phase: "record" } })).toThrow("let through");
+    expect(() => next(past, { type: "held", gate: { before: "phase", phase: "record" }, until: UNTIL })).toThrow("let through");
     expect(todo(next(next(past, { type: "phase-started", phase: "record" }), { type: "phase-finished", phase: "record" })))
       .toEqual({ do: "hold", gate: { before: "phase", phase: "voice" } });
     const stepped = next(SITUATIONS["held before a step"], { type: "step" });
     expect(stepped).toMatchObject({ state: "running", phase: "record", holding: true });
-    expect(next(stepped, { type: "held", gate: { before: "step", step: 3 } }).state).toBe("held");
+    expect(next(stepped, { type: "held", gate: { before: "step", step: 3 }, until: UNTIL }).state).toBe("held");
     expect(next(SITUATIONS["held before a step"], { type: "release" })).toMatchObject({ state: "running", holding: false });
   });
 

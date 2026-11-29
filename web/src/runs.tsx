@@ -50,7 +50,7 @@ export function Runs({ toast }: { toast: (text: string) => void }) {
 
 /** The run going on: what the run's own page shows at the top, with Cancel. */
 function Now({ id, toast }: { id: string; toast: (text: string) => void }) {
-  const { run, entries, live, pictures, cancel } = useRunSocket(id);
+  const { run, entries, live, pictures, command } = useRunSocket(id);
   if (!run) return null;
   return (
     <div class="card now">
@@ -59,7 +59,7 @@ function Now({ id, toast }: { id: string; toast: (text: string) => void }) {
         <span class="sub">{run.script}{run.phase ? ` · ${DOING[run.phase] ?? run.phase}` : ""}</span>
         <span class="sp" />
         <a class="btn" href={`/run/${run.id}`}>Watch</a>
-        <Actions run={run} cancel={cancel} toast={toast} />
+        <Actions run={run} command={command} toast={toast} />
       </div>
       <div class="under">
         <Stage run={run} steps={stepsOf(entries, run).length} pictures={live ? pictures : undefined} target={targetOf(entries)} />

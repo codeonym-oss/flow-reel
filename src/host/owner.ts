@@ -37,9 +37,12 @@ export async function ownRun(run: Run, work: Work, started: () => void = () => {
     const lost = last && await whatNext(run, last, "contents");
     if (lost && "lost" in lost) throw new Error(lost.lost);
     let driver: Driver | undefined;
-    const control = await listen(run.dir, (command) => {
-      if (!driver) throw new Error("it is starting");
-      driver.control({ type: command });
+    const control = await listen(run.dir, {
+      command(command, by) {
+        if (!driver) throw new Error("it is starting");
+        driver.control(command === "hold" ? { type: "hold", by } : { type: command });
+      },
+      away() { driver?.away(); },
     }, screen);
     try {
       driver = drive(run, work);

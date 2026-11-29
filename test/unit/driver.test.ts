@@ -150,7 +150,7 @@ describe("driving a run", () => {
     const run = await startRun(folder());
     const gates: string[] = [];
     const driver = drive(run, working(run, {
-      async phase(phase) { if (phase === "record") driver.control({ type: "hold" }); await doPhase(run, phase); },
+      async phase(phase) { if (phase === "record") driver.control({ type: "hold", by: "the studio" }); await doPhase(run, phase); },
       added(entry) {
         if (entry.type !== "held") return;
         gates.push(entry.gate.before === "phase" ? entry.gate.phase : "step");
@@ -159,6 +159,33 @@ describe("driving a run", () => {
     }));
     expect(await driver.ended).toMatchObject({ state: "done" });
     expect(gates).toEqual(["voice", "plan"]);
+  });
+
+  it("stops a held run nobody comes to, after limits.held (GH-221)", async () => {
+    const run = await startRun(folder());
+    run.request.limits = { ...run.request.limits, held: 0.001 };
+    const driver = drive(run, working(run, { async phase(phase) { if (phase === "record") driver.control({ type: "hold", by: "the studio" }); await doPhase(run, phase); } }));
+    expect(await driver.ended).toMatchObject({ state: "stopped", finished: ["record"], ended: { message: "nobody came" } });
+    expect(readJournal(run.dir).find((entry) => entry.type === "held")).toMatchObject({ until: expect.any(String) });
+  });
+
+  it("stops a held run limits.away after its controlling client is gone, and lets go a hold not reached yet (GH-221)", async () => {
+    const run = await startRun(folder());
+    run.request.limits = { ...run.request.limits, away: 0.001 };
+    const driver = drive(run, working(run, {
+      async phase(phase) { if (phase === "record") driver.control({ type: "hold", by: "the studio" }); await doPhase(run, phase); },
+      added(entry) { if (entry.type === "held") setTimeout(() => driver.away(), 5); },
+    }));
+    expect(await driver.ended).toMatchObject({ state: "stopped", ended: { message: "nobody came" } });
+    expect(types(run)).toContain("away");
+
+    const other = await startRun(folder());
+    const going = drive(other, working(other, { async phase(phase) {
+      if (phase === "record") { going.control({ type: "hold", by: "the studio" }); going.away(); }
+      await doPhase(other, phase);
+    } }));
+    expect(await going.ended).toMatchObject({ state: "done" });
+    expect(types(other)).not.toContain("held");
   });
 
   it("fails when a phase is over its limit, after ending it", async () => {

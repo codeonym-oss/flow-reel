@@ -64,7 +64,7 @@ describe("a run in the studio", () => {
     const screen = new Screen();
     const told: string[] = [];
     screen.attach((input) => told.push(input));
-    const control = await listen(run.dir, () => {}, screen);
+    const control = await listen(run.dir, { command() {}, away() {} }, screen);
     const studio = await studioOn(data);
     try {
       const { socket, pictures, last } = watch(studio.port, "shop/1");
@@ -93,7 +93,7 @@ describe("a run in the studio", () => {
     const { data, run } = await setUp();
     const lock = takeLock(join(run.dir, "owner.lock"))!;
     const commands: string[] = [];
-    const control = await listen(run.dir, (command) => { commands.push(command); });
+    const control = await listen(run.dir, { command(command) { commands.push(command); }, away() {} });
     const studio = await studioOn(data);
     try {
       const { socket, messages, last } = watch(studio.port, "shop/1");
@@ -111,6 +111,38 @@ describe("a run in the studio", () => {
       await vi.waitFor(() => expect(last()).toMatchObject({ state: "failed", phase: "record", why: "Save view isn't there", endedAt: expect.any(String) }));
       socket.close();
     } finally { control.close(); lock.release(); await studio.close(); }
+  });
+
+  it("holds, steps and releases a run on the tab's own connection, which it closes with the tab (GH-221)", async () => {
+    const { data, run } = await setUp();
+    const lock = takeLock(join(run.dir, "owner.lock"))!;
+    const commands: string[] = [];
+    let away = 0;
+    const journal = openJournal(run.dir);
+    const control = await listen(run.dir, {
+      command(command, by) {
+        commands.push(`${command} ${by}`);
+        if (command === "hold") journal.append({ type: "hold", by });
+        if (command === "release") journal.append({ type: "release" });
+      },
+      away() { away++; },
+    });
+    const studio = await studioOn(data);
+    try {
+      const { socket, last } = watch(studio.port, "shop/1");
+      await vi.waitFor(() => expect(last()).toMatchObject({ state: "queued" }));
+      socket.send(JSON.stringify({ v: 1, type: "hold" }));
+      await vi.waitFor(() => expect(last()).toMatchObject({ holding: "the studio", yours: true }));
+      journal.append({ type: "held", gate: { before: "phase", phase: "record" }, until: "2026-11-29T10:15:00.000Z" });
+      await vi.waitFor(() => expect(last()).toMatchObject({ state: "held", yours: true,
+        held: { gate: { before: "phase", phase: "record" }, by: "the studio", since: expect.any(String), until: "2026-11-29T10:15:00.000Z" } }));
+      socket.send(JSON.stringify({ v: 1, type: "release" }));
+      await vi.waitFor(() => expect(last()).toMatchObject({ state: "queued" }));
+      expect(last()).not.toHaveProperty("yours");
+      expect(commands).toEqual(["hold the studio", "release the studio"]);
+      socket.close();
+      await vi.waitFor(() => expect(away).toBe(0));
+    } finally { journal.close(); control.close(); lock.release(); await studio.close(); }
   });
 
   it("says when a cancel can't reach the run's process", async () => {

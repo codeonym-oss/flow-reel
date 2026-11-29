@@ -58,3 +58,15 @@ it("prints the journal's entries with the run they belong to", () => {
   jsonView("shop/12", (more) => { text += more; }).show(at({ type: "phase-started", phase: "record" }));
   expect(JSON.parse(text)).toEqual({ run: "shop/12", v: 1, at: "2026-11-25T10:00:00.000Z", type: "phase-started", phase: "record" });
 });
+
+it("says who holds a run, where, since when and until when (GH-221)", () => {
+  let text = "";
+  const view = plainView((more) => { text += more; });
+  const clock = (seconds: number) => new Date(START + seconds * 1000).toTimeString().slice(0, 5);
+  const until = new Date(START + 900_000).toISOString();
+  ([[{ type: "hold", by: "the studio" }, 0], [{ type: "held", gate: { before: "step", step: 2 }, until }, 60],
+    [{ type: "away", until }, 120], [{ type: "release" }, 180]] as const).forEach(([event, seconds]) => view.show(at(event as RunEvent, seconds)));
+  expect(text.split("\n")).toEqual(["flow-reel: the studio asked to hold it at its next gate",
+    `flow-reel: held before step 3 since ${clock(60)}, until ${clock(900)} at most`,
+    `flow-reel: its controlling client is gone: it stops at ${clock(900)} unless someone lets it go on`, "flow-reel: let go on", ""]);
+});

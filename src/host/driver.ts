@@ -29,6 +29,8 @@ export interface Work {
 export interface Driver {
   /** Passes a client's request on to the run; throws when the run can't take it. */
   control(event: Control): void;
+  /** Its controlling client is gone: a held run waits `limits.away` more at most, and a hold not reached yet is let go. */
+  away(): void;
   /** The state the run ended in. */
   ended: Promise<RunState>;
 }
@@ -42,6 +44,15 @@ export function drive(run: Run, work: Work): Driver {
   const cancelled = new AbortController();
   const { limits } = run.request;
   let wake = () => {};
+  // A held run waits for a person until its time runs out, then is stopped (GH-221 decision 002).
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+  const waitFor = (until: string) => {
+    clearTimeout(waiting);
+    waiting = setTimeout(() => {
+      if (journal.state.state === "held") { append({ type: "stopped", reason: "nobody came" }); wake(); }
+    }, Math.max(0, Date.parse(until) - Date.now()));
+  };
+  const minutesFromNow = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
   // Only a compose publishes a reel; another kind ends with none.
   let reel: Published | undefined = run.request.kind ? undefined : { reel: run.request.reel };
   const append = (event: RunEvent) => {
@@ -85,20 +96,34 @@ export function drive(run: Run, work: Work): Driver {
         const next = todo(journal.state);
         switch (next.do) {
           case "phase": await runPhase(next.phase); break;
-          case "hold": append({ type: "held", gate: next.gate }); break;
+          case "hold": {
+            const until = minutesFromNow(limits.held);
+            append({ type: "held", gate: next.gate, until });
+            waitFor(until);
+            break;
+          }
           case "cancel": append({ type: "cancelled" }); break;
           case "finish": append({ type: "done", ...reel }); break;
           case "wait": await new Promise<void>((resolve) => { wake = resolve; }); break;
         }
       }
       return journal.state;
-    } finally { journal.close(); }
+    } finally { clearTimeout(waiting); journal.close(); }
   }
 
   return {
     control(event) {
       append(event);
+      if (event.type === "step" || event.type === "release") clearTimeout(waiting);
       if (event.type === "cancel") cancelled.abort(new Error("the run was cancelled"));
+      wake();
+    },
+    away() {
+      const { state, held, holding } = journal.state;
+      if (state === "held" && held) {
+        const until = minutesFromNow(limits.away);
+        if (until < held.until) { append({ type: "away", until }); waitFor(until); }
+      } else if (holding) append({ type: "release" });
       wake();
     },
     ended: toTheEnd(),

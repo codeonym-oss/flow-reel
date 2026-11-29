@@ -19,8 +19,12 @@ export type ServerMessage = { v: typeof STUDIO_API_VERSION } & (
   | { type: "entries"; entries: RunEntry[] }
   | { type: "problem"; error: string });
 
-/** What the web app sends on a WebSocket, as text: `cancel` on a run's socket (GH-137 decision 002). */
-export type ClientMessage = { v: typeof STUDIO_API_VERSION; type: "ping" | "cancel" };
+/** What the web app sends on a WebSocket, as text: on a run's socket, `cancel` (GH-137 decision 002), and `hold`,
+ * `step` and `release`, which the tab's own control connection carries (GH-221 decision 001). */
+export type ClientMessage = { v: typeof STUDIO_API_VERSION; type: "ping" | "cancel" | "hold" | "step" | "release" };
+
+/** Where a run is held: before a phase, or before a step (0-based) while it records. */
+export type HeldGate = { before: "phase"; phase: string } | { before: "step"; step: number };
 
 /** A line of a run's journal: what happened, and when. */
 export interface RunEntry { at: string; type: string; phase?: string; [key: string]: unknown }
@@ -41,6 +45,12 @@ export interface LiveRun {
   finished: string[];
   waiting?: { phase: string; behind?: string };
   cancelling: boolean;
+  /** Who asked it to hold at its next gate. */
+  holding?: string;
+  /** Where it is held, who holds it, since when, and until when it waits for a person (GH-221). */
+  held?: { gate: HeldGate; by: string; since: string; until: string };
+  /** This tab holds it, or asked it to hold. */
+  yours?: true;
   /** Why it ended, unless it is done. */
   why?: string;
   /** The reel, once done. */

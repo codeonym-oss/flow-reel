@@ -14,6 +14,8 @@ export interface View {
 
 const DOING: Record<Phase, string> = { record: "recording", voice: "voicing", plan: "planning", render: "rendering", publish: "publishing", check: "checking", gif: "making the GIF" };
 
+const clock = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
+
 /** What an entry says to a person, or undefined when it says nothing. */
 export function lineFor(entry: Entry): string | undefined {
   switch (entry.type) {
@@ -21,6 +23,13 @@ export function lineFor(entry: Entry): string | undefined {
     case "phase-started": return DOING[entry.phase];
     case "phase-finished": return entry.reused ? `${DOING[entry.phase]}: already done` : undefined;
     case "progress": return lineForProgress(entry.what as PhaseProgress);
+    // Who holds a run and since when (story GH-110's rules); the line's time is the entry's.
+    case "hold": return `${entry.by} asked to hold it at its next gate`;
+    case "held": return `held ${entry.gate.before === "phase" ? `before ${DOING[entry.gate.phase]}` : `before step ${entry.gate.step + 1}`} since ${clock(entry.at)}, `
+      + `until ${clock(entry.until)} at most`;
+    case "away": return `its controlling client is gone: it stops at ${clock(entry.until)} unless someone lets it go on`;
+    case "step": return "let go on to its next gate";
+    case "release": return "let go on";
     default: return undefined;
   }
 }

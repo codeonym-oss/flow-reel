@@ -35,7 +35,7 @@ describe("flow-reel.json", () => {
     expect(validateConfig({ ...config, checks: { every: "week", at: "23:59" } })).toEqual([]);
     expect(validateConfig({ ...config, checks: { every: "hourly", at: "2:00", on: 1 } })).toEqual(['checks: unknown key "on"; it takes every, at',
       "checks.every must be night, week, never", "checks.at must be a time as HH:MM, 00:00 to 23:59"]);
-    expect(validateConfig({ ...config, limits: { record: 0, voice: "5", render: 2000, plan: 1 } })).toEqual(['limits: unknown key "plan"; it takes record, voice, render',
+    expect(validateConfig({ ...config, limits: { record: 0, voice: "5", render: 2000, plan: 1 } })).toEqual(['limits: unknown key "plan"; it takes record, voice, render, held, away',
       ...["record", "voice", "render"].map((phase) => `limits.${phase} must be a number of minutes, more than 0 and at most 1440`)]);
     expect(validateConfig({ ...config, integration: 1, voice: { speaker: 2 } })).toEqual(["integration must be a string", "voice.speaker must be a string"]);
     expect(validateConfig({ ...config, workspace: { id: "x", slug: "My Shop", title: " ", owner: "me" } })).toEqual([

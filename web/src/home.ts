@@ -9,13 +9,14 @@ export const CLEAN_BYTES = 1024 ** 3;
 const DAY = 86_400_000;
 
 export type Need =
+  | { kind: "held"; run: RunView }
   | { kind: "failed"; item: ReelItem; run: RunView }
   | { kind: "stopped"; run: RunView }
   | { kind: "changed"; item: ReelItem }
   | { kind: "app"; item: ReelItem; run: RunView }
   | { kind: "clean"; workspace: WorkspaceView };
 
-/** Most urgent first: failed runs, runs that stopped and can go on, changed scripts, apps that changed, then projects to clean. */
+/** Most urgent first: held runs, which wait for a person (GH-221), failed runs, runs that stopped and can go on, changed scripts, apps that changed, then projects to clean. */
 export function needs(reels: ScriptsView[], runs: RunView[], workspaces: WorkspaceView[]): Need[] {
   const { needYou } = groupReels(reels);
   const failed = needYou.flatMap((item): Need[] => typeof item.why === "object" && "failed" in item.why ? [{ kind: "failed", item, run: item.script.runs[0]! }] : []);
@@ -27,7 +28,8 @@ export function needs(reels: ScriptsView[], runs: RunView[], workspaces: Workspa
   const changed = needYou.flatMap((item): Need[] => item.why === "changed" ? [{ kind: "changed", item }] : []);
   const app = needYou.flatMap((item): Need[] => typeof item.why === "object" && "app" in item.why ? [{ kind: "app", item, run: item.why.check }] : []);
   const clean = workspaces.filter(({ bytes, missing }) => !missing && bytes >= CLEAN_BYTES).map((workspace): Need => ({ kind: "clean", workspace }));
-  return [...failed, ...stopped, ...changed, ...app, ...clean];
+  const held = runs.filter((run) => run.state === "held").map((run): Need => ({ kind: "held", run }));
+  return [...held, ...failed, ...stopped, ...changed, ...app, ...clean];
 }
 
 export interface Happening { run: RunView; what: "started" | "ended"; at: string; fresh: boolean }
