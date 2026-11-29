@@ -1,8 +1,8 @@
 ---
-status: open
+status: done
 from: person
 found-while: GH-110
-resolved-by:
+resolved-by: fix/225-redact-text-changes (decision 004)
 ---
 
 # An element whose text changes so that a redacted locator matches it shows until it is covered
