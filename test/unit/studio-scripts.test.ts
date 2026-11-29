@@ -34,6 +34,10 @@ async function setUp(text = "a") {
   return { data, root };
 }
 
+/** How long a save may take to be seen: fs.watch can miss it on macOS, and then the check every second finds it, 300 ms
+ * after (src/studio/on-save.ts). */
+const SAVED = 5000;
+
 describe("the Scripts screen's data", () => {
   it("counts what each script's last reel holds", async () => {
     const { data, root } = await setUp();
@@ -124,7 +128,7 @@ describe("run again on save", () => {
       await sleep(700);
       expect(started).toEqual([]);
       writeFileSync(file, "b");
-      await vi.waitFor(() => expect(started).toEqual([file]));
+      await vi.waitFor(() => expect(started).toEqual([file]), { timeout: SAVED });
       going = true;
       for (const text of ["c", "d", "e"]) { writeFileSync(file, text); await sleep(400); }
       await sleep(1200);
@@ -145,7 +149,7 @@ describe("run again on save", () => {
     try {
       onSave.set(file, true);
       writeFileSync(file, "z");
-      await vi.waitFor(() => expect(onSave.failure(file)).toBe("voice openai needs OPENAI_API_KEY"));
+      await vi.waitFor(() => expect(onSave.failure(file)).toBe("voice openai needs OPENAI_API_KEY"), { timeout: SAVED });
     } finally { onSave.close(); }
   });
 });
