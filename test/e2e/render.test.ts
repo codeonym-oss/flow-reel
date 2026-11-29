@@ -3,7 +3,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { beforeAll, expect, it } from "vitest";
 import { planTimeline } from "../../src/composer/timeline.ts";
-import { renderTimeline } from "../../src/composer/media/render.ts";
+import { measureLoudness, renderTimeline } from "../../src/composer/media/render.ts";
 import { videoFrames } from "../../src/composer/media/recording.ts";
 import { THEMES } from "../../src/composer/cards/brand.ts";
 import { renderCardsInImage } from "./image.ts";
@@ -106,7 +106,7 @@ it("clears generated voice intermediates when a voiced demo is rerendered with b
   expect(existsSync(out.voice + ".bus.wav")).toBe(false);
 });
 
-it("keeps the full voice duration when normalization falls back to dynamic mode", () => {
+it("lands a voice whose peaks stand high above it on the loudness target, at its full duration (GH-241)", () => {
   media(["-f", "lavfi", "-i", "aevalsrc=0.002*sin(2*PI*440*t)+if(lt(mod(t\\,0.2)\\,0.0001)\\,0.9\\,0):s=24000:d=1",
     "-c:a", "pcm_s16le", join(dir, "transient.wav")]);
   const timeline = planTimeline([
@@ -116,9 +116,12 @@ it("keeps the full voice duration when normalization falls back to dynamic mode"
       audio: { file: "two.wav", durationMs: 600, sha256: "b".repeat(64) } },
   ], { fps: 30, frames: 180, cutMs: 500 });
   const out = { ...options("dynamic"), capture: join(dir, "audio-capture.mp4") };
-  // This deliberately extreme crest factor misses the loudness target and is rejected. Even on
-  // that path the normalized bus must retain its full duration and late clip, without sample-rate truncation.
-  expect(() => renderTimeline({ ...out, timeline })).toThrow(/loudness target/);
+  // Its peaks stand 23 dB above its loudness: a linear gain to -16 LUFS needs limiting, and the bus keeps its full
+  // duration and late clip, without sample-rate truncation.
+  renderTimeline({ ...out, timeline });
+  const delivered = measureLoudness(out.video);
+  expect(Math.abs(Number(delivered.input_i) + 16)).toBeLessThan(0.3);
+  expect(Number(delivered.input_tp)).toBeLessThan(-1.4);
   const { streams: [audio] } = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", out.voice], { encoding: "utf8" }));
   expect(Number(audio.duration)).toBe(5.5);
   const late = execFileSync("ffmpeg", ["-v", "error", "-ss", "3.1", "-i", out.voice, "-t", "0.1", "-ac", "1", "-f", "f32le", "-"]);

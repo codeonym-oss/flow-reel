@@ -61,13 +61,19 @@ function assembleVoice(voice: string, audioDir: string, timeline: Timeline): boo
   return true;
 }
 
+// A linear gain to -16 LUFS. Where it would lift peaks over the ceiling, a limiter, run at 192 kHz to catch the
+// peaks between samples, holds them at -2.5 dBFS; that moves the loudness a little, so the gain is corrected until
+// the result lands (GH-241). The decoded delivery is measured again after encoding.
 function normalizeAudio(bus: string, voice: string, samples: number): void {
-  const m = measureLoudness(bus);
-  // A 0.5 dB pre-encode margin leaves room for AAC true-peak overshoot. Verify the decoded result below.
-  const filter = `loudnorm=I=-16:LRA=11:TP=-2:measured_I=${m.input_i}:measured_TP=${m.input_tp}` +
-    `:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`;
-  ffmpeg(["-v", "error", "-i", bus, "-af", `${filter},aresample=48000,apad=whole_len=${samples},atrim=end_sample=${samples}`,
-    "-ar", "48000", "-ac", "2", "-c:a", "pcm_s24le", voice]);
+  let gain = -16 - Number(measureLoudness(bus).input_i);
+  for (let pass = 1; ; pass++) {
+    ffmpeg(["-v", "error", "-i", bus, "-af", `volume=${gain.toFixed(2)}dB,aresample=192000,` +
+      `alimiter=limit=0.75:level=false:attack=1:release=50,aresample=48000,apad=whole_len=${samples},atrim=end_sample=${samples}`,
+      "-ar", "48000", "-ac", "2", "-c:a", "pcm_s24le", voice]);
+    const off = -16 - Number(measureLoudness(voice).input_i);
+    if (Math.abs(off) <= 0.1 || pass === 4) return;
+    gain += off;
+  }
 }
 
 /**
