@@ -5,8 +5,8 @@ It updates `package.json`, `package-lock.json`, `CHANGELOG.md` and the release m
 the GitHub release. The initial version is explicitly **0.1.0**; subsequent feature releases advance the minor
 version, fixes advance the patch, and breaking changes before 1.0 advance the minor version.
 
-Every release rebuilds and publishes, for each architecture, a ~7 GB full image and a ~2.6 GB cloud image, and an npm
-version, so only changes that reach the published package or an image may use `feat:`/`fix:`. Workflow,
+Every release rebuilds and publishes, for each architecture, the ~2.6 GB composer image, the ~4.4 GB voice server
+image, and an npm version, so only changes that reach the published package or an image may use `feat:`/`fix:`. Workflow,
 release-script, test and planning changes use `ci:`, `test:`, `docs:` or `chore:`. To drop a mis-typed merged commit from a pending release PR, edit that merged PR's body to add
 a `BEGIN_COMMIT_OVERRIDE` … `END_COMMIT_OVERRIDE` block with the corrected message and rerun release-please.
 
@@ -14,10 +14,12 @@ The release-please workflow calls `publish.yml` directly. Releases/tags created 
 another workflow. Publication runs in this order:
 
 1. Build, install/check and retain one npm tarball for the release commit.
-2. Build the full and cloud images from that tarball on native amd64 and arm64 runners; push by digest, then pull and
-   run the existing media suite on the exact digests, each test on the image it names, including a narrated recording pair and fresh offline synthesis.
-3. Assemble the exact multi-architecture images, `X.Y.Z` and `X.Y.Z-cloud`, from verified digests. All four candidates
-   must be verified, and existing tags must match, before either tag is created.
+2. Build the composer and voice server images from that tarball on native amd64 and arm64 runners; push by digest,
+   then pull and run the existing media suite on the exact digests, including a narrated recording pair and fresh
+   servers' synthesis.
+3. Assemble the exact multi-architecture images, `ghcr.io/codeonym-oss/flow-reel:X.Y.Z` and
+   `ghcr.io/codeonym-oss/flow-reel-voice:X.Y.Z`, from verified digests. All four candidates must be verified, and
+   existing tags must match, before either tag is created.
 4. Check anonymous pulls and run the packed CLI with each image from clean consumers on both architectures.
 5. Publish the retained tarball to npm using OIDC, then run `npx flow-reel@X.Y.Z compose demo.ts` on both architectures.
 
@@ -40,12 +42,13 @@ CI. Without it, release-please falls back to `GITHUB_TOKEN`, which cannot trigge
 CI against the release PR branch and inspect the exact head before merging; do not bypass protections just because
 the PR was generated. No npm publishing token is required.
 
-### Public GHCR image
+### Public GHCR images
 
 The workflow uses `GITHUB_TOKEN` with `packages: write`. OCI source/version/revision labels associate images with
 this repository. The first push can create a private package even for a public repo. After that push, open
 [the organization's packages](https://github.com/orgs/codeonym-oss/packages), select `flow-reel`, and set its
-visibility to **Public** in package settings. Ensure this repository has Actions access to the package.
+visibility to **Public** in package settings. Do the same for `flow-reel-voice` after its first push, the first
+release with the voice server. Ensure this repository has Actions access to both packages.
 
 The anonymous consumer jobs deliberately use an empty Docker configuration. An authenticated pull alone does not
 prove public availability. If visibility setup interrupts the first run, resume using its retained artifacts.
@@ -148,7 +151,7 @@ gh run list -R codeonym-oss/flow-reel --workflow release-please.yml
 gh run view RUN_ID -R codeonym-oss/flow-reel
 gh run download RUN_ID -R codeonym-oss/flow-reel -n release-package -D ./release-package
 docker buildx imagetools inspect ghcr.io/codeonym-oss/flow-reel:X.Y.Z
-docker buildx imagetools inspect ghcr.io/codeonym-oss/flow-reel:X.Y.Z-cloud
+docker buildx imagetools inspect ghcr.io/codeonym-oss/flow-reel-voice:X.Y.Z
 npm view flow-reel@X.Y.Z dist.integrity dist.attestations
 ```
 
@@ -162,19 +165,19 @@ npm run pack:check
 npm run test:e2e
 # Test already built images without rebuilding. With either variable set, a missing one is an error, never a build:
 FLOW_REEL_TEST_IMAGE=ghcr.io/codeonym-oss/flow-reel:X.Y.Z \
-  FLOW_REEL_TEST_IMAGE_CLOUD=ghcr.io/codeonym-oss/flow-reel:X.Y.Z-cloud npm run test:e2e
+  FLOW_REEL_TEST_IMAGE_VOICE=ghcr.io/codeonym-oss/flow-reel-voice:X.Y.Z npm run test:e2e
 # Registry candidate mode pulls the supplied digests and fails instead of building on error:
-FLOW_REEL_TEST_IMAGE=ghcr.io/codeonym-oss/flow-reel@sha256:FULL_DIGEST \
-  FLOW_REEL_TEST_IMAGE_CLOUD=ghcr.io/codeonym-oss/flow-reel@sha256:CLOUD_DIGEST npm run test:e2e
+FLOW_REEL_TEST_IMAGE=ghcr.io/codeonym-oss/flow-reel@sha256:COMPOSER_DIGEST \
+  FLOW_REEL_TEST_IMAGE_VOICE=ghcr.io/codeonym-oss/flow-reel-voice@sha256:VOICE_DIGEST npm run test:e2e
 ```
 
 `release/package.json` records tarball version, source commit, SHA-256 and npm integrity. Generated release files
 are ignored. A local package artifact made from an uncommitted tree is development evidence; only the tagged
-workflow artifact is a release candidate. The package contains runtime code, the Dockerfile, TTS scripts/manifests
+workflow artifact is a release candidate. The package contains runtime code, both Dockerfiles, the voice server's scripts and manifests
 and selected SFX, without model weights or the planning audition library.
 
-Expect roughly 7 GB unpacked for the full image and 2.6 GB for the cloud one, which shares its base layers, plus build/cache disk usage and about 2.5 GB of model downloads on a cold
-build. Jobs print architecture, image size and disk usage. Per-architecture reproducibility is checked using the
+Expect roughly 2.6 GB unpacked for the composer image and 4.4 GB for the voice server image, plus build/cache disk
+usage and about 2.5 GB of model downloads on a cold build. Jobs print architecture, image size and disk usage. Per-architecture reproducibility is checked using the
 same image on the same architecture; cross-architecture CPU floating-point behavior must be assessed separately,
 and this workflow does not claim byte-identical speech across architectures.
 

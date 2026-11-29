@@ -5,7 +5,7 @@ import { type RunState } from "../run/machine.ts";
 import type { OtherKind } from "../run/phases.ts";
 import { type Workspace, findScript, findWorkspace, reelFolder } from "../workspace/workspace.ts";
 import { localSlug, rememberWorkspace } from "./data.ts";
-import { detectEngine, ensureImage, packageVersion, targetFor } from "./engine.ts";
+import { detectEngine, ensureImage, packageVersion } from "./engine.ts";
 import { whatNext } from "./resume.ts";
 import { type Run, type StartedFrom, createRun, scriptsHash } from "./run-folder.ts";
 import { startProcess } from "./start.ts";
@@ -36,7 +36,7 @@ export async function startCompose(data: string, { path, out, sound = true, flag
   const credentials = kind ? [] : credentialsFor(settings, env);
   const version = packageVersion();
   const engine = detectEngine();
-  const image = await ensureImage(engine, version, targetFor(settings.voice.adapter), say);
+  const image = await ensureImage(engine, version, "composer", say);
   const run = await createRun(data, { workspace, script, settings, sound, reel: reelFolder(workspace, script, out), credentials, flowReel: version, from, ...(kind ? { kind } : {}) });
   await startProcess(run, { engine, image });
   return { id: `${localSlug(known)}/${run.number}`, run, workspace, settings };
@@ -57,7 +57,7 @@ export async function resumeRun(id: string, run: Run, state: RunState, { env = p
   if (missing) throw new Error(`voice ${request.settings.voice.adapter} needs ${missing}: set it in the environment and resume again`);
   if (await changedSince(run)) say(`the scripts have changed since ${id} started: it goes on with the ones it started with`);
   const engine = detectEngine();
-  const image = await ensureImage(engine, packageVersion(), targetFor(request.settings.voice.adapter), say);
+  const image = await ensureImage(engine, packageVersion(), "composer", say);
   await startProcess(run, { engine, image });
 }
 

@@ -6,7 +6,8 @@ import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
 
 
-const DIGITS: Record<string, string> = { "amd64-cloud": "1", "arm64-cloud": "2", "amd64-full": "3", "arm64-full": "4" };
+const DIGITS: Record<string, string> = { "amd64-composer": "1", "arm64-composer": "2", "amd64-voice": "3", "arm64-voice": "4" };
+const REPOSITORY = { composer: "flow-reel", voice: "flow-reel-voice" } as const;
 
 /** A release folder with four verified candidates, and a fake registry: one file per tag or digest that exists. */
 function fixture() {
@@ -24,26 +25,26 @@ function fixture() {
     sha256: createHash("sha256").update(bytes).digest("hex") });
   const candidate = (arch: string, image: string) => ({ arch, image, version: "0.1.0", commit, integrity, verified: true,
     digest: `sha256:${DIGITS[`${arch}-${image}`].repeat(64)}` });
-  for (const image of ["cloud", "full"]) for (const arch of ["amd64", "arm64"]) write(`release/${arch}-${image}.json`, candidate(arch, image));
+  for (const image of ["composer", "voice"]) for (const arch of ["amd64", "arm64"]) write(`release/${arch}-${image}.json`, candidate(arch, image));
   const index = (image: string) => ({ manifests: ["amd64", "arm64"].map((arch) =>
     ({ digest: candidate(arch, image).digest, platform: { os: "linux", architecture: arch } })) });
-  const digest = { full: `sha256:${"f".repeat(64)}`, cloud: `sha256:${"e".repeat(64)}` };
-  // What `imagetools create` would put in the registry, and what each tag's descriptor says.
-  for (const [image, suffix] of [["full", ""], ["cloud", "-cloud"]] as const) {
-    write(`created-0.1.0${suffix}`, index(image));
-    write(`descriptor-0.1.0${suffix}`, { digest: digest[image] });
-    write(`registry/${digest[image]}`, index(image));
+  const digest = { composer: `sha256:${"f".repeat(64)}`, voice: `sha256:${"e".repeat(64)}` };
+  // What `imagetools create` would put in the registry, and what each tag's descriptor says, by the reference's last part.
+  for (const image of ["composer", "voice"] as const) {
+    write(`created-${REPOSITORY[image]}:0.1.0`, index(image));
+    write(`descriptor-${REPOSITORY[image]}:0.1.0`, { digest: digest[image] });
+    write(`registry/${REPOSITORY[image]}@${digest[image]}`, index(image));
   }
   writeFileSync(join(dir, "git"), `#!/bin/sh\necho ${commit}\n`, { mode: 0o755 });
   writeFileSync(join(dir, "docker"), `#!/bin/sh
 printf '%s\\n' "$*" >> commands
 case "$3" in
-  inspect) ref=\${4##*flow-reel[:@]}
+  inspect) ref=\${4##*/}
     case "$*" in
       *--raw) cat "registry/$ref" 2>/dev/null || { echo "manifest unknown" >&2; exit 1; };;
       *) cat "descriptor-$ref";;
     esac;;
-  create) ref=\${5##*flow-reel:}; cp "created-$ref" "registry/$ref";;
+  create) ref=\${5##*/}; cp "created-$ref" "registry/$ref";;
   *) exit 90;;
 esac
 `, { mode: 0o755 });
@@ -59,9 +60,9 @@ it("creates both tags from the verified digests, and retains each immutable regi
   const result = cli("publish-image");
   expect(result.stderr).toBe("");
   expect(result.status).toBe(0);
-  expect(created()).toEqual(["cloud", "full"].map((image) => `imagetools create -t ghcr.io/codeonym-oss/flow-reel:0.1.0${image === "cloud" ? "-cloud" : ""}`));
-  for (const [image, suffix] of [["full", ""], ["cloud", "-cloud"]] as const) {
-    expect(JSON.parse(readFileSync(join(dir, `release/image${suffix}.json`), "utf8")).image).toBe(`ghcr.io/codeonym-oss/flow-reel@${digest[image]}`);
+  expect(created()).toEqual(["composer", "voice"].map((image) => `imagetools create -t ghcr.io/codeonym-oss/${REPOSITORY[image as "voice"]}:0.1.0`));
+  for (const image of ["composer", "voice"] as const) {
+    expect(JSON.parse(readFileSync(join(dir, `release/image-${image}.json`), "utf8")).image).toBe(`ghcr.io/codeonym-oss/${REPOSITORY[image]}@${digest[image]}`);
   }
   // A second run, such as a recovery, finds both tags and creates nothing.
   expect(cli("publish-image").status).toBe(0);
@@ -70,13 +71,13 @@ it("creates both tags from the verified digests, and retains each immutable regi
 
 it("creates only the missing tag when a run stopped between the two", () => {
   const { write, index, cli, created } = fixture();
-  write("registry/0.1.0-cloud", index("cloud"));
+  write("registry/flow-reel:0.1.0", index("composer"));
   expect(cli("publish-image").status).toBe(0);
-  expect(created()).toEqual(["imagetools create -t ghcr.io/codeonym-oss/flow-reel:0.1.0"]);
+  expect(created()).toEqual(["imagetools create -t ghcr.io/codeonym-oss/flow-reel-voice:0.1.0"]);
 });
 
-it.each(["cloud", "full"])("creates neither tag when a %s candidate is missing, unverified or for another image", (image) => {
-  for (const bad of [undefined, { verified: false }, { commit: "d".repeat(40) }, { image: image === "cloud" ? "full" : "cloud" }]) {
+it.each(["composer", "voice"])("creates neither tag when a %s candidate is missing, unverified or for another image", (image) => {
+  for (const bad of [undefined, { verified: false }, { commit: "d".repeat(40) }, { image: image === "composer" ? "voice" : "composer" }]) {
     const { dir, write, candidate, cli, created } = fixture();
     if (bad) write(`release/arm64-${image}.json`, { ...candidate("arm64", image), ...bad });
     else rmSync(join(dir, `release/arm64-${image}.json`));
@@ -85,18 +86,18 @@ it.each(["cloud", "full"])("creates neither tag when a %s candidate is missing, 
   }
 });
 
-it.each([["cloud", "-cloud"], ["full", ""]])("refuses to overwrite a conflicting %s tag, and creates neither", (image, suffix) => {
+it.each(["composer", "voice"] as const)("refuses to overwrite a conflicting %s tag, and creates neither", (image) => {
   const { write, index, digest, cli, created } = fixture();
   const { manifests } = index(image);
-  write(`registry/0.1.0${suffix}`, { manifests: [manifests[0], { ...manifests[1], digest: digest.full }] });
+  write(`registry/${REPOSITORY[image]}:0.1.0`, { manifests: [manifests[0], { ...manifests[1], digest: digest.composer }] });
   expect(cli("publish-image").status).toBe(1);
   expect(created()).toEqual([]);
 });
 
 it("reuses a candidate only for its own architecture and image", () => {
   const { write, candidate, cli } = fixture();
-  expect(cli("reuse", "arm64", "cloud").stdout.trim()).toBe(candidate("arm64", "cloud").digest);
-  write("release/arm64-cloud.json", candidate("arm64", "full"));
-  expect(cli("reuse", "arm64", "cloud").status).toBe(1);
+  expect(cli("reuse", "arm64", "voice").stdout.trim()).toBe(candidate("arm64", "voice").digest);
+  write("release/arm64-voice.json", candidate("arm64", "composer"));
+  expect(cli("reuse", "arm64", "voice").status).toBe(1);
   expect(cli("reuse", "arm64", "other").status).toBe(1);
 });

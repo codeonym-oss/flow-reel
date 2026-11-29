@@ -12,6 +12,7 @@ import { resume } from "./resume.ts";
 import { clean, runs } from "./runs.ts";
 import { studio } from "./studio.ts";
 import { verify } from "./verify.ts";
+import { voice } from "./voice.ts";
 import { wait, watch } from "./watch.ts";
 
-export const COMMANDS: Readonly<Record<string, Command>> = { init, compose, check, runs, watch, wait, logs, cancel, resume, clean, notes, export: exportReel, studio, verify, compare };
+export const COMMANDS: Readonly<Record<string, Command>> = { init, compose, check, runs, watch, wait, logs, cancel, resume, clean, notes, export: exportReel, studio, voice, verify, compare };

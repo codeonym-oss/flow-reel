@@ -102,9 +102,13 @@ _Avoid:_ palette, colour scheme.
 ## What compiles it
 
 **Composer**
-The container image that compiles a script into a reel. The verb is **compose**. It comes as the **full image**, which
-has the local voice, and the smaller **cloud image**, for a cloud voice; the voice picks which one composes.
-_Avoid:_ runner, recorder.
+The container image that compiles a script into a reel. The verb is **compose**. One image composes with every voice.
+_Avoid:_ runner, recorder, full image, cloud image.
+
+**Voice server**
+The local voice's own container image, which keeps its model loaded and answers the speech API on 127.0.0.1. A run
+that needs it starts it, and it stops after 30 minutes without a request.
+_Avoid:_ TTS worker, voice image.
 
 **Run**
 One compose, check or gif of one script, from start to end: its request, its copy of the scripts folder, its phases' results and its

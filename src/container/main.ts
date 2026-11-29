@@ -9,20 +9,17 @@ import { record } from "../composer/phases/record.ts";
 import { render } from "../composer/phases/render.ts";
 import { makeGif } from "../composer/media/gif.ts";
 import { voice } from "../composer/phases/voice.ts";
-import type { Integration, Voice } from "../composer/ports.ts";
+import type { Integration } from "../composer/ports.ts";
 import { readJson } from "../composer/schema/read.ts";
 import { type CueSheet, validateCues } from "../composer/schema/cues.ts";
 import { CAPTURE_FILE, CUES_FILE, PLAN_FILE } from "../composer/schema/files.ts";
 import { type Plan, validatePlan } from "../composer/schema/plan.ts";
-import { KNOWN, type VoiceSettings, cloudName } from "../settings.ts";
+import { spokenVoice } from "../composer/media/spoken.ts";
+import { voiceName } from "../settings.ts";
 import { type ContainerInput, type ContainerMessage, type ContainerRequest, MOUNTS, lineReader } from "./protocol.ts";
 
 const INTEGRATIONS: Record<string, Integration> = { playwright };
 
-// A cloud voice was asked by the run's process, which saved its answers (GH-112 decision 001).
-const voiceFor = async (settings: VoiceSettings): Promise<Voice> => KNOWN.voices[settings.adapter].cloud
-  ? (await import("../composer/media/spoken.ts")).spokenVoice(cloudName(settings), MOUNTS.spoken)
-  : (await import("../adapters/qwen/voice.ts")).qwenVoice(settings);
 
 // The messages are this program's alone: whatever else writes to the output, such as a script's console.log, goes to
 // the log.
@@ -42,7 +39,8 @@ async function run(request: ContainerRequest): Promise<void> {
         INTEGRATIONS[request.integration], report);
     case "voice":
       return voice({ cues: readJson<CueSheet>(join(MOUNTS.record, CUES_FILE), validateCues), previous: MOUNTS.previous, out: MOUNTS.out },
-        await voiceFor(request.voice), report);
+        // The run's process asked the voice, and saved its answers (GH-112 decision 001).
+        spokenVoice(voiceName(request.voice), MOUNTS.spoken), report);
     case "render":
       return render({ plan: readJson<Plan>(join(MOUNTS.plan, PLAN_FILE), validatePlan), capture: join(MOUNTS.record, CAPTURE_FILE),
         audioRoot: MOUNTS.voice, scriptsDir: MOUNTS.scripts, brand: request.brand, out: MOUNTS.out }, chromiumPainter, report);

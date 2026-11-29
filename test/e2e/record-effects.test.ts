@@ -17,7 +17,7 @@ let port: number;
 
 beforeAll(async () => {
   mkdirSync(OUT, { recursive: true });
-  prepareImage("cloud");
+  prepareImage("composer");
   app = await startFixtureApp();
   port = app.port;
 }, 900_000);

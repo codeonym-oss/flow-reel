@@ -4,7 +4,7 @@
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
-import { type CloudOptions, type SpeechJob, cloudVoice } from "../../src/host/cloud-voice.ts";
+import { type ClientOptions, type SpeechJob, voiceClient } from "../../src/host/voice-client.ts";
 import type { SpokenAudio } from "../../src/composer/schema/spoken.ts";
 import { resolveSettings } from "../../src/settings.ts";
 
@@ -46,12 +46,12 @@ afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 afterEach(() => { seen = []; });
 
 /** The settings for `adapter` pointed at the local server, with the key in the environment. */
-const voiceFor = (adapter: string, extra: Record<string, string> = {}, options: CloudOptions = {}) => {
+const voiceFor = (adapter: string, extra: Record<string, string> = {}, options: ClientOptions = {}) => {
   const { voice } = resolveSettings({ voice: { adapter, baseUrl: base, ...extra } });
-  return cloudVoice(voice, { env: { [voice.apiKeyEnv ?? "NONE"]: KEY }, backoffMs: 1, ...options });
+  return voiceClient(voice, { env: { [voice.apiKeyEnv ?? "NONE"]: KEY }, backoffMs: 1, ...options });
 };
 /** What each comment's answer was, by step. */
-async function speak(voice: ReturnType<typeof cloudVoice>, jobs: SpeechJob[]): Promise<Map<number, SpokenAudio>> {
+async function speak(voice: ReturnType<typeof voiceClient>, jobs: SpeechJob[]): Promise<Map<number, SpokenAudio>> {
   const answers = new Map<number, SpokenAudio>();
   await voice.speak(jobs, (job, audio) => answers.set(job.index, audio));
   return answers;
@@ -105,7 +105,7 @@ it("passes a language only to providers that take one", async () => {
 it("sends no key to an OpenAI-compatible server that needs none", async () => {
   answer = (_, res) => res.end(wav(200));
   const { voice } = resolveSettings({ voice: { adapter: "openai-compatible", baseUrl: `${base}/`, model: "kokoro" } });
-  await speak(cloudVoice(voice, { env: {} }), hi());
+  await speak(voiceClient(voice, { env: {} }), hi());
   expect(seen[0].url).toBe("/v1/audio/speech");
   expect(seen[0].headers.authorization).toBeUndefined();
 });

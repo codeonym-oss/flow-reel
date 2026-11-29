@@ -16,7 +16,8 @@ const script = join(OUT, "reels/saved-views.reel.ts");
 let server: Server;
 
 beforeAll(async () => {
-  prepareImage("full");
+  prepareImage("composer");
+  prepareImage("voice");
   makeProject(OUT, {});
   mkdirSync(join(OUT, "reels"), { recursive: true });
   cpSync(join(example, "reels/saved-views.reel.ts"), script);

@@ -6,7 +6,7 @@ from urllib.request import urlopen
 
 from huggingface_hub import hf_hub_download
 
-ROOT = Path("/opt/flow-reel/tts-model")
+ROOT = Path("/opt/flow-reel/voice-model")
 manifest = json.loads(Path(__file__).with_name("assets.json").read_text())
 for asset in manifest["files"]:
     path = Path(hf_hub_download(manifest["repository"], asset["file"], revision=manifest["revision"], local_dir=ROOT))

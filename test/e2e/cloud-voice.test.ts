@@ -31,7 +31,7 @@ const wavTone = () => {
 
 beforeAll(async () => {
   mkdirSync(OUT, { recursive: true });
-  prepareImage("cloud");
+  prepareImage("composer");
   server = createServer((req, res) => {
     if (req.method === "POST" && req.url === "/v1/audio/speech") {
       let text = "";

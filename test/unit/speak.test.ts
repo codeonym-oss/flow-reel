@@ -13,10 +13,20 @@ import { resolveSettings } from "../../src/settings.ts";
 
 const KEY = "sk-test-not-a-real-key-0123456789";
 const asked: string[] = [];
+const bodies: Record<string, unknown>[] = [];
+let inFlight = 0;
+let mostInFlight = 0;
 const server = createServer((req, res) => {
   let text = "";
+  inFlight++;
+  mostInFlight = Math.max(mostInFlight, inFlight);
   req.on("data", (chunk) => { text += chunk; });
-  req.on("end", () => { asked.push(JSON.parse(text).input); res.end(Buffer.from(`audio of ${JSON.parse(text).input}`)); });
+  req.on("end", () => setTimeout(() => {
+    inFlight--;
+    bodies.push(JSON.parse(text));
+    asked.push(JSON.parse(text).input);
+    res.end(Buffer.from(`audio of ${JSON.parse(text).input}`));
+  }, 5));
 });
 let base = "";
 beforeAll(async () => {
@@ -26,7 +36,7 @@ beforeAll(async () => {
 afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
 const dirs: string[] = [];
-afterEach(() => { asked.length = 0; dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })); });
+afterEach(() => { asked.length = 0; bodies.length = 0; mostInFlight = 0; dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })); });
 
 const step = (index: number, comment?: string) => ({ index, ...(comment ? { comment } : {}), startMs: index * 1000, actionEndMs: index * 1000 + 500, endMs: index * 1000 + 900 });
 /** A run whose record result has these steps. */
@@ -74,4 +84,21 @@ it("asks nothing for a comment the reel before voiced the same way", async () =>
     steps: [{ ...step(0, "Open the list."), audio: { file: "audio/000.wav", durationMs: 700, sha256: sha256(clip) } }] }));
   await speak(dir, voice(), options);
   expect(asked).toEqual(["Save it."]);
+});
+
+it("asks the local voice at its server, one comment at a time, starting it only when a comment needs it", async () => {
+  const { voice: local } = resolveSettings({ voice: { adapter: "qwen3-tts-0.6b", speaker: "Aiden", language: "french" } });
+  let started = 0;
+  const localServer = async () => { started++; return base; };
+  const dir = run([step(0, "Ouvre la liste."), step(1, "Enregistre."), step(2, "Ferme.")]);
+  await speak(dir, local, { localServer });
+  expect(started).toBe(1);
+  expect(mostInFlight).toBe(1);
+  expect(bodies[0]).toEqual({ model: "qwen3-tts-0.6b", input: "Ouvre la liste.", voice: "Aiden", response_format: "wav",
+    language: "french", seed: 0 });
+  // The transcript names it as 0.7's image did, so the clips of reels composed then are reused.
+  expect(JSON.parse(readFileSync(join(spokenDir(dir), "000.json"), "utf8")).voice)
+    .toEqual({ adapter: "qwen3-tts-0.6b", voice: "Aiden", seed: 0, language: "french" });
+  await speak(dir, local, { localServer });
+  expect(started).toBe(1);
 });
