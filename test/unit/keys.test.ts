@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writ
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import { knownServer } from "../../src/cli/key.ts";
+import { knownServer } from "../../src/host/keys.ts";
 import { type Keychain, checkProtected, listKeys, readKey, removeKey, saveKey, serverOf, voiceKey } from "../../src/host/keys.ts";
 import { resolveSettings } from "../../src/settings.ts";
 

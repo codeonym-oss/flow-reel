@@ -5,7 +5,7 @@
 export const STUDIO_API_VERSION = 1;
 
 /** The screens of the studio, each at its own path. */
-export const SCREENS = ["home", "reels", "runs", "run"] as const;
+export const SCREENS = ["home", "reels", "runs", "run", "settings"] as const;
 export type Screen = typeof SCREENS[number];
 
 /** `GET /api/hello`: the studio answering, and which flow-reel it is. */
@@ -303,3 +303,29 @@ export interface Fix {
 }
 /** Says a failed check is a bug in the app (`POST /api/runs/app-bug`). */
 export interface AppBug { run: string }
+
+/** A saved key as the Settings screen shows it: never its value (GH-209). */
+export interface KeyView { name: string; scope: "global" | "local"; workspace?: string; server: string; store: "keychain" | "file" }
+
+/**
+ * `GET /api/settings?workspace=<id>`: in a workspace, what applies and from which level; without one, the global
+ * configuration. The global keys and the workspace's own, and every voice.
+ */
+export interface SettingsView {
+  workspace?: { id: string; slug: string; title: string; root: string };
+  rows: { key: string; value: unknown; level: "local" | "global" | "default" }[];
+  keys: KeyView[];
+  voices: { name: string; cloud: boolean; key?: string }[];
+}
+
+/** `POST /api/settings`: sets a key to a value as typed, or unsets it without one, as `flow-reel config` does. */
+export interface ChangeSetting { level: "global" | "local"; workspace?: string; key: string; value?: string }
+export interface ChangedSetting { file: string }
+
+/** `POST /api/keys`: saves a key, as `flow-reel key set` does; the answer is the saved key. */
+export interface SaveKey { name: string; scope: "global" | "local"; workspace?: string; server?: string; value: string }
+/** `POST /api/keys/remove`. */
+export interface RemoveKey { name: string; scope: "global" | "local"; workspace?: string }
+
+/** `POST /api/voice/try` with `{ workspace }`: one line in the workspace's voice, as WAV in base64. */
+export interface TriedVoice { voice: { adapter: string; voice: string; seed: number; language: string }; text: string; audio: string }

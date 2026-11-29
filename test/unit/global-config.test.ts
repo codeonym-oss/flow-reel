@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import { effective } from "../../src/cli/config.ts";
+import { effective } from "../../src/workspace/configure.ts";
 import type { Config } from "../../src/workspace/config.ts";
 import { layered, readGlobal } from "../../src/workspace/global.ts";
 

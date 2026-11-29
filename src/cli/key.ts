@@ -1,17 +1,9 @@
 // `flow-reel key set|remove|list`: API keys in the system keychain, or a protected file (GH-111 decisions 003 and 005).
 // A key is typed hidden or read from standard input, never an argument, and no command prints one.
 import { dataDir } from "../host/data.ts";
-import { type SavedKey, type Scope, keyName, listKeys, removeKey, saveKey, serverOf } from "../host/keys.ts";
-import { KNOWN } from "../settings.ts";
+import { type SavedKey, type Scope, keyName, knownServer, listKeys, removeKey, saveKey, serverOf } from "../host/keys.ts";
 import { findWorkspace } from "../workspace/workspace.ts";
 import { type Command, EXIT, UsageError, parse } from "./command.ts";
-
-/** The server a known provider's usual key goes to: a key named OPENAI_API_KEY is OpenAI's. */
-export function knownServer(name: string): string | undefined {
-  const servers = new Set(Object.values(KNOWN.voices).flatMap(({ cloud }) =>
-    cloud?.key === name && cloud.baseUrl ? [serverOf(cloud.baseUrl)] : []));
-  return servers.size === 1 ? [...servers][0] : undefined;
-}
 
 /** Reads a line from the terminal without showing it, or all of standard input. */
 async function readValue(fromStdin: boolean): Promise<string> {
