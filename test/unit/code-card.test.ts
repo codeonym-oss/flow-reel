@@ -74,8 +74,9 @@ describe("the code card (GH-246)", () => {
   });
 
   it("serves the card runtime's files on the card origin, and nothing else from it", () => {
-    expect(fileFor("/fr/runtime/code.js", "b.png", root)).toMatch(/dist\/cards\/code\.js$/);
-    expect(fileFor("/fr/runtime/chunks/ts-abc.js", "b.png", root)).toMatch(/dist\/cards\/chunks\/ts-abc\.js$/);
+    const served = (path: string) => fileFor(path, "b.png", root)?.replaceAll("\\", "/");
+    expect(served("/fr/runtime/code.js")).toMatch(/dist\/cards\/code\.js$/);
+    expect(served("/fr/runtime/chunks/ts-abc.js")).toMatch(/dist\/cards\/chunks\/ts-abc\.js$/);
     expect(fileFor("/fr/runtime/../../package.json", "b.png", root)).toBeUndefined();
     expect(fileFor("/fr/runtime/chunks/../../x.js", "b.png", root)).toBeUndefined();
   });

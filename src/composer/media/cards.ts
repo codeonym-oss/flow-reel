@@ -14,8 +14,8 @@ import { FONTS_DIR } from "./fonts.ts";
 import { SCALE } from "./display.ts";
 import { videoFrames } from "./recording.ts";
 
-/** The built card runtime, dist/cards/, from here in src/ or in dist/ alike. */
-const RUNTIME_DIR = fileURLToPath(new URL("../../../dist/cards/", import.meta.url));
+/** The built card runtime, dist/cards/ in the package, from here in src/ or in dist/ alike; `npm run build` makes it. */
+const RUNTIME_DIR = join(fileURLToPath(new URL("../../../", import.meta.url)), "dist", "cards");
 
 export interface CardRenderOptions {
   capture: string;
