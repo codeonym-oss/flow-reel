@@ -110,6 +110,10 @@ describe("a run's process", () => {
     await until(() => runState(run.dir)?.state === "held");
     expect(runState(run.dir)).toMatchObject({ holder: "the studio", held: { gate: { before: "phase", phase: "voice" } } });
     await expect(other.send("release")).rejects.toThrow("the studio controls it");
+    // Input comes from the connection that holds it, only before a step, and its refusal never says what it held (GH-223).
+    await expect(other.input({ type: "key", key: "s" })).rejects.toThrow("the studio controls it");
+    await expect(studio.input({ type: "paste", text: "hunter2" })).rejects.toThrow(/^it isn't held before a step$/);
+    await expect(studio.input({ type: "key", key: "" })).rejects.toThrow(/^a key must have a name/);
     studio.close();
     await until(() => readJournal(run.dir).some(({ type }) => type === "away"));
     await other.send("release");

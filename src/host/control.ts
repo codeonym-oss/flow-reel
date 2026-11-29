@@ -7,7 +7,7 @@ import { type Socket, connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { lineReader } from "../container/protocol.ts";
-import { CONTROLLING, type Command, answerLine, commandLine, pictureLine, readAnswer, readCommand, readPicture } from "../run/control.ts";
+import { CONTROLLING, type Command, type Input, answerLine, commandLine, pictureLine, readAnswer, readCommand, readPicture } from "../run/control.ts";
 import { writePrivate } from "./files.ts";
 import { type Screen, newestOnly } from "./screen.ts";
 
@@ -30,17 +30,19 @@ function addressFor(runDir: string): string {
   return join(dir, `${name}.sock`);
 }
 
-/** What the run's process does with the commands: `command` throws to refuse one; `away` is told when the controlling
- * connection closes (GH-221 decision 001). */
+/** What the run's process does with the commands: `command` and `input` throw to refuse one; `away` is told when the
+ * controlling connection closes (GH-221 decision 001). */
 export interface Commands {
-  command(command: Exclude<Command, "picture">, by: string): void;
+  command(command: Exclude<Command, "picture" | "input">, by: string): void;
+  /** A person's input, from the connection that holds the run (GH-223 decision 001). */
+  input(input: Input): void;
   away(): void;
 }
 
 /**
  * Takes commands for a run until it is closed. `picture` is answered here: the connection then carries `screen`'s
  * pictures until it closes. The connection that holds the run controls it: another one's `hold`, `step` or `release`
- * is refused until it releases the run or closes. Only the run's owner may listen.
+ * is refused until it releases the run or closes, and only it sends input. Only the run's owner may listen.
  */
 export async function listen(runDir: string, handle: Commands, screen?: Screen): Promise<{ close(): void }> {
   const address = addressFor(runDir);
@@ -63,8 +65,11 @@ export async function listen(runDir: string, handle: Commands, screen?: Screen):
       if (watching) return;
       let answer: Parameters<typeof answerLine>[0] = { ok: true };
       try {
-        const { command, by } = readCommand(line, token);
-        if (command === "picture") {
+        const { command, by, input } = readCommand(line, token);
+        if (command === "input") {
+          if (controller?.socket !== socket) throw new Error(controller ? `${controller.by} controls it, since ${controller.since.toTimeString().slice(0, 5)}` : "only the client that holds it can use it");
+          handle.input(input!);
+        } else if (command === "picture") {
           if (!screen) throw new Error("this run has no live picture");
           watching = true;
         } else {
@@ -128,7 +133,9 @@ export async function sendCommand(runDir: string, command: Command): Promise<voi
 
 /** A connection that controls a run (GH-221 decision 001): its commands, answered in order, until it is closed. */
 export interface Controlling {
-  send(command: Exclude<Command, "picture">): Promise<void>;
+  send(command: Exclude<Command, "picture" | "input">): Promise<void>;
+  /** A person's input to the held run (GH-223). */
+  input(input: Input): Promise<void>;
   close(): void;
 }
 
@@ -153,11 +160,13 @@ export async function openControl(runDir: string, by: string): Promise<Controlli
   });
   socket.on("data", (chunk: string) => lines.push(chunk))
     .on("close", () => { for (const next of waiting.splice(0)) next.fail(new NotListening("it ended")); });
+  const line = (text: string) => {
+    if (socket.destroyed) return Promise.reject(new NotListening("it ended"));
+    return new Promise<void>((done, fail) => { waiting.push({ done, fail }); socket.write(text); });
+  };
   return {
-    send(command) {
-      if (socket.destroyed) return Promise.reject(new NotListening("it ended"));
-      return new Promise<void>((done, fail) => { waiting.push({ done, fail }); socket.write(commandLine(command, control.token, by)); });
-    },
+    send: (command) => line(commandLine(command, control.token, by)),
+    input: (input) => line(commandLine("input", control.token, by, input)),
     close() { socket.destroy(); },
   };
 }

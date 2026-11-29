@@ -2,7 +2,7 @@
 // and journal; once it failed or stopped, what went wrong first. Cancel, Resume and Run again. Closing the page closes only
 // the socket: the run goes on.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ClientMessage, FailedPage, Fix, LiveRun, RunEntry, RunLog, ServerMessage, StartedRun } from "../../src/studio/api.ts";
+import type { ClientMessage, FailedPage, Fix, Input, LiveRun, RunEntry, RunLog, ServerMessage, StartedRun } from "../../src/studio/api.ts";
 import { send, took, when } from "./data.ts";
 import { navigate } from "./route.ts";
 import { Score } from "./score.tsx";
@@ -21,11 +21,13 @@ const AGAIN_MS = 2000;
 interface Pictures { latest(): string | undefined; subscribe(show: (url: string) => void): () => void; snapshot(): string | undefined }
 
 type Command = "cancel" | "hold" | "step" | "release";
-interface Watched { run?: LiveRun; entries: RunEntry[]; problem?: string; gone?: boolean; live?: boolean; pictures: Pictures; command: (type: Command) => void }
+interface Watched { run?: LiveRun; entries: RunEntry[]; problem?: string; gone?: boolean; live?: boolean; pictures: Pictures; command: (type: Command) => void;
+  /** The person's input to a run this tab holds (GH-223). */
+  input: (input: Input) => void }
 
 /** A run's socket: its entries and state as they come; it opens again when the studio comes back. */
 export function useRunSocket(id: string): Watched {
-  const [state, setState] = useState<Omit<Watched, "command" | "pictures">>({ entries: [] });
+  const [state, setState] = useState<Omit<Watched, "command" | "pictures" | "input">>({ entries: [] });
   const socket = useRef<WebSocket | undefined>(undefined);
   const [pictures] = useState(() => {
     let latest: string | undefined;
@@ -80,7 +82,8 @@ export function useRunSocket(id: string): Watched {
     };
   }, [id]);
   const command = (type: Command) => socket.current?.send(JSON.stringify({ v: 1, type } satisfies ClientMessage));
-  return { ...state, pictures, command };
+  const input = (input: Input) => socket.current?.send(JSON.stringify({ v: 1, type: "input", input } satisfies ClientMessage));
+  return { ...state, pictures, command, input };
 }
 
 export function Run({ rest, toast }: { rest: string[]; toast: (text: string) => void }) {
@@ -89,7 +92,7 @@ export function Run({ rest, toast }: { rest: string[]; toast: (text: string) => 
 }
 
 function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
-  const { run, entries, problem, gone, live, pictures, command } = useRunSocket(id);
+  const { run, entries, problem, gone, live, pictures, command, input } = useRunSocket(id);
   const [tab, setTab] = useState<"steps" | "log" | "journal">("steps");
   useEffect(() => { if (problem) toast(problem); }, [problem]);
   if (!run) {
@@ -110,7 +113,8 @@ function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
       {gone && <div class="banner" role="status">The studio doesn't answer; it opens the run again when it does.</div>}
       {run.state === "failed" || run.state === "stopped" ? <WentWrong run={run} steps={steps} entries={entries} /> : <div class="stage">
         <div class="under">
-          <Stage run={run} steps={steps.length} pictures={live ? pictures : undefined} target={targetOf(entries)} />
+          <Stage run={run} steps={steps.length} pictures={live ? pictures : undefined} target={targetOf(entries)}
+            use={run.yours && run.held?.gate.before === "step" && run.phase === "record" ? input : undefined} />
           <Phases run={run} />
         </div>
         <div class="card panel">
@@ -129,7 +133,9 @@ function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
           </section>
           <section><div class="note">
             <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 7v4M8 5v.01" /></svg>
-            <span>{run.yours ? "You hold this run. Closing this tab lets it wait a few minutes, then stop."
+            <span>{run.yours && run.held?.gate.before === "step" && run.phase === "record"
+              ? "You hold this run: click the app and type, as in your own browser. Nothing you type is kept, and it isn't in the reel. Keys this browser keeps, such as Ctrl+W, don't reach it."
+              : run.yours ? "You hold this run. Closing this tab lets it wait a few minutes, then stop."
               : "You are watching. Closing this tab or the studio doesn't stop the run."}</span>
           </div></section>
         </div>
@@ -346,18 +352,77 @@ function LivePicture({ pictures, alt }: { pictures: Pictures; alt: string }) {
   return <img ref={img} alt={alt} />;
 }
 
-export function Stage({ run, steps, pictures, target }: { run: LiveRun; steps: number; pictures?: Pictures; target?: Target }) {
+/** Where an event is on the picture, as shares of its width and height; the picture is letterboxed in its frame. */
+function shareOf(event: MouseEvent, img: HTMLImageElement | null): { x: number; y: number } | undefined {
+  if (!img?.naturalWidth) return undefined;
+  const box = img.getBoundingClientRect();
+  const scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
+  const [w, h] = [img.naturalWidth * scale, img.naturalHeight * scale];
+  const clamp = (n: number) => Math.min(1, Math.max(0, n));
+  return { x: clamp((event.clientX - box.left - (box.width - w) / 2) / w), y: clamp((event.clientY - box.top - (box.height - h) / 2) / h) };
+}
+
+const MOVES_MS = 33;
+const NOTCH = 50;
+
+/** The live picture's handlers that send the person's pointer, wheel, keys and paste (GH-223 decision 002). */
+function remote(use: (input: Input) => void) {
+  let moved = 0;
+  let wheel = { x: 0, y: 0 };
+  const img = (event: Event) => (event.currentTarget as HTMLElement).querySelector("img");
+  const button = (event: MouseEvent) => (event.button === 1 ? 2 : event.button === 2 ? 3 : 1) as 1 | 2 | 3;
+  return {
+    tabIndex: 0,
+    onPointerMove(event: PointerEvent) {
+      if (event.timeStamp - moved < MOVES_MS) return;
+      moved = event.timeStamp;
+      const at = shareOf(event, img(event));
+      if (at) use({ type: "move", ...at });
+    },
+    onPointerDown(event: PointerEvent) {
+      (event.currentTarget as HTMLElement).focus();
+      const at = shareOf(event, img(event));
+      if (at) use({ type: "down", ...at, button: button(event) });
+      event.preventDefault();
+    },
+    onPointerUp(event: PointerEvent) {
+      const at = shareOf(event, img(event));
+      if (at) use({ type: "up", ...at, button: button(event) });
+    },
+    onContextMenu: (event: Event) => event.preventDefault(),
+    onWheel(event: WheelEvent) {
+      event.preventDefault();
+      wheel = { x: wheel.x + event.deltaX, y: wheel.y + event.deltaY };
+      for (; Math.abs(wheel.y) >= NOTCH; wheel.y -= Math.sign(wheel.y) * NOTCH) use({ type: "wheel", direction: wheel.y > 0 ? "down" : "up" });
+      for (; Math.abs(wheel.x) >= NOTCH; wheel.x -= Math.sign(wheel.x) * NOTCH) use({ type: "wheel", direction: wheel.x > 0 ? "right" : "left" });
+    },
+    onKeyDown(event: KeyboardEvent) {
+      // Ctrl+V or Cmd+V comes as the paste, with its text.
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v") return;
+      event.preventDefault();
+      use({ type: "key", key: event.key, ...(event.ctrlKey ? { ctrl: true } : {}), ...(event.altKey ? { alt: true } : {}),
+        ...(event.shiftKey ? { shift: true } : {}), ...(event.metaKey ? { meta: true } : {}) });
+    },
+    onPaste(event: ClipboardEvent) {
+      event.preventDefault();
+      const text = event.clipboardData?.getData("text/plain");
+      if (text) use({ type: "paste", text });
+    },
+  };
+}
+
+export function Stage({ run, steps, pictures, target, use }: { run: LiveRun; steps: number; pictures?: Pictures; target?: Target; use?: (input: Input) => void }) {
   const [targets, setTargets] = useState(remembered);
-  const recording = run.state === "running" && run.phase === "record" && !run.waiting;
+  const recording = run.phase === "record" && !run.waiting && (run.state === "running" || run.held?.gate.before === "step");
   if (recording && pictures) {
     const flip = () => { setTargets(!targets); try { localStorage.setItem(TARGETS_KEY, targets ? "off" : "on"); } catch { /* not kept */ } };
     const [x, y, w, h] = target?.box ?? [0, 0, 0, 0];
     return (
-      <div class="frame live">
+      <div class={`frame live${use ? " yours" : ""}`} {...(use ? { ...remote(use), "aria-label": "The app: click and type to use it" } : {})}>
         <LivePicture pictures={pictures} alt={`The app as ${run.id} records it, step ${Math.max(1, steps)}`} />
-        {targets && target && <div class="target" style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }}><span>{target.target}</span></div>}
+        {!run.held && targets && target && <div class="target" style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }}><span>{target.target}</span></div>}
         <div class="frame-bar">
-          <span class="chip"><i class="pulse" />Live · step {Math.max(1, steps)}</span>
+          <span class="chip"><i class="pulse" />{run.held?.gate.before === "step" ? `Held · before step ${run.held.gate.step + 1}${use ? " · yours to use" : ""}` : `Live · step ${Math.max(1, steps)}`}</span>
           <button class={`chip ${targets ? "on" : ""}`} aria-pressed={targets ? "true" : "false"} onClick={flip}>Targets</button>
         </div>
       </div>

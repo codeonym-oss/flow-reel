@@ -130,7 +130,8 @@ function watchRun(found: FoundRun, connection: Connection, say: (message: Server
   let pictures: AbortController | undefined;
   const send = newestOnly<Buffer>((jpeg, sent) => connection.sendBinary(jpeg, sent));
   const picture = (state: RunState) => {
-    const recording = state.state === "running" && state.phase === "record" && !state.waiting;
+    // Held before a step, the person uses the screen (GH-223).
+    const recording = state.phase === "record" && !state.waiting && (state.state === "running" || state.held?.gate.before === "step");
     if (recording && !pictures && !stop.signal.aborted) {
       const watching = pictures = new AbortController();
       // A run's process that isn't listening yet, or no more, ends this watch; the next state starts another one.
@@ -158,6 +159,11 @@ function watchRun(found: FoundRun, connection: Connection, say: (message: Server
       if (!control) (control = openControl(found.run.dir, "the studio")).catch(() => { control = undefined; });
       control.then((open) => open.send(type)).then(() => { yours = type !== "release"; return sayRun(); })
         .catch((error: Error) => say({ v: STUDIO_API_VERSION, type: "problem", error: `${found.id} can't ${type === "hold" ? "be held" : type}: ${error.message}` }));
+    } else if (type === "input" && "input" in message) {
+      // Passed on as it is, and never written: an answer names what went wrong, not what was typed (GH-223 decision 003).
+      if (!control || !yours) return say({ v: STUDIO_API_VERSION, type: "problem", error: `${found.id} isn't held from this tab` });
+      control.then((open) => open.input(message.input!))
+        .catch((error: Error) => say({ v: STUDIO_API_VERSION, type: "problem", error: `${found.id} can't take input: ${error.message}` }));
     }
   });
 }

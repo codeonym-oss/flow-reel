@@ -4,6 +4,8 @@ import { spawn } from "node:child_process";
 import { DISPLAY } from "./display.ts";
 
 export const PICTURES_PER_SECOND = 4;
+/** While the run is held, the person uses the screen: the pictures come faster, with the pointer (GH-223). */
+export const HELD_PICTURES_PER_SECOND = 12;
 export const PICTURE_WIDTH = 800;
 
 /** Where the JPEG starting at `start` ends, or undefined when it hasn't all arrived; -1 when it isn't a JPEG. */
@@ -48,11 +50,12 @@ export function jpegCutter(picture: (jpeg: Buffer) => void): (chunk: Buffer) => 
 
 export interface Pictures { stop(): void }
 
-/** Grabs the virtual screen until stopped; `ended` is called when ffmpeg exits by itself, as when there's no screen yet. */
-export function startPictures(picture: (jpeg: Buffer) => void, ended: () => void): Pictures {
+/** Grabs the virtual screen until stopped; `ended` is called when ffmpeg exits by itself, as when there's no screen yet.
+ * `held`: the run is held, and the person uses the screen. */
+export function startPictures(picture: (jpeg: Buffer) => void, ended: () => void, held = false): Pictures {
   // One thread and the cheapest smooth scaler: about a sixth of a core, where ffmpeg's defaults take half of one.
   const ffmpeg = spawn("nice", ["-n", "19", "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostats", "-threads", "1",
-    "-f", "x11grab", "-draw_mouse", "0", "-framerate", String(PICTURES_PER_SECOND), "-i", DISPLAY, "-filter_threads", "1",
+    "-f", "x11grab", "-draw_mouse", held ? "1" : "0", "-framerate", String(held ? HELD_PICTURES_PER_SECOND : PICTURES_PER_SECOND), "-i", DISPLAY, "-filter_threads", "1",
     "-vf", `scale=${PICTURE_WIDTH}:-2:flags=fast_bilinear`, "-threads", "1", "-c:v", "mjpeg", "-q:v", "7", "-f", "image2pipe", "-"], { stdio: ["ignore", "pipe", "ignore"] });
   let stopped = false;
   ffmpeg.stdout.on("data", jpegCutter(picture));

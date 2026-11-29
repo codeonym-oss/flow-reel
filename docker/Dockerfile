@@ -6,7 +6,7 @@ FROM mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a9126
 # Ubuntu's archive serves only current package versions, so these follow noble-updates (FFmpeg stays 6.1.x). A
 # released image is immutable by digest; rebuilding the same version can pick up newer security patches.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends xvfb x11-utils ffmpeg \
+ && apt-get install -y --no-install-recommends xvfb x11-utils xdotool xclip ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/flow-reel

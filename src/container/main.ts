@@ -10,6 +10,8 @@ import { render } from "../composer/phases/render.ts";
 import { makeGif } from "../composer/media/gif.ts";
 import { voice } from "../composer/phases/voice.ts";
 import { holds } from "../composer/holds.ts";
+import { playInput } from "../composer/media/remote.ts";
+import { readInput } from "../composer/input.ts";
 import type { Integration } from "../composer/ports.ts";
 import { readJson } from "../composer/schema/read.ts";
 import { type CueSheet, validateCues } from "../composer/schema/cues.ts";
@@ -30,8 +32,10 @@ process.stdout.write = process.stderr.write.bind(process.stderr) as typeof proce
 const send = (message: ContainerMessage) => new Promise<void>((resolve) => { write(`${JSON.stringify(message)}\n`, () => resolve()); });
 const report = (message: ContainerMessage) => { void send(message); };
 
-// The script stops before a step while the run's process holds it (GH-222 decision 002).
-const held = holds((step) => report({ type: "gate", step }));
+// The script stops before a step while the run's process holds it (GH-222 decision 002); stopped there, the person
+// uses the screen (GH-223).
+let stopped = false;
+const held = holds((step) => { stopped = true; regrab(); report({ type: "gate", step }); });
 
 async function run(request: ContainerRequest): Promise<void> {
   switch (request.phase) {
@@ -65,10 +69,21 @@ const sendPicture = (jpeg: Buffer) => {
 };
 const grab = () => {
   if (!watching || pictures) return;
-  pictures = startPictures(sendPicture, () => { pictures = undefined; setTimeout(grab, 1000).unref(); });
+  pictures = startPictures(sendPicture, () => { pictures = undefined; setTimeout(grab, 1000).unref(); }, stopped);
 };
+function regrab() {
+  pictures?.stop();
+  pictures = undefined;
+  grab();
+}
 const input = lineReader((line) => {
+  if ((line === "step" || line === "release") && stopped) { stopped = false; regrab(); }
   if (line === "hold" || line === "step" || line === "release") return held.input(line);
+  // Played and forgotten: an input that isn't one is dropped, and nothing says what it held (decision 003).
+  if (line.startsWith("input ")) {
+    if (!stopped) return;
+    try { return playInput(readInput(JSON.parse(line.slice("input ".length)))); } catch { return; }
+  }
   if (request.phase !== "record" || (line !== "watch" && line !== "unwatch")) return;
   watching = (line as ContainerInput) === "watch";
   if (watching) grab();

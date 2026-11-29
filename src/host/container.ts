@@ -2,7 +2,7 @@
 // JSON lines, and ends when this process does.
 import { spawn } from "node:child_process";
 import { join } from "node:path";
-import { type ContainerInput, type ContainerMessage, type ContainerRequest, MOUNTS, READS, lineReader, messageReader } from "../container/protocol.ts";
+import { type ContainerInput, type ContainerMessage, type ContainerRequest, type Steering, MOUNTS, READS, lineReader, messageReader } from "../container/protocol.ts";
 import type { PhaseProgress } from "../composer/progress.ts";
 import type { Engine } from "./engine.ts";
 import type { Screen } from "./screen.ts";
@@ -50,7 +50,7 @@ export interface PhaseHooks {
 
 export interface Gates {
   /** `send` reaches the container until the returned function is called. */
-  attach(send: (input: "hold" | "step" | "release") => void): () => void;
+  attach(send: (input: Steering) => void): () => void;
   held(step: number): void;
 }
 

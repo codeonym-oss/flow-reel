@@ -243,6 +243,29 @@ describe("driving a run", () => {
       expect(passed).toEqual([0, 1, 2]);
       expect(types(run)).not.toContain("held");
     });
+
+    it("passes a person's input to its container only while held before a step, and writes none of it (GH-223)", async () => {
+      const run = await startRun(folder());
+      const said: string[] = [];
+      const refused: string[] = [];
+      const phase = recording(run, [], () => {
+        try { driver.input({ type: "key", key: "x" }); } catch (error) { refused.push((error as Error).message); }
+        driver.control({ type: "hold", by: "the studio" });
+      });
+      const driver: ReturnType<typeof drive> = drive(run, working(run, {
+        phase: (name, hooks) => phase(name, { ...hooks, gates: hooks.gates && { ...hooks.gates,
+          attach: (send) => hooks.gates!.attach((input) => { said.push(input); send(input); }) } }),
+        added(entry) {
+          if (entry.type !== "held") return;
+          driver.input({ type: "paste", text: "hunter2" });
+          setTimeout(() => driver.control({ type: "release" }), 50);
+        },
+      }));
+      expect(await driver.ended).toMatchObject({ state: "done" });
+      expect(refused).toEqual(["it isn't held before a step"]);
+      expect(said).toEqual(["hold", 'input {"type":"paste","text":"hunter2"}', "release"]);
+      expect(readFileSync(join(run.dir, JOURNAL_FILE), "utf8")).not.toContain("hunter2");
+    });
   });
 
   it("fails when a phase is over its limit, after ending it", async () => {

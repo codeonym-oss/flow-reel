@@ -1,9 +1,11 @@
 // Drives a run to its end: asks the state machine what comes next, does it, and records what happened in the journal. It
 // is the only thing that writes the journal (epic GH-107 decision 031).
 import type { Entry } from "../run/journal.ts";
+import type { Input } from "../composer/input.ts";
 import { type RunEvent, type RunState, isEnded, todo } from "../run/machine.ts";
 import { limitMs, overLimit } from "../workspace/limits.ts";
 import { type Phase, RESULTS, type ResultPhase } from "../run/phases.ts";
+import type { Steering } from "../container/protocol.ts";
 import type { Gates, PhaseHooks } from "./container.ts";
 import { type Journal, openJournal } from "./journal.ts";
 import { resultProblem } from "./results.ts";
@@ -31,6 +33,9 @@ export interface Driver {
   control(event: Control): void;
   /** Its controlling client is gone: a held run waits `limits.away` more at most, and a hold not reached yet is let go. */
   away(): void;
+  /** A person's input reaches the script's screen, while the run is held before a step (GH-223 decision 001); throws
+   * otherwise. */
+  input(input: Input): void;
   /** The state the run ended in. */
   ended: Promise<RunState>;
 }
@@ -45,7 +50,7 @@ export function drive(run: Run, work: Work): Driver {
   const { limits } = run.request;
   let wake = () => {};
   // While a phase runs a script: what reaches its container, the phase's end, and its limit going on (GH-222).
-  let steer: ((input: "hold" | "step" | "release") => void) | undefined;
+  let steer: ((input: Steering) => void) | undefined;
   let endPhase: ((reason: Error) => void) | undefined;
   let goOn: (() => void) | undefined;
   // A held run waits for a person until its time runs out, then is stopped (GH-221 decision 002).
@@ -168,6 +173,10 @@ export function drive(run: Run, work: Work): Driver {
         if (until < held.until) { append({ type: "away", until }); waitFor(until); }
       } else if (holding) { append({ type: "release" }); steer?.("release"); }
       wake();
+    },
+    input(input) {
+      if (journal.state.held?.gate.before !== "step" || !steer) throw new Error("it isn't held before a step");
+      steer(`input ${JSON.stringify(input)}`);
     },
     ended: toTheEnd(),
   };
