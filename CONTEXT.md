@@ -71,7 +71,7 @@ chain on their element, and a lower third stands alone.
 
 **Card**
 A designed screen the composer inserts into the reel where the script awaits it: an intro, a chapter, a feature, an
-image, a before and after, an outro, or a custom card. The app stops on its frame, the card plays with a transition in and out, and the app resumes where it
+image, a before and after, code, an outro, or a custom card. The app stops on its frame, the card plays with a transition in and out, and the app resumes where it
 left. The skip card is a card too.
 _Avoid:_ slide, title screen, frame (a frame is one picture of the video).
 
@@ -225,6 +225,10 @@ voice, reel store and card painter.
 
 **Card painter**
 What draws a card's or an overlay's page frame by frame, on a frozen clock, with the network off. Today it is a headless Chromium.
+
+**Card runtime**
+The browser code built-in cards draw with, such as the code card's highlighter: bundled with flow-reel and served to
+the card page from the card origin, so nothing loads from the network.
 
 **Reel store**
 Where a reel is written and read. Today it is a folder.

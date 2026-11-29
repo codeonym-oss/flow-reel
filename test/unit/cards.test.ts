@@ -115,7 +115,7 @@ describe("the brand (GH-76 decision 006)", () => {
 });
 
 describe("card pages (GH-76 decision 003)", () => {
-  const context = { theme: themeFor("ink"), props: { plan: "Team", note: "</script><b>" }, durationMs: 3000, fonts: {} };
+  const context = { theme: themeFor("ink"), props: { plan: "Team", note: "</script><b>" }, durationMs: 3000, enterMs: 400, fonts: {} };
 
   it("puts the theme, the atoms and window.flowReel in the head, with the props safe inside a script", () => {
     const head = pageHead(context);

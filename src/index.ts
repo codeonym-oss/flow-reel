@@ -70,6 +70,28 @@ export interface CompareCard extends CardOptions {
   /** The two images' labels; "Before" and "After" by default. */
   labels?: [before: string, after: string];
 }
+/**
+ * Highlighted code, from the script (`code`) or a file in the scripts folder (`file`), revealed line by line or typed,
+ * then with the `highlight`ed lines picked out. At most 40 lines are shown.
+ */
+export interface CodeCard extends CardOptions {
+  /** The code itself; give this or `file`. */
+  code?: string;
+  /** A file in the scripts folder, relative to the script; its ending gives the language. */
+  file?: string;
+  /** One range of the file to show, such as `"10-30"`, numbered as in the file. */
+  lines?: string | number | number[];
+  /** Shiki's name for it, such as `"ts"`, `"python"`, `"rust"`, `"shell"` or `"text"`. */
+  language?: string;
+  /** The window's tab; the file's name by default. */
+  label?: string;
+  /** The lines to pick out once it is shown: `"4-6,9"`, `5` or `[4, 5]`. */
+  highlight?: string | number | number[];
+  /** `"lines"` one after another (the default), `"type"` as if typed, or `"none"`: all at once. */
+  reveal?: "lines" | "type" | "none";
+  kicker?: string;
+  title?: string;
+}
 /** A card that closes the reel: the title, a link to go to, and a few more links. */
 export interface OutroCard extends CardOptions {
   title: string;
@@ -101,6 +123,8 @@ export interface Cards {
   image(image: string, card?: ImageCard): Promise<void>;
   /** A before and after: `await card.compare({ before: "shots/2.3.png", after: "shots/2.4.png", title: "…" })`. */
   compare(card: CompareCard): Promise<void>;
+  /** Code, highlighted: `await card.code({ file: "snippets/save-view.ts", highlight: "4-6", title: "Saving a view" })`. */
+  code(card: CodeCard): Promise<void>;
   /** A closing card: `await card.outro({ title: "Try saved views", url: "orbit.dev/views" })`. */
   outro(card: OutroCard): Promise<void>;
   /**

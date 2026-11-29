@@ -5,6 +5,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type Transition, themeFor } from "../../src/composer/cards/brand.ts";
+import { checkCode } from "../../src/composer/cards/code.ts";
 import type { CardJob } from "../../src/composer/cards/job.ts";
 import { renderCardsInImage } from "./image.ts";
 
@@ -45,6 +46,25 @@ fetch("https://example.com/beacon").catch(() => {});
 setTimeout(() => { document.getElementById("box").style.background = "#00ff00"; }, 500);
 document.title = String(window.flowReel.props.items.length);
 </script></body></html>`);
+  // Ready only after 200 ms on its frozen clock (GH-245 decision 004): green from its first frame if the painter waited.
+  writeFileSync(join(script, "cards/ready.html"), `<!doctype html><html><body style="margin:0;background:#000">
+<div id="box" style="position:absolute;inset:0"></div><script>
+window.flowReelReady = new Promise((done) => setTimeout(() => { document.getElementById("box").style.background = "#00ff00"; done(); }, 200));
+</script></body></html>`);
+  writeFileSync(join(script, "cards/refuses.html"), `<!doctype html><html><body><script>
+window.flowReelReady = Promise.reject(new Error("no data for this card"));
+</script></body></html>`);
+  mkdirSync(join(script, "snippets"), { recursive: true });
+  writeFileSync(join(script, "snippets/views.ts"), `import { db } from "./db";
+
+/** Saves a view for the signed-in person. */
+export async function saveView(name: string, filters: Filter[]) {
+  if (!name.trim()) throw new Error("A view needs a name");
+  const view = { name, filters, pinned: false, createdAt: Date.now() };
+  await db.views.insert(view);
+  return view;
+}
+`);
   // Drawn on a timer, with no DOM change: a frame can't be reused from the one before.
   writeFileSync(join(script, "cards/canvas.html"), `<!doctype html><html><body style="margin:0">
 <canvas id="c" width="480" height="270"></canvas><script>
@@ -107,7 +127,50 @@ describe("built-in cards", () => {
   });
 });
 
+describe("code cards (GH-246)", () => {
+  const props = (value: Record<string, unknown>) => checkCode(value, { root: script, dir: script }, []).props as unknown as Record<string, unknown>;
+
+  it("highlights code in the theme's colours, reveals it, then picks out the highlighted lines", async () => {
+    const jobs = [
+      job("code-lines", "code", props({ file: "snippets/views.ts", highlight: "4-6", title: "Saving a view" }), { frames: 90, enter: "cut", exit: "cut" }),
+      job("code-paper", "code", props({ file: "snippets/views.ts", lines: "3-9" }), { frames: 90, enter: "cut", exit: "cut", theme: themeFor("paper") }),
+      job("code-type", "code", props({ code: "npm install flow-reel\nnpx flow-reel init", language: "shell", reveal: "type" }),
+        { frames: 90, enter: "cut", exit: "cut", theme: themeFor("ocean") }),
+    ];
+    const clips = await render(jobs, join(dir, "code"));
+    for (const { id, frames: n } of jobs) {
+      expect(frames(clips[id])).toBe(n);
+      still(clips[id], n - 1, join(dir, `${id}.png`));
+      still(clips[id], 20, join(dir, `${id}-building.png`));
+    }
+    // The ink theme's accent colours the keywords: bluish pixels once the code is in, and none before it is.
+    const accent = (raw: Buffer, frame: number) => {
+      let n = 0;
+      for (let i = frame * SIZE; i < (frame + 1) * SIZE; i += 3) if (raw[i + 2] > 150 && raw[i + 2] - raw[i] > 60) n++;
+      return n;
+    };
+    const lines = rgb(clips["code-lines"]);
+    expect(accent(lines, 0)).toBe(0);
+    expect(accent(lines, 89)).toBeGreaterThan(200);
+    // Typed: less of it is drawn a third of the way through the build than at the end.
+    const typed = rgb(clips["code-type"]);
+    const ink = (frame: number) => { let n = 0; for (let i = frame * SIZE; i < (frame + 1) * SIZE; i += 3) if (Math.max(typed[i], typed[i + 1], typed[i + 2]) > 130) n++; return n; };
+    expect(ink(25)).toBeGreaterThan(0);
+    expect(ink(25)).toBeLessThan(ink(89) * 0.7);
+  });
+});
+
 describe("custom cards", () => {
+  it("waits for a page's window.flowReelReady, moving its frozen clock on, before painting it (GH-245 decision 004)", async () => {
+    const f = rgb((await render([job("ready", "custom", {}, { page: "cards/ready.html", enter: "cut", exit: "cut" })], join(dir, "ready"))).ready);
+    expect(pixel(f, 0, 320, 180)[1]).toBeGreaterThan(200);
+  });
+
+  it("fails the render with the page's reason when window.flowReelReady rejects", async () => {
+    await expect(render([job("refuses", "custom", {}, { page: "cards/refuses.html" })], join(dir, "refuses")))
+      .rejects.toThrow(/card.custom\(\): the card page couldn't get ready: no data for this card/);
+  });
+
   it("runs the page's own script on the card's frozen clock, fills its props, and loads nothing from the network", async () => {
     const custom = job("custom", "custom", { title: "Hello", items: [1, 2, 3] }, { page: "cards/clock.html", enter: "cut", exit: "cut" });
     const clips = await render([custom], join(dir, "custom"));
