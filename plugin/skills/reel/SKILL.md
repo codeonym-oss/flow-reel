@@ -6,7 +6,7 @@ description: Make a narrated, polished video (a reel) of a web app's feature wit
 # Make a reel
 
 flow-reel composes a **script** (Playwright plus the words `comment`, `sound`, `flash`, `zoomIn`, `zoomOut`,
-`speedUp`, `skip`, the `card` words, `callout`, `highlight` and `lowerThird`) into a **reel**: a folder with the video, captions and transcript. This skill takes a request all the way.
+`speedUp`, `skip`, the `card` words, `callout`, `highlight`, `lowerThird`, `interrupt` and `redact`) into a **reel**: a folder with the video, captions and transcript. This skill takes a request all the way.
 `<skill-dir>` is this file's folder; the shared files are two levels up.
 
 ## Pick up where things are
@@ -24,8 +24,8 @@ you can't infer. Copy `<skill-dir>/../../assets/brief.md` beside where the scrip
 ## 2. Explore the app
 
 Read `<skill-dir>/../../references/exploring.md`. Open the running app with the browser tool you have, walk the
-scenes, and fill the brief's scene table with real locators, states and results. Stop and say so if the app needs a
-login the composer can't replay.
+scenes, and fill the brief's scene table with real locators, states and results. Note what only a person can do
+(a second factor, a one-time code, a payment) and what the reel mustn't show (real emails, balances, keys).
 
 ## 3. Check what composing needs
 
@@ -46,6 +46,8 @@ Read `<skill-dir>/../../references/language.md` (the only source for words, opti
 - Let polish handle buttons and forms; direct the camera only where the story needs it.
 - A wait longer than a few seconds goes inside `speedUp` (progress worth seeing) or `skip` (only the result
   matters), with a `timeout` that covers it.
+- What only a person can do is an `interrupt`; tell the person they will answer it in the studio while it composes.
+- Redact what the reel mustn't show at the top of the script, before its first action.
 - No word, option or flag that `language.md` doesn't list.
 
 `<skill-dir>/../../examples/saved-views/` is a complete worked example (app, brief, script).
