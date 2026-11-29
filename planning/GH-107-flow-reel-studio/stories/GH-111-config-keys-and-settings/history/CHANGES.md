@@ -2,3 +2,4 @@
 - 2026-11-25: issue GH-111 created.
 - 2026-11-25: folder renamed to GH-111-config-keys-and-settings.
 - 2026-11-29: ships after GH-112 (GH-112 decision 005).
+- 2026-11-29: story pass, decided alone: decisions 001 to 006; tickets #206 to #210.
