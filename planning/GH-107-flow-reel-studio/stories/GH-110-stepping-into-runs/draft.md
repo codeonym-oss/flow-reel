@@ -18,6 +18,16 @@ so a login, a one-time code or a payment can be part of a reel without secrets i
 - **Typed text kept out of files:** text typed in password or redacted fields isn't written in the event log or any file.
 - **The page's clock** (020): logins and payments work; a fixed date stays possible for reels that need it.
 
+## Tickets, in the order they ship (decision 010)
+
+1. #220 **The page's clock is real time; a script can fix its date** (008).
+2. #221 **Hold, step and release a run at its phase gates** (002, 003, 009).
+3. #222 **Holds while recording: step gates and capture parts** (004).
+4. #223 **The remote screen** (001, 007).
+5. #224 **`interrupt`** (005).
+6. #225 **`redact`, and typed secrets kept out of files** (006, 007).
+7. #226 **The plugin teaches `interrupt` and `redact`.**
+
 ## Rules every ticket keeps
 
 - Nothing a person types while a run is held is recorded, logged or sent anywhere but the run's browser.
@@ -30,12 +40,10 @@ so a login, a one-time code or a payment can be part of a reel without secrets i
 - Restarting capture after a hold: the timing, and the marker.
 - Freezing and resuming the page's clock during a hold, and that it keeps running during an interrupt.
 
-## To settle in its pass
+## Settled in its pass
 
-- How `interrupt` options combine. Proposed: stepping in stops the countdown; `--unattended` passes optional interrupts;
-  `input` needs a default to auto-resolve; `until` and a `"never"` timeout can't auto-resolve.
-- How `redact` is written for elements inside frames, and what `input: "secret"` promises.
-- Real time or the fixed date as the default clock.
+The remote screen's input (001), the controlling client (002), the limits (003), capture parts (004), how `interrupt`'s
+options combine (005), `redact` (006), what stays out of files (007), the clock (008), the run page (009).
 
 ## Done when
 
