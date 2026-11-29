@@ -21,6 +21,8 @@ describe("Home", () => {
       script("c", { reel: { ...reel, changed: true } })] }];
     const kinds = (list: ReturnType<typeof needs>) => list.map((need) => need.kind);
     expect(kinds(needs(reels, [failed, stopped], [project(CLEAN_BYTES)]))).toEqual(["failed", "stopped", "changed", "clean"]);
+    // A held run waits for a person: first (GH-221).
+    expect(kinds(needs(reels, [failed, stopped, run("shop/6", "c", "held", "60")], [])).slice(0, 2)).toEqual(["held", "failed"]);
     const fixed = run("shop/4", "a", "done", "40");
     const later: ScriptsView[] = [{ workspace: ws, scripts: [script("a", { reel, runs: [fixed, failed] }), script("b", { reel }), script("c", { reel })] }];
     expect(kinds(needs(later, [failed, stopped, fixed, run("shop/5", "b", "done", "50")], [project(CLEAN_BYTES - 1)]))).toEqual([]);

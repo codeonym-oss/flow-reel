@@ -59,7 +59,7 @@ export function Home({ lists, project, toast }: { lists: Lists; project: string;
   );
 }
 
-const keyOf = (need: Need) => need.kind === "clean" ? `clean ${need.workspace.id}` : need.kind === "stopped" ? `stopped ${need.run.id}`
+const keyOf = (need: Need) => need.kind === "clean" ? `clean ${need.workspace.id}` : need.kind === "stopped" || need.kind === "held" ? `${need.kind} ${need.run.id}`
   : `${need.kind} ${need.item.workspace.id}/${need.item.script.name}`;
 
 function NeedRow({ need, many, titles, busy, compose, toast, refresh }: {
@@ -74,6 +74,12 @@ function NeedRow({ need, many, titles, busy, compose, toast, refresh }: {
   };
   const where = (workspace: string) => many ? <span class="faint small"> · {titles.get(workspace)}</span> : null;
   if (need.kind === "clean") return <CleanRow workspace={need.workspace} toast={toast} refresh={refresh} />;
+  if (need.kind === "held") {
+    const { run } = need;
+    return <div class="need"><span class="st held">Held</span>
+      <span class="what"><a href={`/run/${run.id}`}>{run.id}</a> {run.script} waits for you{where(run.workspace)}</span>
+      <a class="btn primary" href={`/run/${run.id}`}>Open</a></div>;
+  }
   if (need.kind === "stopped") {
     const { run } = need;
     return <div class="need"><span class="st stopped">Stopped</span>

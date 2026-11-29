@@ -5,7 +5,7 @@ import { connect } from "node:net";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
-import { sendCommand } from "../../src/host/control.ts";
+import { openControl, sendCommand } from "../../src/host/control.ts";
 import { rememberWorkspace } from "../../src/host/data.ts";
 import { readJournal } from "../../src/host/journal.ts";
 import { isLocked, takeLock } from "../../src/host/lock.ts";
@@ -87,9 +87,9 @@ describe("a run's process", () => {
       const socket = connect(address, () => socket.write(`${line}\n`)).setEncoding("utf8");
       socket.on("data", (answer: string) => { socket.destroy(); done(answer); }).on("error", fail);
     });
-    expect(await ask('{"v":1,"token":"another","command":"cancel"}')).toContain("token isn't the run's");
-    expect(await ask(JSON.stringify({ v: 1, token, command: "dance" }))).toContain('unknown command \\"dance\\"');
-    expect(await ask(JSON.stringify({ v: 2, token, command: "cancel" }))).toContain("this run takes version 1");
+    expect(await ask('{"v":2,"token":"another","command":"cancel"}')).toContain("token isn't the run's");
+    expect(await ask(JSON.stringify({ v: 2, token, command: "dance" }))).toContain('unknown command \\"dance\\"');
+    expect(await ask(JSON.stringify({ v: 1, token, command: "cancel" }))).toContain("this run takes version 2");
     expect(await ask("cancel")).toContain("isn't JSON");
     expect(runState(run.dir)).toMatchObject({ state: "running", cancelling: false });
 
@@ -97,6 +97,24 @@ describe("a run's process", () => {
     expect((await entries(run.dir)).slice(-2)).toEqual(["cancel", "cancelled"]);
     await until(() => !existsSync(join(run.dir, "control.json")));
     await expect(sendCommand(run.dir, "cancel")).rejects.toThrow("it isn't running");
+  });
+
+  it("is controlled by the connection that holds it, until it closes (GH-221)", async () => {
+    const run = await begin();
+    await recording(run.dir);
+    const studio = await openControl(run.dir, "the studio");
+    const other = await openControl(run.dir, "another tab");
+    await studio.send("hold");
+    await expect(other.send("step")).rejects.toThrow(/^the studio controls it, since \d\d:\d\d$/);
+    writeFileSync(join(run.dir, "go"), "");
+    await until(() => runState(run.dir)?.state === "held");
+    expect(runState(run.dir)).toMatchObject({ holder: "the studio", held: { gate: { before: "phase", phase: "voice" } } });
+    await expect(other.send("release")).rejects.toThrow("the studio controls it");
+    studio.close();
+    await until(() => readJournal(run.dir).some(({ type }) => type === "away"));
+    await other.send("release");
+    expect((await entries(run.dir)).at(-1)).toBe("done");
+    other.close();
   });
 
   it("that is killed is noticed by whoever looks, once", async () => {

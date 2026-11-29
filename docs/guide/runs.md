@@ -91,10 +91,20 @@ asked. A waiting run says which one it is behind. Cloud voices don't wait.
 Two runs of one script publish in the order they were started: an older run never replaces a newer one's reel. It is
 done all the same, and says where its own reel is.
 
+## Hold a run
+
+The studio's run page holds a run at its next **gate**: before a phase, or before a step while it records. A held run
+waits for you: **Step** lets it go on to the next gate and hold there, **Release** lets it go on, and **Cancel run** ends
+it. The tab that holds a run controls it; another tab or computer only watches until it lets go. `watch` prints who
+holds a run, where, and since when.
+
+Nobody comes, and a held run stops after `limits.held` minutes (15). Its tab is closed, and it stops `limits.away` minutes
+(5) later, unless someone lets it go on. A stopped run can be resumed.
+
 ## Time limits
 
 A phase that hangs ends with its limit's name. The defaults are 60 minutes for recording, 60 for voicing and 120 for
-rendering. Change them in `flow-reel.json`:
+rendering. `held` and `away` are how long a [held run](#hold-a-run) waits for a person. Change them in `flow-reel.json`:
 
 ```json
 {

@@ -146,6 +146,11 @@ _Avoid:_ log (a run's log is what its containers and its script print).
 A point where a run can be held: before each phase, and before each step while it records.
 _Avoid:_ breakpoint, checkpoint.
 
+**Controlling client**
+The one connection that holds a run, and alone may step or release it: a studio tab. Others watch. Gone, the run waits
+`limits.away` minutes, then stops.
+_Avoid:_ owner (a run's owner is its process), driver.
+
 **Heavy work**
 A recording, a render or a local voice. Runs do it in **turns**, one at a time on a computer, in the order they asked.
 _Avoid:_ slot, lease.

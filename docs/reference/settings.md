@@ -26,7 +26,7 @@ composer starts.
     "enter": "fade",
     "exit": "fade"
   },
-  "limits": { "record": 60, "voice": 60, "render": 120 },
+  "limits": { "record": 60, "voice": 60, "render": 120, "held": 15, "away": 5 },
   "keepRuns": 5,
   "checks": { "every": "night", "at": "02:00" }
 }
@@ -55,6 +55,7 @@ composer starts.
 | `brand.fonts.heading`, `brand.fonts.body` | a WOFF2, WOFF, TTF or OTF path | Inter Tight, Inter |
 | `brand.enter`, `brand.exit` | `fade`, `slide`, `wipe`, `zoom`, `blur`, `iris`, `cut` | `fade` |
 | `limits.record`, `limits.voice`, `limits.render` | minutes, at most 1440 | 60, 60, 120 |
+| `limits.held`, `limits.away` | minutes, at most 1440: how long a [held run](../guide/runs.md#hold-a-run) waits for a person, and once its tab is closed | 15, 5 |
 | `keepRuns` | how many finished runs of each script keep their [heavy files](../guide/runs.md#the-history) | 5 |
 | `checks.every` | `night`, `week` (Mondays) or `never`: when the studio [checks the reels](../guide/runs.md#check-a-script-against-the-app) while it runs; it clicks and types in the app for real | `never` |
 | `checks.at` | `HH:MM`, this computer's time | `02:00` |

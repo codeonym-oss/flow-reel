@@ -1,2 +1,4 @@
 - 2026-11-29: drafted in the story pass of GH-110, decided alone.
 - 2026-11-29: tracked as #221.
+- 2026-11-29: ticket pass, decided alone: decisions 001 and 002; impl.md; status planned.
+- 2026-11-29: implemented; decision 001 updated: holding takes control, no `control` command.

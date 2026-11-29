@@ -63,7 +63,7 @@ describe("the picture command", () => {
     const screen = new Screen();
     const told: string[] = [];
     screen.attach((input) => told.push(input));
-    const control = await listen(dir, () => {}, screen);
+    const control = await listen(dir, { command() {}, away() {} }, screen);
     try {
       const stop = new AbortController();
       const got: string[] = [];
@@ -82,7 +82,7 @@ describe("the picture command", () => {
 
   it("is refused by a run without a live picture", async () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "flow-reel-screen-")));
-    const control = await listen(dir, () => {});
+    const control = await listen(dir, { command() {}, away() {} });
     try {
       await expect(watchPictures(dir, () => {}, new AbortController().signal)).rejects.toThrow("no live picture");
     } finally { control.close(); }

@@ -7,7 +7,7 @@ import { type Socket, connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { lineReader } from "../container/protocol.ts";
-import { type Command, answerLine, commandLine, pictureLine, readAnswer, readCommand, readPicture } from "../run/control.ts";
+import { CONTROLLING, type Command, answerLine, commandLine, pictureLine, readAnswer, readCommand, readPicture } from "../run/control.ts";
 import { writePrivate } from "./files.ts";
 import { type Screen, newestOnly } from "./screen.ts";
 
@@ -30,29 +30,51 @@ function addressFor(runDir: string): string {
   return join(dir, `${name}.sock`);
 }
 
+/** What the run's process does with the commands: `command` throws to refuse one; `away` is told when the controlling
+ * connection closes (GH-221 decision 001). */
+export interface Commands {
+  command(command: Exclude<Command, "picture">, by: string): void;
+  away(): void;
+}
+
 /**
- * Takes commands for a run until it is closed. `handle` throws to refuse one. `picture` is answered here: the
- * connection then carries `screen`'s pictures until it closes. Only the run's owner may listen.
+ * Takes commands for a run until it is closed. `picture` is answered here: the connection then carries `screen`'s
+ * pictures until it closes. The connection that holds the run controls it: another one's `hold`, `step` or `release`
+ * is refused until it releases the run or closes. Only the run's owner may listen.
  */
-export async function listen(runDir: string, handle: (command: Exclude<Command, "picture">) => void, screen?: Screen): Promise<{ close(): void }> {
+export async function listen(runDir: string, handle: Commands, screen?: Screen): Promise<{ close(): void }> {
   const address = addressFor(runDir);
   const token = randomBytes(16).toString("hex");
   // A process that was killed leaves its socket behind.
   if (process.platform !== "win32") rmSync(address, { force: true });
   const open = new Set<Socket>();
+  let controller: { socket: Socket; by: string; since: Date } | undefined;
   const server = createServer((socket) => {
     open.add(socket);
-    socket.on("close", () => open.delete(socket)).on("error", () => {});
+    socket.on("close", () => {
+      open.delete(socket);
+      if (controller?.socket !== socket) return;
+      controller = undefined;
+      handle.away();
+    }).on("error", () => {});
     let unread = 0;
     let watching = false;
     const lines = lineReader((line) => {
       if (watching) return;
       let answer: Parameters<typeof answerLine>[0] = { ok: true };
       try {
-        const command = readCommand(line, token);
-        if (command !== "picture") handle(command);
-        else if (!screen) throw new Error("this run has no live picture");
-        else watching = true;
+        const { command, by } = readCommand(line, token);
+        if (command === "picture") {
+          if (!screen) throw new Error("this run has no live picture");
+          watching = true;
+        } else {
+          if (CONTROLLING.includes(command) && controller && controller.socket !== socket) {
+            throw new Error(`${controller.by} controls it, since ${controller.since.toTimeString().slice(0, 5)}`);
+          }
+          handle.command(command, by);
+          if (command === "hold") controller = { socket, by, since: new Date() };
+          else if (command === "release") controller = undefined;
+        }
       } catch (error) { answer = { ok: false, error: (error as Error).message }; }
       socket.write(answerLine(answer));
       if (watching) {
@@ -102,6 +124,42 @@ export async function sendCommand(runDir: string, command: Command): Promise<voi
       .on("close", () => fail(new NotListening("it ended")));
   });
   if (!answer.ok) throw new Error(answer.error);
+}
+
+/** A connection that controls a run (GH-221 decision 001): its commands, answered in order, until it is closed. */
+export interface Controlling {
+  send(command: Exclude<Command, "picture">): Promise<void>;
+  close(): void;
+}
+
+/** Opens a connection to command a run as `by`; throws NotListening when its process isn't there. */
+export async function openControl(runDir: string, by: string): Promise<Controlling> {
+  let control: Control;
+  try { control = JSON.parse(readFileSync(join(runDir, CONTROL_FILE), "utf8")) as Control; }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new NotListening("it isn't running");
+    throw error;
+  }
+  const waiting: { done(): void; fail(error: Error): void }[] = [];
+  const socket = connect(control.address);
+  const lines = lineReader((line) => {
+    const answer = readAnswer(line);
+    const next = waiting.shift();
+    if (answer.ok) next?.done(); else next?.fail(new Error(answer.error));
+  });
+  await new Promise<void>((done, fail) => {
+    socket.setEncoding("utf8").once("connect", done)
+      .on("error", (error: NodeJS.ErrnoException) => fail(new NotListening("it isn't running", { cause: error })));
+  });
+  socket.on("data", (chunk: string) => lines.push(chunk))
+    .on("close", () => { for (const next of waiting.splice(0)) next.fail(new NotListening("it ended")); });
+  return {
+    send(command) {
+      if (socket.destroyed) return Promise.reject(new NotListening("it ended"));
+      return new Promise<void>((done, fail) => { waiting.push({ done, fail }); socket.write(commandLine(command, control.token, by)); });
+    },
+    close() { socket.destroy(); },
+  };
 }
 
 /**

@@ -15,7 +15,7 @@ import { trackedRuns } from "../host/tracker.ts";
 import type { Entry } from "../run/journal.ts";
 import { type RunState, isEnded } from "../run/machine.ts";
 import { findScript } from "../workspace/workspace.ts";
-import { sendCommand, watchPictures } from "../host/control.ts";
+import { type Controlling, openControl, sendCommand, watchPictures } from "../host/control.ts";
 import { newestOnly } from "../host/screen.ts";
 import { resumeRun } from "../host/new-run.ts";
 import { runState } from "../host/owner.ts";
@@ -115,7 +115,16 @@ interface Context {
 /** Sends a watched run's entries and state as they come, and takes its commands, until the socket closes (GH-137). */
 function watchRun(found: FoundRun, connection: Connection, say: (message: ServerMessage) => void) {
   const stop = new AbortController();
-  connection.onClose(() => stop.abort());
+  // The tab's own control connection, opened by its first hold, step or release, closed with the tab: a run it holds
+  // learns at once that it is gone (GH-221 decision 001).
+  let control: Promise<Controlling> | undefined;
+  let yours = false;
+  let latest: RunState | undefined;
+  const sayRun = async () => {
+    if (!latest) return;
+    say({ v: STUDIO_API_VERSION, type: "run", run: { ...await liveRun(found, latest, all), ...(yours ? { yours: true } : {}) } });
+  };
+  connection.onClose(() => { stop.abort(); control?.then((open) => open.close(), () => {}); });
   const all: Entry[] = [];
   // While the run records, its live picture: binary messages, the newest only while the tab is busy (GH-138).
   let pictures: AbortController | undefined;
@@ -133,14 +142,23 @@ function watchRun(found: FoundRun, connection: Connection, say: (message: Server
     all.push(...entries);
     if (state) picture(state);
     say({ v: STUDIO_API_VERSION, type: "entries", entries });
-    say({ v: STUDIO_API_VERSION, type: "run", run: await liveRun(found, state, all) });
+    // A run no longer held, nor about to be, is nobody's: the tab's hold is over.
+    if (state && !state.holding && state.state !== "held") yours = false;
+    latest = state;
+    await sayRun();
   }, stop.signal).catch((error: Error) => { say({ v: STUDIO_API_VERSION, type: "problem", error: error.message }); connection.close(1011); });
   connection.onText((text) => {
     let message: Partial<ClientMessage>;
     try { message = JSON.parse(text) as Partial<ClientMessage>; } catch { return connection.close(1003, "not JSON"); }
-    if (message.type !== "cancel") return;
-    sendCommand(found.run.dir, "cancel").catch((error: Error) =>
-      say({ v: STUDIO_API_VERSION, type: "problem", error: `${found.id} can't be cancelled: ${error.message}` }));
+    const type = message.type;
+    if (type === "cancel") {
+      sendCommand(found.run.dir, "cancel").catch((error: Error) =>
+        say({ v: STUDIO_API_VERSION, type: "problem", error: `${found.id} can't be cancelled: ${error.message}` }));
+    } else if (type === "hold" || type === "step" || type === "release") {
+      if (!control) (control = openControl(found.run.dir, "the studio")).catch(() => { control = undefined; });
+      control.then((open) => open.send(type)).then(() => { yours = type !== "release"; return sayRun(); })
+        .catch((error: Error) => say({ v: STUDIO_API_VERSION, type: "problem", error: `${found.id} can't ${type === "hold" ? "be held" : type}: ${error.message}` }));
+    }
   });
 }
 

@@ -20,11 +20,12 @@ const AGAIN_MS = 2000;
 /** The live picture's newest JPEG, as an object URL, and who shows it: a picture doesn't re-render the screen. */
 interface Pictures { latest(): string | undefined; subscribe(show: (url: string) => void): () => void; snapshot(): string | undefined }
 
-interface Watched { run?: LiveRun; entries: RunEntry[]; problem?: string; gone?: boolean; live?: boolean; pictures: Pictures; cancel: () => void }
+type Command = "cancel" | "hold" | "step" | "release";
+interface Watched { run?: LiveRun; entries: RunEntry[]; problem?: string; gone?: boolean; live?: boolean; pictures: Pictures; command: (type: Command) => void }
 
 /** A run's socket: its entries and state as they come; it opens again when the studio comes back. */
 export function useRunSocket(id: string): Watched {
-  const [state, setState] = useState<Omit<Watched, "cancel" | "pictures">>({ entries: [] });
+  const [state, setState] = useState<Omit<Watched, "command" | "pictures">>({ entries: [] });
   const socket = useRef<WebSocket | undefined>(undefined);
   const [pictures] = useState(() => {
     let latest: string | undefined;
@@ -78,8 +79,8 @@ export function useRunSocket(id: string): Watched {
       pictures.put(undefined);
     };
   }, [id]);
-  const cancel = () => socket.current?.send(JSON.stringify({ v: 1, type: "cancel" } satisfies ClientMessage));
-  return { ...state, pictures, cancel };
+  const command = (type: Command) => socket.current?.send(JSON.stringify({ v: 1, type } satisfies ClientMessage));
+  return { ...state, pictures, command };
 }
 
 export function Run({ rest, toast }: { rest: string[]; toast: (text: string) => void }) {
@@ -88,7 +89,7 @@ export function Run({ rest, toast }: { rest: string[]; toast: (text: string) => 
 }
 
 function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
-  const { run, entries, problem, gone, live, pictures, cancel } = useRunSocket(id);
+  const { run, entries, problem, gone, live, pictures, command } = useRunSocket(id);
   const [tab, setTab] = useState<"steps" | "log" | "journal">("steps");
   useEffect(() => { if (problem) toast(problem); }, [problem]);
   if (!run) {
@@ -102,9 +103,10 @@ function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
         <h1 id="screen-title">{run.id}</h1>
         <span class="sub"><span class="mono">{run.path}</span> · <span class={`st ${run.waiting ? "waiting" : run.state}`}>{saying(run)}</span></span>
         <span class="sp" />
-        <Actions run={run} cancel={cancel} toast={toast} />
+        <Actions run={run} command={command} toast={toast} holds />
       </div>
       <Meta run={run} />
+      {run.held && !isEnded(run) && <HeldBar run={run} held={run.held} command={command} />}
       {gone && <div class="banner" role="status">The studio doesn't answer; it opens the run again when it does.</div>}
       {run.state === "failed" || run.state === "stopped" ? <WentWrong run={run} steps={steps} entries={entries} /> : <div class="stage">
         <div class="under">
@@ -127,7 +129,8 @@ function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
           </section>
           <section><div class="note">
             <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 7v4M8 5v.01" /></svg>
-            <span>You are watching. Closing this tab or the studio doesn't stop the run.</span>
+            <span>{run.yours ? "You hold this run. Closing this tab lets it wait a few minutes, then stop."
+              : "You are watching. Closing this tab or the studio doesn't stop the run."}</span>
           </div></section>
         </div>
       </div>}
@@ -239,7 +242,8 @@ function saying(run: LiveRun): string {
   return run.state;
 }
 
-export function Actions({ run, cancel, toast }: { run: LiveRun; cancel: () => void; toast: (text: string) => void }) {
+/** `holds`: only the run's own page holds a run, since its tab keeps the control connection (GH-221 decision 001). */
+export function Actions({ run, command, toast, holds = false }: { run: LiveRun; command: (type: Command) => void; toast: (text: string) => void; holds?: boolean }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => setAsking(false), [run.state]);
@@ -258,9 +262,13 @@ export function Actions({ run, cancel, toast }: { run: LiveRun; cancel: () => vo
     if (run.cancelling) return <span class="faint small">Cancelling…</span>;
     return asking
       ? <span class="confirm"><span class="small">Cancel {run.id}? A cancelled run can't go on.</span>
-        <button class="btn danger" onClick={() => { cancel(); setAsking(false); }}>Cancel run</button>
+        <button class="btn danger" onClick={() => { command("cancel"); setAsking(false); }}>Cancel run</button>
         <button class="btn" onClick={() => setAsking(false)}>Keep it going</button></span>
-      : <span class="confirm"><button class="btn danger" onClick={() => setAsking(true)}>Cancel run</button></span>;
+      : <span class="confirm">
+        {run.holding ? <><span class="faint small">Holds at its next gate</span>
+          {run.yours && <button class="btn" onClick={() => command("release")}>Don't hold</button>}</>
+          : holds && !run.held && <button class="btn" title="Stop the run before its next phase" onClick={() => command("hold")}>Hold</button>}
+        <button class="btn danger" onClick={() => setAsking(true)}>Cancel run</button></span>;
   }
   return (
     <span class="confirm">
@@ -269,6 +277,26 @@ export function Actions({ run, cancel, toast }: { run: LiveRun; cancel: () => vo
       {(run.state === "failed" || run.state === "cancelled" || run.lost) &&
         <button class={`btn ${run.resume ? "" : "primary"}`} disabled={busy} onClick={again}>Run again</button>}
     </span>
+  );
+}
+
+/** Where a held run waits, who holds it, since when and for how long more; Step goes to the next gate, Release on
+ * (GH-221). */
+function HeldBar({ run, held, command }: { run: LiveRun; held: NonNullable<LiveRun["held"]>; command: (type: Command) => void }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  const left = Math.max(0, Date.parse(held.until) - now);
+  const clock = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
+  const gate = held.gate.before === "phase" ? `before ${DOING[held.gate.phase] ?? held.gate.phase}` : `before step ${held.gate.step + 1}`;
+  return (
+    <div class="held-bar" role="status">
+      <span class="st held">Held</span>
+      <span class="what">{gate}, by {run.yours ? "you" : held.by}, since {clock(held.since)}.
+        <span class="faint"> It stops at {clock(held.until)} if nobody lets it go on ({Math.ceil(left / 60_000)} min).</span></span>
+      <span class="sp" />
+      <button class="btn" title="Go on to the next gate, and hold there" onClick={() => command("step")}>Step</button>
+      <button class="btn primary" onClick={() => command("release")}>Release</button>
+    </div>
   );
 }
 
@@ -341,6 +369,9 @@ export function Stage({ run, steps, pictures, target }: { run: LiveRun; steps: n
     text = `One run at a time records, voices on this computer or renders. This run starts ${DOING[run.waiting.phase] ?? run.waiting.phase} as soon as it is its turn.`;
   } else if (run.state === "queued") {
     title = "Starting"; text = "The run's process is starting.";
+  } else if (run.held) {
+    title = "Held";
+    text = `It waits ${run.held.gate.before === "phase" ? `before ${DOING[run.held.gate.phase] ?? run.held.gate.phase}` : `before step ${run.held.gate.step + 1}`}. Step or Release lets it go on.`;
   } else if (run.state === "running" || run.state === "held") {
     title = run.cancelling ? "Cancelling" : `${phasesOf(run).find(([phase]) => phase === run.phase)?.[1] ?? "Working"}`;
     text = run.phase === "check" ? `Step ${Math.max(1, steps)} of the script, in the app, with no voice or video.`
