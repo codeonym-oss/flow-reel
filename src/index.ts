@@ -123,6 +123,19 @@ export interface ChartCard extends CardOptions {
   kicker?: string;
   title?: string;
 }
+/** A terminal session the script writes: each command typed after the prompt, then its output. At most 24 rows. */
+export interface TerminalCard extends CardOptions {
+  /** In order: `{ command: "npm install flow-reel" }` is typed, `{ output: "added 12 packages" }` appears. */
+  lines: ({ command: string } | { output: string })[];
+  /** Before each command; `"$"` by default. */
+  prompt?: string;
+  /** The window's tab, such as `"zsh"`. */
+  label?: string;
+  /** `"type"` (the default), or `"none"`: the whole session from the start. */
+  reveal?: "type" | "none";
+  kicker?: string;
+  title?: string;
+}
 /** A card that closes the reel: the title, a link to go to, and a few more links. */
 export interface OutroCard extends CardOptions {
   title: string;
@@ -160,6 +173,8 @@ export interface Cards {
   diagram(card: DiagramCard): Promise<void>;
   /** A chart: `await card.chart({ kind: "bar", labels: ["2.3", "2.4"], series: [{ values: [820, 490] }], unit: "ms" })`. */
   chart(card: ChartCard): Promise<void>;
+  /** A terminal session: `await card.terminal({ lines: [{ command: "npm install flow-reel" }, { output: "added 12 packages" }] })`. */
+  terminal(card: TerminalCard): Promise<void>;
   /** A closing card: `await card.outro({ title: "Try saved views", url: "orbit.dev/views" })`. */
   outro(card: OutroCard): Promise<void>;
   /**

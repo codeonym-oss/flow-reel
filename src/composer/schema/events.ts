@@ -56,7 +56,7 @@ export interface OverlayEvent {
 }
 
 /** The cards a script's `card` words insert (GH-76 decision 001). */
-export const CARD_WORDS = ["intro", "chapter", "feature", "image", "compare", "code", "diagram", "chart", "outro", "custom"] as const;
+export const CARD_WORDS = ["intro", "chapter", "feature", "image", "compare", "code", "diagram", "chart", "terminal", "outro", "custom"] as const;
 export type CardWord = typeof CARD_WORDS[number];
 /**
  * A card inserted into the video (GH-76 decision 002): its kind and checked props, the files it uses by their path in
