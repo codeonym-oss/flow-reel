@@ -1,9 +1,10 @@
 // The Reels page (GH-154): the reels that need you first, then the others, then the scripts without a reel yet; each with
 // one action, and several recomposed at once.
 import { useState } from "preact/hooks";
-import type { ScriptsView, StartedRun } from "../../src/studio/api.ts";
+import type { OpenedScript, ScriptsView, StartedRun } from "../../src/studio/api.ts";
 import { isGoing, send, usePolled, when } from "./data.ts";
 import { useProject } from "./project.ts";
+import { navigate } from "./route.ts";
 import { reelUrl } from "./reel.tsx";
 import { OpenScript, ReelPage } from "./script.tsx";
 import { checkedAt, groupReels, type ReelItem } from "./reels.ts";
@@ -21,6 +22,7 @@ function List({ toast }: { toast: (text: string) => void }) {
   const view = usePolled<ScriptsView[]>(`/api/reels${project ? `?workspace=${encodeURIComponent(project)}` : ""}`);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [making, setMaking] = useState(false);
   const { needYou, others, noReel } = groupReels(view.data ?? []);
   const all = [...needYou, ...others, ...noReel];
   const many = (view.data?.length ?? 0) > 1;
@@ -48,6 +50,7 @@ function List({ toast }: { toast: (text: string) => void }) {
         {view.data && <span class="sub">{others.length + needYou.filter(({ script }) => script.reel).length} made · {needYou.length} need you</span>}
         <span class="sp" />
         <OpenScript toast={toast} />
+        {view.data && view.data.length > 0 && <button class="btn" aria-expanded={making ? "true" : "false"} onClick={() => setMaking(!making)}>New script</button>}
         {picked.size === 0 && all.some(({ script }) => script.reel) &&
           <button class="btn" disabled={busy} title="Each reel's steps in the app, with no voice or video, one at a time"
             onClick={() => compose(all.filter(({ script }) => script.reel), "check")}>Check all now</button>}
@@ -57,6 +60,7 @@ function List({ toast }: { toast: (text: string) => void }) {
             Recompose {picked.size === 1 ? "1 reel" : `${picked.size} reels`}</button>
         </>}
       </div>
+      {making && view.data && <NewScript workspaces={view.data.map(({ workspace }) => workspace)} toast={toast} close={() => setMaking(false)} />}
       {view.error && !view.data && <div class="problem" role="alert">{view.error}</div>}
       {view.data && !all.length && <div class="empty">No scripts yet: add a project from the switcher at the top, then ask your agent for a reel.</div>}
       {needYou.length > 0 && <Group title="Need you" count={needYou.length}>{needYou.map(card)}</Group>}
@@ -64,6 +68,39 @@ function List({ toast }: { toast: (text: string) => void }) {
       {noReel.length > 0 && <NoReel items={noReel} many={many} busy={busy} compose={compose} toast={toast}
         root={view.data?.length === 1 ? view.data[0]!.workspace.root : undefined} />}
     </section>
+  );
+}
+
+/** A new script from the starter, in one of the shown workspaces, then opened in the editor (GH-260). */
+function NewScript({ workspaces, toast, close }: { workspaces: ScriptsView["workspace"][]; toast: (text: string) => void; close: () => void }) {
+  const [workspace, setWorkspace] = useState(workspaces[0]!.id);
+  const [name, setName] = useState("");
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const make = async (event: Event) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const made = await send<OpenedScript>("/api/scripts", { workspace, name: name.trim(), url: url.trim() });
+      close();
+      navigate(`/reels/${made.slug}/${made.name}`);
+    } catch (error) { toast((error as Error).message); }
+    setBusy(false);
+  };
+  const chosen = workspaces.find((one) => one.id === workspace);
+  return (
+    <form class="card newscript" onSubmit={make}>
+      {workspaces.length > 1 && <label>Project<select class="field" value={workspace} onChange={(event) => setWorkspace((event.target as HTMLSelectElement).value)}>
+        {workspaces.map((one) => <option key={one.id} value={one.id}>{one.title}</option>)}</select></label>}
+      <label>Name<input class="field mono" placeholder="saved-views" value={name} required autoFocus
+        onInput={(event) => setName((event.target as HTMLInputElement).value)} /></label>
+      <label>The app's address<input class="field mono" placeholder="http://localhost:3000/" value={url} required
+        onInput={(event) => setUrl((event.target as HTMLInputElement).value)} /></label>
+      <span class="faint small">{chosen ? `${chosen.scripts.replace(/\/?$/, "/")}${name.trim() || "<name>"}.reel.ts` : ""}</span>
+      <span class="sp" />
+      <button type="button" class="btn" onClick={close}>Cancel</button>
+      <button class="btn primary" disabled={busy || !name.trim() || !url.trim()}>Create and open</button>
+    </form>
   );
 }
 

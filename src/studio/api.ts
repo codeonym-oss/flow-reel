@@ -219,6 +219,9 @@ export interface ScriptSource {
 export interface SaveScript { workspace: string; name: string; text: string; from: string }
 export interface SavedScript { sha256: string }
 
+/** `POST /api/scripts`: a new script, `<name>.reel.ts` in the scripts folder, opening `url` (GH-260). */
+export interface NewScript { workspace: string; name: string; url: string }
+
 /** `POST /api/scripts/open`: a script's full path. */
 export interface OpenScript { path: string }
 export interface OpenedScript { workspace: string; slug: string; name: string }

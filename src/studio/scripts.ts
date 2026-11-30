@@ -1,8 +1,8 @@
 // What the Scripts screen reads (GH-136): a workspace's scripts with what their last reel holds, a script's source with the
 // lines changed since that reel, and opening a script by its path.
-import { existsSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { type KnownWorkspace, knownWorkspaces, localSlug, rememberWorkspace } from "../host/data.ts";
 import { sha256Text, writeDurable } from "../host/files.ts";
 import { readRunIn } from "../host/run-folder.ts";
@@ -11,7 +11,7 @@ import { verifyReel } from "../reel.ts";
 import { type Tracked, trackedRuns } from "../host/tracker.ts";
 import { readConfig } from "../workspace/config.ts";
 import { type Workspace, type WorkspaceScript, findScript, listScripts, reelFolder, workspaceAt } from "../workspace/workspace.ts";
-import type { OpenedScript, ReelCheck, ReelCounts, ReelView, SavedScript, SaveScript, ScriptSource, ScriptsView, ScriptView } from "./api.ts";
+import type { NewScript, OpenedScript, ReelCheck, ReelCounts, ReelView, SavedScript, SaveScript, ScriptSource, ScriptsView, ScriptView } from "./api.ts";
 import type { OnSave } from "./on-save.ts";
 import { versionReel } from "./versions.ts";
 import { Refused, view } from "./workspaces.ts";
@@ -136,6 +136,36 @@ export function saveScript(data: string, { workspace: id, name, text, from }: Sa
     renameSync(temporary, script.file);
   } finally { rmSync(temporary, { force: true }); }
   return { sha256: sha256Text(saved) };
+}
+
+/** A script's name: lowercase words with dashes, in folders if it likes (`admin/refund`). */
+const NAME = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/;
+
+/** What a new script starts from (GH-260): the page opened, one comment over a first action to replace. */
+export const starter = (url: string, title: string) => `import { script } from "flow-reel";
+
+export default script({ url: ${JSON.stringify(url)} }, async ({ page, comment }) => {
+  comment(${JSON.stringify(`This is ${title}.`)});
+  await page.locator("body").hover();
+});
+`;
+
+/** Makes a new script in the workspace's scripts folder from the starter; never replaces one (GH-260). */
+export function newScript(data: string, { workspace: id, name, url }: NewScript): OpenedScript {
+  const { known, workspace } = workspaceOf(data, id);
+  if (!NAME.test(name)) throw new Refused(400, `${JSON.stringify(name)} isn't a script name: use lowercase letters, digits and dashes, as in saved-views`);
+  let address: URL;
+  try { address = new URL(url); } catch { throw new Refused(400, `${JSON.stringify(url)} isn't an address: start it with http:// or https://`); }
+  if (address.protocol !== "http:" && address.protocol !== "https:") throw new Refused(400, `${url} isn't a web address: start it with http:// or https://`);
+  if (listScripts(workspace).some((one) => one.name === name)) throw new Refused(409, `${workspace.config.workspace.title} already has a script ${name}`);
+  const file = join(workspace.scriptsDir, `${name}.reel.ts`);
+  mkdirSync(dirname(file), { recursive: true });
+  try { writeFileSync(file, starter(address.href, workspace.config.workspace.title), { flag: "wx" }); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new Refused(409, `${workspace.config.workspace.title} already has a script ${name}`);
+    throw error;
+  }
+  return { workspace: id, slug: localSlug(known), name };
 }
 
 /** Opens a script by its full path (decision 005): its workspace is remembered, as `compose` does. */
