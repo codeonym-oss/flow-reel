@@ -20,8 +20,7 @@ edits what the library can do.
 ## Stories, in order
 
 1. **GH-245: Explain with diagrams, code and charts:** cards that draw a Mermaid diagram, highlighted code and charts, animated.
-2. **A studio that writes scripts:** an editor with completion, exports and more tools in the studio (drafted after
-   story 1 is planned).
+2. **GH-257: A studio that writes scripts:** an editor with completion, new scripts, and a chapters export.
 3. More, as they come up.
 
 ## Not part of it

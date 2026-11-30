@@ -3,7 +3,7 @@ kind: story
 title: Explain with diagrams, code and charts
 key: GH-245
 parent: GH-244
-status: tracked
+status: done
 branch:
 tracker-url: https://github.com/codeonym-oss/flow-reel/issues/245
 mr:
