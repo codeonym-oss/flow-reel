@@ -206,6 +206,7 @@ npx flow-reel key remove OPENAI_API_KEY
 ```sh
 npx flow-reel export reels/settings.reel.ts --md
 npx flow-reel export reels/settings.reel.ts --gif
+npx flow-reel export reels/settings.reel.ts --vertical
 ```
 
 Writes a file made from the script's reel beside it in the output folder. Exporting again replaces it; the reel
@@ -215,6 +216,12 @@ itself is never changed.
 - `--gif`: `settings.gif`, for a pull request: 800 px wide at 10 frames a second, narrower when needed to stay under
   10 MB. It is made in the composer image by a run of its own, which takes its turn at heavy work: `--detach` returns
   at once, and `runs`, `watch` and `cancel` work on it as on any run. A reel too long for 10 MB fails, saying so.
+- `--vertical`: `settings.vertical.mp4`, 1080 × 1920 (9:16), for phones and stories. `--square`:
+  `settings.square.mp4`, 1080 × 1080, for feeds. The reel's video is cropped to the full height, following the
+  reel's focus track (`focus.json`) and easing so it doesn't jitter; a card is shown whole, across the middle, over a
+  blurred copy of itself. The captions are burned in, low in the picture, since feeds play muted; the sound is kept.
+  A reel composed before `focus.json` existed is cropped in the middle: compose it again to follow the focus. Made by
+  a run in the composer image, like `--gif`.
 
 ## `notes`
 

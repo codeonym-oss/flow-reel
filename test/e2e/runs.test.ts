@@ -434,7 +434,16 @@ describe("a GIF of a reel (GH-187)", () => {
     expect(readdirSync(reel)).not.toContain("demo.gif");
     expect((await cli(project, "verify", reel)).status).toBe(0);
     expect((await cli(project, "runs", "--json")).stdout).toContain('"state":"done"');
-  }, 300_000);
+    // The same reel as a vertical and a square reel, cropped along its focus track, with its sound (GH-294).
+    for (const [shape, size] of [["vertical", "1080,1920"], ["square", "1080,1080"]] as const) {
+      const made = await cli(project, "export", script, `--${shape}`);
+      expect(made.status, made.stderr).toBe(0);
+      const file = join(project.root, new RegExp(`made (\\S+\\.${shape}\\.mp4)`).exec(made.stderr)![1]!);
+      expect(execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height", "-of", "csv=p=0", file],
+        { encoding: "utf8" }).trim().split("\n").sort()).toEqual(["audio", `video,${size}`]);
+    }
+    expect((await cli(project, "verify", reel)).status).toBe(0);
+  }, 420_000);
 });
 
 describe("a check (GH-168)", () => {

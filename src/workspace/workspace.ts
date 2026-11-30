@@ -110,5 +110,8 @@ export function findScript(path: string): { workspace: Workspace; script: Worksp
 export const reelFolder = (workspace: Workspace, script: WorkspaceScript, outDir?: string): string =>
   join(outDir === undefined ? workspace.outputDir : resolve(outDir), `${script.name}.reel`);
 
+/** The exports of a reel; a vertical or a square reel is an MP4 (GH-294). */
+export type ExportFormat = "md" | "gif" | "vertical" | "square";
+const ENDING: Record<ExportFormat, string> = { md: "md", gif: "gif", vertical: "vertical.mp4", square: "square.mp4" };
 /** Where an export of the reel in `reel` is written: beside it, as `<script>.<format>` (GH-183 decision 004). */
-export const exportFile = (reel: string, format: "md" | "gif"): string => join(dirname(reel), `${basename(reel, ".reel")}.${format}`);
+export const exportFile = (reel: string, format: ExportFormat): string => join(dirname(reel), `${basename(reel, ".reel")}.${ENDING[format]}`);

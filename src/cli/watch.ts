@@ -20,12 +20,12 @@ const here = (path: string) => slashes(relative(process.cwd(), path)) || path;
 export const composeAgain = ({ request: { workspace, scripts, script } }: Run): string =>
   `\`flow-reel compose ${here(join(workspace.root, scripts, script.path))}\``;
 
-/** The command that does a check or a gif's work again. */
+/** The command that does a check's or an export's work again. */
 const again = ({ request: { workspace, scripts, script, kind } }: Run): string =>
-  kind === "gif" ? `\`flow-reel export ${here(join(workspace.root, scripts, script.path))} --gif\` makes it again`
-    : `\`flow-reel check ${here(join(workspace.root, scripts, script.path))}\` checks it again`;
+  kind === "check" ? `\`flow-reel check ${here(join(workspace.root, scripts, script.path))}\` checks it again`
+    : `\`flow-reel export ${here(join(workspace.root, scripts, script.path))} --${kind}\` makes it again`;
 
-const DOING = { compose: "composing", check: "checking", gif: "making a GIF of" } as const;
+const DOING = { compose: "composing", check: "checking", gif: "making a GIF of", vertical: "making a vertical reel of", square: "making a square reel of" } as const;
 
 /** Says that a run goes on by itself. */
 export function announce(id: string, run: Run, json?: boolean): number {
@@ -39,7 +39,8 @@ export function announce(id: string, run: Run, json?: boolean): number {
 export async function ending(id: string, run: Run, end: RunState): Promise<string> {
   const { reel } = run.request;
   if (end.state === "done" && run.request.kind === "check") return `checked ${run.request.script.name}: every step worked in the app`;
-  if (end.state === "done" && run.request.kind === "gif") return `made ${here(exportFile(reel, "gif"))}`;
+  const kind = run.request.kind;
+  if (end.state === "done" && (kind === "gif" || kind === "vertical" || kind === "square")) return `made ${here(exportFile(reel, kind))}`;
   if (end.state === "done") {
     const { path, newer } = end.reel!;
     return newer === undefined ? `composed ${here(path)}` : `composed ${path}; ${here(reel)} is the reel of a newer run, ${newer}`;
