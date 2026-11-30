@@ -3,6 +3,7 @@
 import { type Brand, THEME_NAMES, TRANSITION_NAMES, type ScriptFiles, type ThemeName, type Transition, scriptFile } from "./brand.ts";
 import { checkCustomProps, checkProps, fileHash } from "./catalog.ts";
 import { checkCode } from "./code.ts";
+import { checkDiagram } from "./diagram.ts";
 import type { CardEvent, CardWord } from "../schema/events.ts";
 
 /** What every card takes besides its props. */
@@ -51,10 +52,10 @@ export function cardRequest(word: CardWord, args: readonly unknown[], files: Scr
     return { type: "card", card: word, props: checkCustomProps(props), files: [{ path: inside, sha256: fileHash(file) }], ...cardOptions(who, o, brand) };
   }
   let value = args[0];
-  if (word === "code") {
-    if (args.length > 1) throw new Error("card.code() takes one object, with its props and options together");
-    const { props, files: used } = checkCode(value, files, OPTION_KEYS);
-    return { type: "card", card: word, props: { ...props }, files: used, ...cardOptions("card.code()", pick(value as Record<string, unknown>, OPTION_KEYS), brand) };
+  if (word === "code" || word === "diagram") {
+    if (args.length > 1) throw new Error(`card.${word}() takes one object, with its props and options together`);
+    const { props, files: used } = (word === "code" ? checkCode : checkDiagram)(value, files, OPTION_KEYS);
+    return { type: "card", card: word, props: { ...props }, files: used, ...cardOptions(`card.${word}()`, pick(value as Record<string, unknown>, OPTION_KEYS), brand) };
   }
   if (word === "image") {
     // The image first, as the word reads: card.image("shots/app.png", { title: "…" }).
@@ -78,6 +79,7 @@ export function cardWords(show: (word: CardWord, args: unknown[]) => Promise<voi
     image: (...args: unknown[]) => show("image", args),
     compare: (...args: unknown[]) => show("compare", args),
     code: (...args: unknown[]) => show("code", args),
+    diagram: (...args: unknown[]) => show("diagram", args),
     outro: (...args: unknown[]) => show("outro", args),
     custom: (...args: unknown[]) => show("custom", args),
   };

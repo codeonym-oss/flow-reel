@@ -1,0 +1,1 @@
+- 2026-11-30: implemented on feat/247-diagram-card; decision 001 decided alone; draft says reading order.

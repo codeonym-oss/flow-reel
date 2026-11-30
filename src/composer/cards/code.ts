@@ -1,12 +1,12 @@
 // The code card (GH-246): highlighted code, from the script or a file in the scripts folder, revealed line by line or
 // typed, with lines picked out. Its props are checked where the script calls `card.code`; the card runtime
 // (card-runtime/code.ts) highlights it in the card page.
-import { readFileSync } from "node:fs";
 import { basename, extname } from "node:path";
-import { type ScriptFiles, scriptFile } from "./brand.ts";
-import { type CardFile, fileHash } from "./catalog.ts";
+import type { ScriptFiles } from "./brand.ts";
+import type { CardFile } from "./catalog.ts";
 import { LANGUAGES } from "./languages.ts";
 import { esc } from "./page.ts";
+import { cardSource } from "./source.ts";
 
 /** The most lines a code card shows: past it, the text gets too small to read. */
 export const MAX_LINES = 40;
@@ -61,19 +61,7 @@ export function checkCode(value: unknown, scripts: ScriptFiles, extra: readonly 
   const known = [...KEYS, ...extra];
   const unknown = Object.keys(v).find((key) => !known.includes(key));
   if (unknown) throw new Error(`${word}: unknown prop ${JSON.stringify(unknown)}; it takes ${known.join(", ")}`);
-  if ((v.code === undefined) === (v.file === undefined)) throw new Error(`${word} takes either code, the text itself, or file, a file in the scripts folder`);
-  const files: CardFile[] = [];
-  let source: string;
-  let fromFile: string | undefined;
-  if (v.file !== undefined) {
-    const { file, inside } = scriptFile(scripts, v.file, `${word}: file`);
-    source = readFileSync(file, "utf8");
-    files.push({ path: inside, sha256: fileHash(file) });
-    fromFile = inside;
-  } else {
-    if (typeof v.code !== "string" || !v.code.trim()) throw new Error(`${word}: code must be non-empty text, got ${JSON.stringify(v.code)}`);
-    source = v.code;
-  }
+  const { text: source, file: fromFile, files } = cardSource(v, "code", scripts, word);
   let lines = source.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
   let start = 1;
   if (v.lines !== undefined) {

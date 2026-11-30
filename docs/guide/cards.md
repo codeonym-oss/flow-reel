@@ -30,6 +30,7 @@ export default script({ url: "http://localhost:4173" }, async ({ page, comment, 
 | `card.image(image, { … }?)` | `kicker?`, `title?`, `caption?`, `frame?: "browser"` (default), `"phone"` or `"none"`, `fit?: "cover"` or `"contain"`, `url?` (the browser bar's) |
 | `card.compare({ … })` | `before`, `after`, `kicker?`, `title?`, `labels?` (two, "Before" and "After" by default) |
 | `card.code({ … })` | `code` or `file` (in the scripts folder), `lines?` (one range of the file, such as `"10-30"`), `language?` (from the file's ending by default), `label?`, `highlight?` (`"4-6,9"`, a number or a list), `reveal?: "lines"` (default), `"type"` or `"none"`, `kicker?`, `title?` |
+| `card.diagram({ … })` | `diagram` (Mermaid) or `file` (a `.mmd` file in the scripts folder), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.outro({ … })` | `title`, `url?` (shown as a button), `links?` (up to four) |
 | `card.custom(page, props?, options?)` | any JSON props, for an HTML page of your own |
 
@@ -66,6 +67,20 @@ await card.code({ code: "npm install flow-reel", language: "shell", reveal: "typ
   the others dim. Give the card a comment, or `ms`, long enough to read it.
 - A part of a file keeps the file's line numbers, and loses its common indent.
 - `language` takes [Shiki's names](https://shiki.style/languages) and aliases; `text` shows it plain.
+
+## Diagrams
+
+```ts
+await card.diagram({ title: "How a view is saved", diagram: `flowchart LR
+  UI[Views menu] --> API[/views API/] --> DB[(Postgres)]` });
+await card.diagram({ file: "diagrams/checkout.mmd" });
+```
+
+- Any [Mermaid](https://mermaid.js.org/intro/) diagram: flowcharts, sequence, class, state and entity-relationship
+  diagrams, timelines and the rest. It is drawn in the card's theme and fonts, and fills the card.
+- It builds part by part in reading order (left to right in a wide diagram, top to bottom in a tall one), edges drawn
+  as lines, from the end of the way in until 60% of the card's length; then it holds whole.
+- A syntax error fails the reel with Mermaid's message, which names the line.
 
 ## Custom cards
 

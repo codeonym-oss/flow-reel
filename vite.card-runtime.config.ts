@@ -5,7 +5,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
   build: {
     outDir: "dist/cards", emptyOutDir: true, target: "es2023", minify: true,
-    lib: { entry: { code: "card-runtime/code.ts" }, formats: ["es"] },
+    lib: { entry: { code: "card-runtime/code.ts", diagram: "card-runtime/diagram.ts" }, formats: ["es"] },
     rollupOptions: { output: { entryFileNames: "[name].js", chunkFileNames: "chunks/[name]-[hash].js" } },
   },
 });

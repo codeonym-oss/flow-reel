@@ -6,6 +6,7 @@ import { type ScriptFiles, scriptFile } from "./brand.ts";
 import { type PageContext, esc, scriptUrl } from "./page.ts";
 import { formatDuration } from "../effects.ts";
 import { codeBody } from "./code.ts";
+import { diagramBody } from "./diagram.ts";
 
 /** How a prop is checked: text, a list of texts, one of a few words, or an image in the script's folder. */
 type PropSpec =
@@ -164,6 +165,8 @@ ${p.kicker || p.title ? `<div class="fr-stack" style="gap:1rem">${p.kicker ? `<s
   },
   // Highlighted code (GH-246): its props are checked by checkCode, and the card runtime draws it.
   code: { props: {}, body: (p, c) => codeBody(p, isLight(c.theme.bg)) },
+  // A Mermaid diagram (GH-247): its props are checked by checkDiagram, and the card runtime draws it.
+  diagram: { props: {}, body: (p) => diagramBody(p) },
   // The card a skip shows (GH-76 decision 008), over the blurred last frame; `durationMs` is the length cut.
   skip: {
     props: { label: { type: "text", required: true }, style: { type: "choice", choices: ["clock", "bar"] } },
@@ -213,7 +216,7 @@ const hash = (file: string) => createHash("sha256").update(readFileSync(file)).d
  * Checks a built-in card's props where the script calls `card.<kind>`: unknown props, missing or empty text, lists
  * and choices throw naming the word. Image props must be files in the script's folder; their hashes are returned.
  */
-export function checkProps(kind: Exclude<BuiltInKind, "skip" | "code">, value: unknown, scripts: ScriptFiles, extra: readonly string[]):
+export function checkProps(kind: Exclude<BuiltInKind, "skip" | "code" | "diagram">, value: unknown, scripts: ScriptFiles, extra: readonly string[]):
   { props: Record<string, unknown>; files: CardFile[] } {
   const word = `card.${kind}()`;
   const spec: Record<string, PropSpec> = KINDS[kind].props;
