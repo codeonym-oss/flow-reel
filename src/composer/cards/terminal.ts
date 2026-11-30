@@ -76,7 +76,7 @@ export function terminalBody(raw: Record<string, unknown>, c: { durationMs: numb
   const rows = p.lines.flatMap((line) => "command" in line ? [`${p.prompt} ${line.command}`] : line.output.split("\n"));
   const widest = Math.max(...rows.map(chars), 20);
   const height = 54 - 8.4 - (p.title ? 9 : 0) - (p.kicker ? 2.6 : 0) - 3 - 4;
-  const size = Math.min(1.8, 78 / (widest * 0.6), height / (rows.length + 1) / 1.5).toFixed(3);
+  const size = Math.min(2.4, 78 / (widest * 0.6), height / (rows.length + 1) / 1.5).toFixed(3);
   let at = start;
   const html = p.lines.map((line, i) => {
     if ("output" in line) {
