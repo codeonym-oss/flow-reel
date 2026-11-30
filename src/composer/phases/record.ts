@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { type Brand, checkBrandFiles } from "../cards/brand.ts";
+import { type Brand, checkBrandFiles, scriptFile } from "../cards/brand.ts";
+import { fileHash } from "../cards/catalog.ts";
 import { overlayRequest } from "../cards/overlays.ts";
 import { cardRequest, cardWords } from "../cards/words.ts";
 import { checkDiagram } from "../media/diagrams.ts";
@@ -50,6 +51,9 @@ export interface RecordJob {
   out: string;
 }
 
+/** The audio files music can be (GH-266): what ffmpeg in the composer image decodes. */
+const MUSIC_TYPES = [".mp3", ".m4a", ".aac", ".ogg", ".opus", ".flac", ".wav"];
+
 const ARCH: Record<string, string> = { x64: "amd64", arm64: "arm64" };
 
 export async function record({ scriptsDir, script: path, brand, out }: RecordJob, integration: Integration, report: Report, holds?: Holds,
@@ -58,6 +62,7 @@ export async function record({ scriptsDir, script: path, brand, out }: RecordJob
   const script = await integration.load(file);
   checkBrandFiles(scriptsDir, brand);
   const { viewport } = script;
+  const music = script.music && { ...scriptFile({ root: scriptsDir, dir: dirname(file) }, script.music.file, "music", MUSIC_TYPES), volume: script.music.volume };
   const capture = join(out, CAPTURE_FILE);
   const display = await startDisplay(viewport);
   let replayed: Awaited<ReturnType<typeof replay>>;
@@ -78,6 +83,7 @@ export async function record({ scriptsDir, script: path, brand, out }: RecordJob
     integration: integration.name,
     platform: `linux/${ARCH[process.arch] ?? process.arch}`,
     viewport, fps: FPS, autoZoom: script.autoZoom,
+    ...(music ? { music: { file: music.inside, sha256: fileHash(music.file), volume: music.volume } } : {}),
     capture: { file: CAPTURE_FILE, frames: videoFrames(capture), cutMs, ...(gaps.length ? { gaps } : {}) },
     steps, events,
   };

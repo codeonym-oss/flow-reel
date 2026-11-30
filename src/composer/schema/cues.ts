@@ -15,6 +15,8 @@ export interface CueSheet {
   fps: number;
   /** False when the script turned automatic zoom off. */
   autoZoom: boolean;
+  /** The music under the reel (GH-266): its path in the scripts folder, its hash, and its volume from 0 to 1. */
+  music?: { file: string; sha256: string; volume: number };
   /** The capture's frames, where in it the video starts, and the spans left out where a hold joined two parts (GH-222). */
   capture: { file: string; frames: number; cutMs: number; gaps?: { t: number; durationMs: number }[] };
   /** The script's steps, without audio. */
@@ -35,6 +37,14 @@ export function validateCues(value: unknown): Errors {
     return errors;
   }
   nonNegative(errors, "", value, "fps");
+  if (value.music !== undefined) {
+    if (!isObject(value.music)) errors.push("music must be an object");
+    else {
+      for (const key of ["file", "sha256"]) text(errors, "music.", value.music, key);
+      const { volume } = value.music;
+      if (!(typeof volume === "number" && volume >= 0 && volume <= 1)) errors.push("music.volume must be from 0 to 1");
+    }
+  }
   if (!isObject(value.capture)) errors.push("capture must be an object");
   else {
     text(errors, "capture.", value.capture, "file");

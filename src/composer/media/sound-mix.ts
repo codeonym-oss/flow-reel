@@ -50,14 +50,41 @@ function writeStereo(file: string, pcm: Float32Array): void {
   writeFileSync(file, data);
 }
 
-/** Quiet effects, plus an unnormalized mix bus when voice exists. Originals are never changed. */
+/** The music under a reel (GH-266): a file in the scripts folder, and how loud, from 0 to 1 of its usual level. */
+export interface Music { file: string; volume: number }
+
+/** How long the music fades in and out, in samples. */
+export const MUSIC_FADE_IN = SAMPLE_RATE, MUSIC_FADE_OUT = 2 * SAMPLE_RATE;
+/** The music's level under the voice's, and how far it goes down while a comment is spoken. */
+const MUSIC_DB = -20, MUSIC_DUCK_DB = -12;
+
+/**
+ * The music bed (GH-266): the track looped (with a short fade at each seam) or cut to `samples`, faded in and out, at
+ * `MUSIC_DB` under the voice's level times `volume`, and lowered by `MUSIC_DUCK_DB` as far as `duck` says (0 to 1).
+ */
+export function musicBed(track: Float32Array, samples: number, level: number, volume: number, duck: Float32Array): Float32Array {
+  const bed = new Float32Array(samples);
+  if (!track.length || volume <= 0) return bed;
+  const seam = Math.min(480, Math.floor(track.length / 4));
+  const gain = level * amplitude(MUSIC_DB) * volume / Math.max(rms(track), 1e-9);
+  for (let i = 0; i < samples; i++) {
+    const at = i % track.length;
+    const edge = track.length > samples ? 1 : Math.min(1, (at + 1) / seam, (track.length - at) / seam);
+    const fade = Math.min(1, i / MUSIC_FADE_IN, (samples - 1 - i) / MUSIC_FADE_OUT);
+    bed[i] = track[at] * gain * edge * Math.max(0, fade) * amplitude(MUSIC_DUCK_DB * duck[i]);
+  }
+  return bed;
+}
+
+/** Quiet effects and music, plus an unnormalized mix bus when voice exists. Originals are never changed. */
 export function assembleSfx(events: readonly ComposerEvent[], timeline: Timeline, voice: string | undefined,
-  work: string, enabled = true): string | undefined {
+  work: string, enabled = true, music?: Music): string | undefined {
   const sfx = join(work, "sound.wav"), mix = join(work, "mix.bus.wav");
   for (const file of [sfx, mix, join(work, "mix.wav")]) rmSync(file, { force: true });
   const samples = Math.round((timeline.frames - timeline.cutFrames) * SAMPLE_RATE / timeline.fps);
   const placements = enabled ? planSfx(events, samples / 48) : [];
-  if (!placements.length) return undefined;
+  const playing = enabled ? music : undefined;
+  if (!placements.length && !playing) return undefined;
   const manifest = JSON.parse(readFileSync(join(assets, "manifest.json"), "utf8")) as { files: Record<SoundAsset, { file: string }> };
   const speech = voice ? decode(voice) : undefined;
   const level = reference(speech);
@@ -99,6 +126,10 @@ export function assembleSfx(events: readonly ComposerEvent[], timeline: Timeline
     }
   }
   for (let i = 0; i < samples; i++) bus[i] *= amplitude(-6 * duck[i]);
+  if (playing) {
+    const bed = musicBed(decode(playing.file), samples, level, playing.volume, duck);
+    for (let i = 0; i < samples; i++) bus[i] += bed[i];
+  }
   writeStereo(sfx, bus);
   if (!speech) return sfx;
   for (let i = 0; i < samples; i++) bus[i] += speech[i] ?? 0;

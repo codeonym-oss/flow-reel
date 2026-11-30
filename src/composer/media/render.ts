@@ -3,7 +3,7 @@ import { rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Timeline } from "../timeline.ts";
 import type { ComposerEvent } from "../schema/events.ts";
-import { assembleSfx } from "./sound-mix.ts";
+import { assembleSfx, type Music } from "./sound-mix.ts";
 import { videoFrames } from "./recording.ts";
 import { polishFilters } from "./polish-render.ts";
 import type { DrawnOverlay } from "./overlays.ts";
@@ -159,11 +159,13 @@ interface RenderOptions {
   sound?: boolean;
   /** False when the script turned automatic zoom off. */
   autoZoom?: boolean;
+  /** The music under the reel, its file's full path (GH-266). */
+  music?: Music;
 }
 
-export function renderTimeline({ capture, video, voice, audioDir, viewport: [width, height], timeline, clips = {}, overlays = [], events = [], sound = true, autoZoom = true }: RenderOptions): void {
+export function renderTimeline({ capture, video, voice, audioDir, viewport: [width, height], timeline, clips = {}, overlays = [], events = [], sound = true, autoZoom = true, music }: RenderOptions): void {
   const hasVoice = assembleVoice(voice, audioDir, timeline);
-  const effects = assembleSfx(events, timeline, hasVoice ? voice : undefined, dirname(voice), sound);
+  const effects = assembleSfx(events, timeline, hasVoice ? voice : undefined, dirname(voice), sound, music);
   let audio = hasVoice ? voice : effects;
   if (hasVoice && effects) {
     audio = join(dirname(voice), "mix.wav");

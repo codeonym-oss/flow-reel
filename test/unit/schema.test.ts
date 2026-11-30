@@ -161,6 +161,8 @@ describe("validateManifest", () => {
     expect(validateManifest(manifest)).toEqual([]);
     const { voice: _, ...silent } = manifest;
     expect(validateManifest(silent)).toEqual([]);
+    expect(validateManifest({ ...manifest, music: { file: "sounds/theme.mp3", sha256: "c".repeat(64) } })).toEqual([]);
+    expect(validateManifest({ ...manifest, music: { file: "sounds/theme.mp3" } })).toContain("music.sha256 must be a SHA-256 hex digest");
   });
 
   it("names what is wrong", () => {

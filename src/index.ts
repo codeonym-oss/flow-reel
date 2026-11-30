@@ -244,6 +244,12 @@ export interface ScriptOptions {
    * (`"2026-01-05T09:00:00Z"`); its clock runs on from there. Without it, the page has the computer's own clock.
    */
   date?: string;
+  /**
+   * Music under the whole reel: an audio file in the scripts folder, relative to the script, or `{ file, volume }` with
+   * `volume` from 0 to 1 (1, its usual level, by default). It loops or is cut to the reel's length, fades in and out,
+   * and goes down while a comment is spoken. `--no-sound` mutes it.
+   */
+  music?: string | { file: string; volume?: number };
 }
 
 export interface ScriptContext {
@@ -310,8 +316,8 @@ export interface Interrupt {
 export type ScriptBody = (context: ScriptContext) => Promise<void>;
 
 export interface Script {
-  /** The options, with their defaults; `date` stays optional: without it the page has the real clock. */
-  options: Required<Omit<ScriptOptions, "date">> & Pick<ScriptOptions, "date">;
+  /** The options, with their defaults; `date` and `music` stay optional: without a date the page has the real clock. */
+  options: Required<Omit<ScriptOptions, "date" | "music">> & Pick<ScriptOptions, "date" | "music">;
   body: ScriptBody;
 }
 

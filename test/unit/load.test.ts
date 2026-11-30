@@ -36,6 +36,20 @@ export default script({ url: "http://localhost:1", viewport: ${viewport} as [num
     }
   });
 
+  it("loads music as a path or { file, volume }, and rejects anything else (GH-266)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "flow-reel-load-"));
+    const load = (music: string) => {
+      writeFileSync(join(dir, "demo.ts"), `import { script } from "flow-reel";
+export default script({ url: "http://localhost:1", music: ${music} }, async () => {});\n`);
+      return loadInNode(join(dir, "demo.ts"));
+    };
+    expect(JSON.parse(load('"sounds/theme.mp3"')).options.music).toBe("sounds/theme.mp3");
+    expect(JSON.parse(load('{ file: "theme.ogg", volume: 0.4 }')).options.music).toEqual({ file: "theme.ogg", volume: 0.4 });
+    for (const music of ['""', '{ file: "a.mp3", volume: 2 }', '{ file: "a.mp3", loop: true } as never', "3 as never", "{ volume: 1 } as never"]) {
+      expect(() => load(music), music).toThrow(/music must be an audio file's path, or \{ file, volume \} with volume from 0 to 1/);
+    }
+  });
+
   it("loads a date or a date and time, and rejects anything else (GH-220)", () => {
     const dir = mkdtempSync(join(tmpdir(), "flow-reel-load-"));
     const load = (date: string) => {

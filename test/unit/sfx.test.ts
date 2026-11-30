@@ -59,3 +59,27 @@ it("plays one click sound for a double-click's two presses, but separate sounds 
   const clicks = planSfx([click(1000), click(1000.2), click(1500)], 2000).filter((p) => p.asset === "click");
   expect(clicks.map((p) => p.sample)).toEqual([48000, 72000]);
 });
+
+it("lays music under the reel: looped, faded in and out, at its level and volume, lower under speech (GH-266)", async () => {
+  const { musicBed, MUSIC_FADE_IN, MUSIC_FADE_OUT } = await import("../../src/composer/media/sound-mix.ts");
+  const track = Float32Array.from({ length: 48000 }, (_, i) => (i % 2 ? 0.5 : -0.5));
+  const samples = 48000 * 5, level = 0.1, none = new Float32Array(samples);
+  const bed = musicBed(track, samples, level, 1, none);
+  expect(bed.length).toBe(samples);
+  expect(Math.abs(bed[0])).toBe(0);
+  expect(bed[samples - 1]).toBeCloseTo(0, 6);
+  // Mid-way through its second loop, past the seam and the fades: the voice's level, 20 dB down.
+  const steady = Math.abs(bed[48000 * 2 + 24001]);
+  expect(steady).toBeCloseTo(level * 10 ** (-20 / 20), 6);
+  expect(Math.abs(bed[MUSIC_FADE_IN / 2 + 1])).toBeCloseTo(steady / 2, 3);
+  expect(Math.abs(bed[samples - MUSIC_FADE_OUT / 4])).toBeCloseTo(steady / 4, 2);
+  // Each loop's seam fades through silence, so a cut in the track doesn't click.
+  expect(Math.abs(bed[48000 * 2])).toBeLessThan(steady / 100);
+  expect(Math.abs(musicBed(track, samples, level, 0.5, none)[48000 * 2 + 24001])).toBeCloseTo(steady / 2, 6);
+  expect(musicBed(track, samples, level, 0, none).every((v) => Math.abs(v) === 0)).toBe(true);
+  const ducked = musicBed(track, samples, level, 1, new Float32Array(samples).fill(1));
+  expect(Math.abs(ducked[48000 * 2 + 24001])).toBeCloseTo(steady * 10 ** (-12 / 20), 6);
+  // A track longer than the reel is cut, with no seam.
+  const long = Float32Array.from({ length: samples * 2 }, () => 0.25);
+  expect(musicBed(long, samples, level, 1, none)[48000 * 2]).toBeCloseTo(level * 10 ** (-20 / 20), 6);
+});

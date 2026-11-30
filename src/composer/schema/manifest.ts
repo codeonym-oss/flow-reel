@@ -9,6 +9,8 @@ export interface Manifest {
   composer: { version: string; platform: string };
   integration: string;
   voice?: { adapter: string; voice: string; seed: number; language: string };
+  /** The music under the reel (GH-266): its path in the scripts folder and its hash. */
+  music?: { file: string; sha256: string };
   /** Every file of the reel except manifest.json and work/, sorted by path. */
   files: ManifestFile[];
 }
@@ -37,6 +39,10 @@ export function validateManifest(value: unknown): Errors {
     text(errors, "composer.", value.composer, "platform");
   }
   text(errors, "", value, "integration");
+  if (value.music !== undefined) {
+    if (!isObject(value.music)) errors.push("music must be an object");
+    else { text(errors, "music.", value.music, "file"); digest(errors, "music.", value.music); }
+  }
   if (value.voice !== undefined) {
     if (!isObject(value.voice)) errors.push("voice must be an object");
     else {

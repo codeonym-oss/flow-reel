@@ -37,7 +37,8 @@ export async function render({ plan, capture, audioRoot, scriptsDir, brand, out 
   report({ type: "drawing", what: "picture" });
   const video = join(work, VIDEO_FILE);
   renderTimeline({ capture, video, voice: join(work, "voice.wav"), audioDir: audioRoot, viewport, timeline, clips, overlays,
-    events: log.events, sound: plan.sound, autoZoom: log.autoZoom });
+    events: log.events, sound: plan.sound, autoZoom: log.autoZoom,
+    ...(plan.music ? { music: { file: join(scriptsDir, plan.music.file), volume: plan.music.volume } } : {}) });
   const rendered: Rendered = { version: 1, durationMs: durationMs(video) };
   writeFileSync(join(out, RENDERED_FILE), `${JSON.stringify(rendered, null, 2)}\n`);
   renameSync(video, join(out, VIDEO_FILE));
