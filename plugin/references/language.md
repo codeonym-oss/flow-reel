@@ -171,6 +171,10 @@ export default script({ url: "http://localhost:4173/" }, async ({ page, comment,
 | `card.feature({ … })` | `title`, `points` (one to five short lines), `kicker?`, `image?` (in a browser window), `imageSide?: "right"` or `"left"` |
 | `card.image(image, { … }?)` | `kicker?`, `title?`, `caption?`, `frame?: "browser"` (default), `"phone"` or `"none"`, `fit?: "cover"` or `"contain"`, `url?` (the browser bar's) |
 | `card.compare({ … })` | `before`, `after`, `kicker?`, `title?`, `labels?` (two; "Before" and "After") |
+| `card.code({ … })` | `code` or `file` (in the scripts folder), `lines?` (one range of the file, `"10-30"`), `language?` (from the file's ending), `label?`, `highlight?` (`"4-6,9"`), `reveal?: "lines"` (default), `"type"` or `"none"`, `kicker?`, `title?` |
+| `card.diagram({ … })` | `diagram` (Mermaid) or `file` (a `.mmd` file), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.chart({ … })` | `kind: "bar"`, `"line"` or `"donut"`, `labels` (up to 24), `series` (up to six `{ name?, values }`; one for a donut), `unit?`, `reveal?: "grow"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.terminal({ … })` | `lines` (`{ command }` typed, `{ output }` shown), `prompt?` (`"$"`), `label?`, `reveal?: "type"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.outro({ … })` | `title`, `url?` (a button), `links?` (up to four) |
 | `card.custom(page, props?, options?)` | any JSON props, for an HTML page of your own |
 
@@ -187,6 +191,38 @@ Every card also takes these options, in its props object (or as `options` for `c
   screenshot while exploring) or ask the person; never invent one.
 - The camera eases back to the full screen as a card comes. No cursor or zoom is drawn on a card.
 - A wrong prop, option or path throws where the card is written, naming it. Cards can't go inside `speedUp` or `skip`.
+
+### Explaining cards
+
+Code, a diagram, a chart and a terminal session explain what the app can't show. Each builds while its comment is
+spoken (from the end of the way in to 60% of the card), then holds whole:
+
+```ts
+import { script } from "flow-reel";
+
+export default script({ url: "http://localhost:4173/" }, async ({ comment, card }) => {
+  comment("Install it, and make your project a workspace.");
+  await card.terminal({ label: "zsh", lines: [
+    { command: "npm install orbit-views" }, { output: "added 3 packages in 1s" },
+  ] });
+  comment("A view is saved in one call.");
+  await card.code({ file: "snippets/save-view.ts", lines: "12-24", highlight: "16-18", title: "Saving a view" });
+  comment("The menu asks the API, which writes the view to Postgres.");
+  await card.diagram({ title: "How a view is saved", diagram: `flowchart LR
+  UI[Views menu] --> API[/views API/] --> DB[(Postgres)]` });
+  comment("Opening a filtered list went from 820 to 490 milliseconds.");
+  await card.chart({ kind: "bar", title: "Checkout time", unit: "ms", labels: ["2.3", "2.4"],
+    series: [{ name: "p95", values: [820, 490] }] });
+});
+```
+
+- **`card.code`** shows at most 40 lines: take the part that matters with `lines`, and point at the key lines with
+  `highlight`; the others dim once it is shown. `language` takes Shiki's names (`ts`, `python`, `shell`, `text`).
+- **`card.diagram`** takes any Mermaid diagram (flowchart, sequence, class, state, entity-relationship…). It builds in
+  reading order. A Mermaid syntax error throws where the card is written, naming the line.
+- **`card.chart`**: with several series, each needs a `name`. Read data from a file in the script and pass the values.
+- **`card.terminal`** runs nothing: it plays what the script writes. At most 24 rows.
+- Give each one a comment long enough to read it: the build takes 60% of the card.
 
 ### Custom cards
 
