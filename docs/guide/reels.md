@@ -76,6 +76,9 @@ reel; make it again then.
 A reel with chapter cards also shows its chapters as video sites read them, ready to paste in a description: `0:00`
 first, with the intro's title (else "Intro"), then each chapter card where it plays, as `m:ss Title`.
 
+"A poster" plays the reel: pause on a good moment and "Use this moment" saves that frame as a PNG at the video's size,
+named after the script and the moment (`settings-0-05.png`), for a video's thumbnail or the docs.
+
 ## Notes on a reel
 
 In the studio, a reel's Notes tab plays it with its notes on the timeline. Pause where something should change and add

@@ -297,9 +297,42 @@ function Share({ workspace, name, toast }: { workspace: string; name: string; to
         <span class="faint small">Paste them in the video's description{shared.chapters.split("\n").length < 3 ? "; most sites show chapters from three on" : ""}.</span>
         <pre class="mono">{shared.chapters}</pre></div>
         <button class="btn sm" onClick={() => copy(shared.chapters!, "Copied the chapters")}>Copy</button></div>}
+      <Poster workspace={workspace} name={name} toast={toast} />
       <div class="share-row"><div class="what"><b>The reel's folder</b><span class="faint small mono">{shared?.folder}</span></div>
         <button class="btn sm" disabled={!shared} onClick={() => shared && copy(shared.folder, "Copied the folder's path")}>Copy its path</button></div>
     </div>
+  );
+}
+
+/** `m-ss`, or `h-mm-ss`, of a moment in seconds: for a file name. */
+const momentName = (seconds: number) => {
+  const s = Math.floor(seconds), [h, m] = [Math.floor(s / 3600), Math.floor(s / 60) % 60];
+  return `${h ? `${h}-${String(m).padStart(2, "0")}` : m}-${String(s % 60).padStart(2, "0")}`;
+};
+
+/** A still of the reel at the moment shown, saved as a PNG at the video's size (GH-273): grabbed from the video played. */
+function Poster({ workspace, name, toast }: { workspace: string; name: string; toast: (text: string) => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const save = () => {
+    const shown = video.current;
+    if (!shown?.videoWidth) { toast("The video isn't loaded yet."); return; }
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [shown.videoWidth, shown.videoHeight];
+    canvas.getContext("2d")!.drawImage(shown, 0, 0);
+    const file = `${name.split("/").pop()}-${momentName(shown.currentTime)}.png`;
+    canvas.toBlob((blob) => {
+      if (!blob) { toast("The frame couldn't be saved."); return; }
+      const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: file });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      toast(`Saved ${file}`);
+    }, "image/png");
+  };
+  return (
+    <div class="share-row poster"><div class="what"><b>A poster</b>
+      <span class="faint small">Pause where the reel looks its best, then save that frame as a PNG, at the video's size.</span>
+      <video ref={video} src={reelUrl(workspace, name, "video.mp4")} controls preload="metadata" muted /></div>
+      <button class="btn sm primary" onClick={save}>Use this moment</button></div>
   );
 }
 
