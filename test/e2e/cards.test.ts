@@ -100,6 +100,7 @@ describe("built-in cards", () => {
       job("image-browser", "image", { image: "shots/app.png", title: "Your views, one click away", url: "orbit.dev/projects" }, { frames: 60, enter: "cut", exit: "cut", theme: themeFor("paper") }),
       job("image-phone", "image", { image: "shots/phone.png", kicker: "Mobile", title: "On your phone too", caption: "The same views, wherever you are", frame: "phone" }, { frames: 60, enter: "cut", exit: "cut" }),
       job("compare", "compare", { before: "shots/old.png", after: "shots/app.png", kicker: "Before and after", title: "Six filters, or one click", labels: ["2.3", "2.4"] }, { frames: 75, enter: "cut", exit: "cut" }),
+      job("quote", "quote", { quote: "We cut our weekly reporting time in half.", author: "Ana Ruiz", role: "Head of operations, Orbit", image: "shots/phone.png" }, { frames: 60, enter: "cut", exit: "cut", theme: themeFor("paper") }),
       job("skip-clock", "skip", { label: "{duration} skipped", style: "clock", durationMs: 38_000 }, { frames: 60, enter: "cut", exit: "cut" }),
       job("skip-bar", "skip", { label: "{duration} skipped", style: "bar", durationMs: 112_000 }, { frames: 60, enter: "cut", exit: "cut", theme: themeFor("paper") }),
     ];

@@ -165,6 +165,15 @@ export interface TerminalCard extends CardOptions {
   kicker?: string;
   title?: string;
 }
+/** What someone said, and who: the longer the quote, the smaller its words. */
+export interface QuoteCard extends CardOptions {
+  quote: string;
+  author?: string;
+  /** Under the author, such as "Head of support, Orbit". */
+  role?: string;
+  /** The author's picture, shown round: a PNG, JPEG, WebP or SVG in the script's folder, relative to the script. */
+  image?: string;
+}
 /** A card that closes the reel: the title, a link to go to, and a few more links. */
 export interface OutroCard extends CardOptions {
   title: string;
@@ -208,6 +217,8 @@ export interface Cards {
   terminal(card: TerminalCard): Promise<void>;
   /** A table: `await card.table({ columns: ["Plan", "Seats", "Price"], rows: [["Free", 1, 0], ["Team", 10, 12]] })`. */
   table(card: TableCard): Promise<void>;
+  /** What someone said: `await card.quote({ quote: "We cut our reporting time in half.", author: "Ana Ruiz", role: "Ops, Orbit" })`. */
+  quote(card: QuoteCard): Promise<void>;
   /** A closing card: `await card.outro({ title: "Try saved views", url: "orbit.dev/views" })`. */
   outro(card: OutroCard): Promise<void>;
   /**
