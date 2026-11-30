@@ -62,7 +62,7 @@ describe("the Scripts screen's data", () => {
 
   it("marks the lines changed since the last reel, against the copy its run kept", async () => {
     const { data, root } = await setUp("one\ntwo\nthree");
-    expect(source(data, ID, "a")).toEqual({ name: "a", path: "a.reel.ts", lines: ["one", "two", "three"], changed: [], noReel: true });
+    expect(source(data, ID, "a")).toEqual({ name: "a", path: "a.reel.ts", lines: ["one", "two", "three"], sha256: sha256Text("one\ntwo\nthree"), changed: [], noReel: true });
     const run = await startRun(data, root);
     const journal = openJournal(run.dir);
     for (const phase of ["record", "voice", "plan", "render", "publish"] as const) {
