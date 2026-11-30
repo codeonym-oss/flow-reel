@@ -47,7 +47,7 @@ jobs:
             exit 0
           fi
           echo "$changed"
-          runtime='^(src/|web/|card-runtime/|docker/|test/e2e/|plugin/examples/|scripts/(consumer|package)\.ts$|package(-lock)?\.json$|tsconfig(\.build)?\.json$|vite(\.card-runtime|\.diagram-check)?\.config\.ts$|\.dockerignore$|\.github/workflows/ci\.yml$)'
+          runtime='^(src/|web/|card-runtime/|docker/|test/e2e/|plugin/examples/|scripts/(consumer|package)\.ts$|package(-lock)?\.json$|tsconfig(\.build)?\.json$|vite(\.card-runtime|\.checks)?\.config\.ts$|\.dockerignore$|\.github/workflows/ci\.yml$)'
           code="$runtime|^(test/|plugin/|scripts/|vitest\.config\.ts$|release-please-config\.json$|\.release-please-manifest\.json$|\.github/workflows/)"
           any() { printf '%s\n' "$changed" | grep -qE "$1" && echo true || echo false; }
           echo "code=$(any "$code")" | tee -a "$GITHUB_OUTPUT"

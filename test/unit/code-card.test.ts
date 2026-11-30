@@ -79,5 +79,7 @@ describe("the code card (GH-246)", () => {
     expect(served("/fr/runtime/chunks/ts-abc.js")).toMatch(/dist\/cards\/chunks\/ts-abc\.js$/);
     expect(fileFor("/fr/runtime/../../package.json", "b.png", root)).toBeUndefined();
     expect(fileFor("/fr/runtime/chunks/../../x.js", "b.png", root)).toBeUndefined();
+    expect(served("/fr/runtime/formula.css")).toMatch(/dist\/cards\/formula\.css$/);
+    expect(fileFor("/fr/runtime/formula.html", "b.png", root)).toBeUndefined();
   });
 });

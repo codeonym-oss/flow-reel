@@ -107,6 +107,20 @@ export interface DiagramCard extends CardOptions {
   title?: string;
 }
 /**
+ * TeX formulas, from the script (`formula`) or a `.tex` file in the scripts folder (`file`), drawn by KaTeX in the card's
+ * theme; a blank line starts the next formula, up to six. TeX KaTeX can't read throws where it is called, with its message.
+ */
+export interface FormulaCard extends CardOptions {
+  /** The TeX, as in `"E = mc^2"`; give this or `file`. */
+  formula?: string;
+  /** A TeX file in the scripts folder, relative to the script. */
+  file?: string;
+  /** `"build"` one formula after another (the default), or `"none"`: all from the start. */
+  reveal?: "build" | "none";
+  kicker?: string;
+  title?: string;
+}
+/**
  * A bar, line or donut chart from the script's data, in the card's theme, grown as the card plays, its values labelled.
  * Several series get a legend; a donut takes one series and shows each label's share.
  */
@@ -171,6 +185,8 @@ export interface Cards {
   code(card: CodeCard): Promise<void>;
   /** A Mermaid diagram, built part by part: `await card.diagram({ file: "diagrams/checkout.mmd", title: "Checkout" })`. */
   diagram(card: DiagramCard): Promise<void>;
+  /** TeX formulas, one after another: `await card.formula({ formula: "\\frac{n(n+1)}{2}", title: "The sum" })`. */
+  formula(card: FormulaCard): Promise<void>;
   /** A chart: `await card.chart({ kind: "bar", labels: ["2.3", "2.4"], series: [{ values: [820, 490] }], unit: "ms" })`. */
   chart(card: ChartCard): Promise<void>;
   /** A terminal session: `await card.terminal({ lines: [{ command: "npm install flow-reel" }, { output: "added 12 packages" }] })`. */

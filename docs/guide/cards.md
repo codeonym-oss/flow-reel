@@ -31,6 +31,7 @@ export default script({ url: "http://localhost:4173" }, async ({ page, comment, 
 | `card.compare({ … })` | `before`, `after`, `kicker?`, `title?`, `labels?` (two, "Before" and "After" by default) |
 | `card.code({ … })` | `code` or `file` (in the scripts folder), `lines?` (one range of the file, such as `"10-30"`), `language?` (from the file's ending by default), `label?`, `highlight?` (`"4-6,9"`, a number or a list), `reveal?: "lines"` (default), `"type"` or `"none"`, `kicker?`, `title?` |
 | `card.diagram({ … })` | `diagram` (Mermaid) or `file` (a `.mmd` file in the scripts folder), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.formula({ … })` | `formula` (TeX; a blank line starts the next, up to six) or `file` (a `.tex` file in the scripts folder), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.chart({ … })` | `kind: "bar"`, `"line"` or `"donut"`, `labels` (up to 24), `series` (up to six `{ name?, values }`, one for a donut), `unit?`, `reveal?: "grow"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.terminal({ … })` | `lines` (`{ command }` typed, `{ output }` shown), `prompt?` (`"$"` by default), `label?` (the window's tab), `reveal?: "type"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.outro({ … })` | `title`, `url?` (shown as a button), `links?` (up to four) |
@@ -84,6 +85,22 @@ await card.diagram({ file: "diagrams/checkout.mmd" });
   as lines, from the end of the way in until 60% of the card's length; then it holds whole.
 - A syntax error stops the compose where the script calls `card.diagram`, with Mermaid's message, which names the
   line.
+
+## Formulas
+
+```ts
+await card.formula({ title: "Why it adds up", formula: String.raw`\sum_{i=1}^{n} i = \frac{n(n+1)}{2}
+
+E = mc^2` });
+await card.formula({ file: "formulas/cost.tex", reveal: "none" });
+```
+
+- TeX as [KaTeX](https://katex.org/docs/supported) draws it: fractions, sums, integrals, matrices, `aligned` and the
+  rest. `String.raw` keeps the backslashes as typed. It is drawn in the card's text colour with KaTeX's own fonts,
+  centred, and shrunk until the widest formula fits.
+- A blank line starts the next formula, up to six. They appear one after another, from the end of the way in until
+  60% of the card's length; `reveal: "none"` shows them all at once.
+- TeX KaTeX can't read stops the compose where the script calls `card.formula`, with KaTeX's message.
 
 ## Charts
 

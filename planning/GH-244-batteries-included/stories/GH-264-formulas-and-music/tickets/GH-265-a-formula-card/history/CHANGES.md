@@ -1,0 +1,1 @@
+- 2026-11-30: tracked; implemented on feat/265-formula-card; painted locally in both themes.
