@@ -10,9 +10,13 @@ import { Score } from "./score.tsx";
 const COMPOSE = [["record", "Recording"], ["voice", "Voicing"], ["plan", "Planning"], ["render", "Rendering"], ["publish", "Publishing"]] as const;
 const CHECK = [["check", "Checking"]] as const;
 const GIF = [["gif", "Making the GIF"]] as const;
-/** A run's phases and their names: a check has one (GH-168). */
-const phasesOf = (run: Pick<LiveRun, "kind">): readonly (readonly [string, string])[] => run.kind === "check" ? CHECK : run.kind === "gif" ? GIF : COMPOSE;
-const DOING: Record<string, string> = Object.fromEntries([...COMPOSE, ...CHECK, ...GIF].map(([phase, name]) => [phase, name.toLowerCase()]));
+const REFRAME = [["reframe", "Making the reel's new shape"]] as const;
+/** A run's phases and their names: a check and an export have one (GH-168, GH-187, GH-294). */
+const phasesOf = (run: Pick<LiveRun, "kind">): readonly (readonly [string, string])[] =>
+  run.kind === "check" ? CHECK : run.kind === "gif" ? GIF : run.kind === "vertical" || run.kind === "square" ? REFRAME : COMPOSE;
+const DOING: Record<string, string> = Object.fromEntries([...COMPOSE, ...CHECK, ...GIF, ...REFRAME].map(([phase, name]) => [phase, name.toLowerCase()]));
+/** What an export run made, beside the reel. */
+const MADE = { gif: ["The GIF is ready", "gif"], vertical: ["The vertical reel is ready", "vertical.mp4"], square: ["The square reel is ready", "square.mp4"] } as const;
 /** The phases that replay the script, so report its steps. */
 const replays = (phase?: string) => phase === "record" || phase === "check";
 const AGAIN_MS = 2000;
@@ -285,7 +289,7 @@ export function Actions({ run, command, toast, holds = false }: { run: LiveRun; 
   }
   return (
     <span class="confirm">
-      {run.state === "done" && run.kind !== "check" && <a class="btn primary" href={`/reels/${run.id.replace(/\/\d+$/, "")}/${run.script}`}>{run.kind === "gif" ? "Share it" : "Open the reel"}</a>}
+      {run.state === "done" && run.kind !== "check" && <a class="btn primary" href={`/reels/${run.id.replace(/\/\d+$/, "")}/${run.script}`}>{run.kind && run.kind in MADE ? "Share it" : "Open the reel"}</a>}
       {run.resume && <button class="btn primary" disabled={busy} onClick={resume}>{busy ? "Starting…" : `Resume from ${DOING[run.resume] ?? run.resume}`}</button>}
       {(run.state === "failed" || run.state === "cancelled" || run.lost) &&
         <button class={`btn ${run.resume ? "" : "primary"}`} disabled={busy} onClick={again}>Run again</button>}
@@ -485,8 +489,9 @@ export function Stage({ run, steps, pictures, target, use }: { run: LiveRun; ste
     text = run.resume ? `${kept ? `${kept[0]!.toUpperCase()}${kept.slice(1)}: done and kept. ` : ""}Resume goes on from ${DOING[run.resume]}${run.resume === "record" ? "" : "; it never records again"}.`
       : run.lost ? `It can't go on: ${run.lost}. Run again starts a new run.` : run.why ?? "";
   } else if (run.state === "done") {
-    title = run.kind === "check" ? "Every step worked in the app" : run.kind === "gif" ? "The GIF is ready" : "The reel is ready";
-    text = run.kind === "gif" ? `${run.script}.gif, beside the reel: its Share tab downloads it.` : run.reel ?? "";
+    const made = run.kind && run.kind !== "check" ? MADE[run.kind] : undefined;
+    title = run.kind === "check" ? "Every step worked in the app" : made ? made[0] : "The reel is ready";
+    text = made ? `${run.script}.${made[1]}, beside the reel: its Share tab downloads it.` : run.reel ?? "";
   } else {
     title = "Cancelled"; text = "Run again starts a new run of the script.";
   }

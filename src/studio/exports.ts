@@ -85,7 +85,11 @@ export function exportsOf(data: string, id: string, name: string): ExportsView {
     const { mtimeMs: at, size: bytes } = statSync(fileOf(dir, format));
     return { format, path: slashes(relative(workspace.root, fileOf(dir, format))), at: new Date(at).toISOString(), bytes, ...(at < made ? { older: true as const } : {}) };
   });
-  const making = trackedRuns(data, id).find((run) => run.script === name && run.state.kind === "gif" && !isEnded(run.state));
+  const making: NonNullable<ExportsView["making"]> = {};
+  for (const run of trackedRuns(data, id)) {
+    const kind = run.state.kind;
+    if (run.script === name && (kind === "gif" || kind === "vertical" || kind === "square") && !isEnded(run.state)) making[kind] = `${localSlug(known)}/${run.number}`;
+  }
   const chapters = chaptersOf(readEvents(dir));
-  return { folder: dir, files, ...(making ? { making: `${localSlug(known)}/${making.number}` } : {}), ...(chapters ? { chapters } : {}) };
+  return { folder: dir, files, ...(Object.keys(making).length ? { making } : {}), ...(chapters ? { chapters } : {}) };
 }

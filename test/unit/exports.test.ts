@@ -1,11 +1,14 @@
 // Exports (GH-186): Markdown written beside a reel.
-import { readFileSync, utimesSync } from "node:fs";
+import { readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { rememberWorkspace } from "../../src/host/data.ts";
-import { chaptersOf, exportMarkdown, exportsOf, markdown } from "../../src/studio/exports.ts";
+import { openJournal } from "../../src/host/journal.ts";
+import { takeLock } from "../../src/host/lock.ts";
+import type { OtherKind } from "../../src/run/phases.ts";
+import { chaptersOf, exportFileOf, exportMarkdown, exportsOf, markdown } from "../../src/studio/exports.ts";
 import { findWorkspace } from "../../src/workspace/workspace.ts";
-import { CONFIG, folder, project, writeReel } from "./runs.ts";
+import { CONFIG, folder, project, startRun, writeReel } from "./runs.ts";
 
 const ID = CONFIG.workspace.id;
 
@@ -22,6 +25,27 @@ describe("exports", () => {
     const later = new Date(Date.now() + 60_000);
     utimesSync(join(reel, "manifest.json"), later, later);
     expect(exportsOf(data, ID, "a").files[0]).toMatchObject({ older: true });
+  });
+
+  it("names the run making each export, and lists a vertical and a square reel (GH-295)", async () => {
+    const [data, root] = [folder(), project()];
+    rememberWorkspace(data, findWorkspace(root));
+    const reel = join(root, "reels/out/a.reel");
+    writeReel(reel, ["Open it."], 3_000);
+    // A run going on: its journal started, its owner's lock held.
+    const going = async (kind: OtherKind) => {
+      const run = await startRun(data, root, kind);
+      openJournal(run.dir, undefined, kind).close();
+      return { run, lock: takeLock(join(run.dir, "owner.lock"))! };
+    };
+    const runs = [await going("vertical"), await going("gif"), await going("check")];
+    const [vertical, gif] = runs.map(({ run }) => run);
+    expect(exportsOf(data, ID, "a").making).toEqual({ vertical: `shop/${vertical!.number}`, gif: `shop/${gif!.number}` });
+    for (const { lock } of runs) lock.release();
+    writeFileSync(join(root, "reels/out/a.square.mp4"), "mp4");
+    expect(exportsOf(data, ID, "a").files.map(({ format, path }) => [format, path])).toEqual([["square", "reels/out/a.square.mp4"]]);
+    expect(exportFileOf(data, ID, "a", "square")).toBe(join(root, "reels/out/a.square.mp4"));
+    expect(() => exportFileOf(data, ID, "a", "webm")).toThrow("format is md, gif, vertical or square");
   });
 
   it("shows the video with its captions, and the comments as plain text", () => {
