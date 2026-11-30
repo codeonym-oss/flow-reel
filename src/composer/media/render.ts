@@ -6,6 +6,7 @@ import type { ComposerEvent } from "../schema/events.ts";
 import { assembleSfx, type Music } from "./sound-mix.ts";
 import { videoFrames } from "./recording.ts";
 import { polishFilters } from "./polish-render.ts";
+import { focusTrack } from "../focus.ts";
 import type { DrawnOverlay } from "./overlays.ts";
 
 function ffmpeg(args: string[]): string {
@@ -161,9 +162,11 @@ interface RenderOptions {
   autoZoom?: boolean;
   /** The music under the reel, its file's full path (GH-266). */
   music?: Music;
+  /** Where to write the focus track, the camera's point in the video (GH-293). */
+  focus?: string;
 }
 
-export function renderTimeline({ capture, video, voice, audioDir, viewport: [width, height], timeline, clips = {}, overlays = [], events = [], sound = true, autoZoom = true, music }: RenderOptions): void {
+export function renderTimeline({ capture, video, voice, audioDir, viewport: [width, height], timeline, clips = {}, overlays = [], events = [], sound = true, autoZoom = true, music, focus }: RenderOptions): void {
   const hasVoice = assembleVoice(voice, audioDir, timeline);
   const effects = assembleSfx(events, timeline, hasVoice ? voice : undefined, dirname(voice), sound, music);
   let audio = hasVoice ? voice : effects;
@@ -175,11 +178,12 @@ export function renderTimeline({ capture, video, voice, audioDir, viewport: [wid
     "stream=width,height", "-of", "json", capture], { encoding: "utf8" })).streams[0];
   // The timeline's frames go straight into the one delivery encode: no master file in between.
   const master = masterFilters(timeline, clips, audio ? 2 : 1, [dimensions.width, dimensions.height]);
-  const polish = polishFilters(events, { viewport: [width, height], source: [dimensions.width, dimensions.height],
+  const camera = { viewport: [width, height] as [number, number], source: [dimensions.width, dimensions.height] as [number, number],
     fps: timeline.fps, frames: timeline.frames - timeline.cutFrames, autoZoom, stretches: timeline.stretches,
     // Nothing is drawn over a card either, and the crop is full (GH-62 decision 003).
-    cardSpans: timeline.cards.map(({ startMs, endMs }) => ({ startMs, endMs })), overlays },
-    video, (audio ? 2 : 1) + master.inputs.length / 2);
+    cardSpans: timeline.cards.map(({ startMs, endMs }) => ({ startMs, endMs })) };
+  const polish = polishFilters(events, { ...camera, overlays }, video, (audio ? 2 : 1) + master.inputs.length / 2);
+  if (focus) writeFileSync(focus, `${JSON.stringify(focusTrack(events, camera))}\n`);
   const graph = video + ".filters";
   writeFileSync(graph, `${master.filters};[master]trim=start_frame=${timeline.cutFrames},setpts=PTS-STARTPTS[trimmed];${polish.filters}`);
   // FFmpeg 8+ removed the old script option; the recording image still uses FFmpeg 6.

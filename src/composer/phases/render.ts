@@ -9,7 +9,7 @@ import { durationMs } from "../media/recording.ts";
 import { renderTimeline } from "../media/render.ts";
 import type { CardPainter } from "../ports.ts";
 import type { Report } from "../progress.ts";
-import { RENDERED_FILE, VIDEO_FILE } from "../schema/files.ts";
+import { FOCUS_FILE, RENDERED_FILE, VIDEO_FILE } from "../schema/files.ts";
 import type { Plan } from "../schema/plan.ts";
 import type { Rendered } from "../schema/rendered.ts";
 
@@ -37,7 +37,7 @@ export async function render({ plan, capture, audioRoot, scriptsDir, brand, out 
   report({ type: "drawing", what: "picture" });
   const video = join(work, VIDEO_FILE);
   renderTimeline({ capture, video, voice: join(work, "voice.wav"), audioDir: audioRoot, viewport, timeline, clips, overlays,
-    events: log.events, sound: plan.sound, autoZoom: log.autoZoom,
+    events: log.events, sound: plan.sound, autoZoom: log.autoZoom, focus: join(out, FOCUS_FILE),
     ...(plan.music ? { music: { file: join(scriptsDir, plan.music.file), volume: plan.music.volume } } : {}) });
   const rendered: Rendered = { version: 1, durationMs: durationMs(video) };
   writeFileSync(join(out, RENDERED_FILE), `${JSON.stringify(rendered, null, 2)}\n`);

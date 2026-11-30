@@ -15,6 +15,8 @@ export const FAILED_DIR = "failed";
 export const FAILED_FILE = "failed.json";
 export const FAILED_PICTURE = "page.jpg";
 export const GIF_FILE = "reel.gif";
+/** Where the camera looks in the finished video (GH-293), which the render leaves and the reel keeps. */
+export const FOCUS_FILE = "focus.json";
 /** What a voice sent back, kept in the run's own folder of that name (GH-196 decision 001). */
 export const SPOKEN_DIR = "spoken";
 export const spokenFiles = (index: number): { audio: string; about: string } =>
