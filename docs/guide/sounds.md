@@ -31,8 +31,10 @@ export default script({ url: "http://localhost:4173" }, async ({ page, sound }) 
 ## Music
 
 ```ts
-export default script({ url: "http://localhost:4173", music: "sounds/theme.mp3" }, async ({ page, comment }) => { … });
-export default script({ url: "http://localhost:4173", music: { file: "sounds/theme.mp3", volume: 0.6 } }, async (…) => { … });
+export default script({ url: "http://localhost:4173", music: "sounds/theme.mp3" }, async ({ page, comment }) => {
+  comment("Saved views keep a filter.");
+});
+// Quieter: script({ url: "http://localhost:4173", music: { file: "sounds/theme.mp3", volume: 0.6 } }, …)
 ```
 
 - Any MP3, M4A, AAC, Ogg, Opus, FLAC or WAV file in the scripts folder, relative to the script. Bring a track you may
