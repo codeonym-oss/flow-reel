@@ -22,6 +22,8 @@ edits what the library can do.
 1. **GH-245: Explain with diagrams, code and charts:** cards that draw a Mermaid diagram, highlighted code and charts, animated.
 2. **GH-257: A studio that writes scripts:** an editor with completion, new scripts, and a reel's chapters to copy.
 3. **GH-264: Formulas and music:** a formula card, and music under the voice.
+4. **GH-272: More ways to share a reel:** a poster from any moment.
+5. **GH-275: More ways to explain:** a table card.
 4. More, as they come up.
 
 ## Not part of it

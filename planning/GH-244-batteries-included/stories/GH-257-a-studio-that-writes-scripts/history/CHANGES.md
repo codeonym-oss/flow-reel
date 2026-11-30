@@ -1,1 +1,2 @@
 - 2026-11-30: drafted and tracked: GH-257 and tickets GH-258 to GH-261; decisions 001 to 003 decided alone.
+- 2026-11-30: done: every ticket merged into studio.
