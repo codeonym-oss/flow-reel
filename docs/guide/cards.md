@@ -35,6 +35,7 @@ export default script({ url: "http://localhost:4173" }, async ({ page, comment, 
 | `card.chart({ … })` | `kind: "bar"`, `"line"` or `"donut"`, `labels` (up to 24), `series` (up to six `{ name?, values }`, one for a donut), `unit?`, `reveal?: "grow"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.table({ … })` | `columns` (two to six), `rows` (up to ten, a cell for each column: text or a number), `highlight?` (a row's number, from 1), `reveal?: "rows"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.terminal({ … })` | `lines` (`{ command }` typed, `{ output }` shown), `prompt?` (`"$"` by default), `label?` (the window's tab), `reveal?: "type"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.quote({ … })` | `quote`, `author?`, `role?` (under the author), `image?` (the author's picture, shown round). The longer the quote, the smaller its words. |
 | `card.outro({ … })` | `title`, `url?` (shown as a button), `links?` (up to four) |
 | `card.custom(page, props?, options?)` | any JSON props, for an HTML page of your own |
 

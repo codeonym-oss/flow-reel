@@ -167,6 +167,26 @@ ${p.kicker || p.title ? `<div class="fr-stack" style="gap:1rem">${p.kicker ? `<s
 <div class="handle"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="var(--fr-on-accent)" stroke-width="2.4" d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></b></div></div></div>`;
     },
   },
+  // What someone said about the feature, and who (GH-299): the longer the quote, the smaller its words.
+  quote: {
+    props: { quote: { type: "text", required: true }, author: { type: "text" }, role: { type: "text" }, image: { type: "image" } },
+    body: (p) => {
+      const n = [...String(p.quote)].length;
+      const size = n <= 80 ? 4.8 : n <= 160 ? 3.8 : n <= 260 ? 3 : 2.4;
+      return `<style>
+.mark{position:absolute;left:1.6rem;bottom:100%;margin-bottom:-4.6rem;font-family:var(--fr-font-heading);font-weight:700;font-size:16rem;line-height:1;color:var(--fr-accent)}
+.quote{position:relative;margin:0;max-width:76rem;padding-left:2rem}
+.quote blockquote{margin:0;font-family:var(--fr-font-heading);font-weight:600;font-size:${size}rem;line-height:1.22;letter-spacing:-.02em;text-wrap:balance}
+.who{display:flex;align-items:center;gap:1.4rem;margin-top:3.6rem}
+.who img{width:5.6rem;height:5.6rem;border-radius:50%;object-fit:cover;box-shadow:0 0 0 .25rem var(--fr-accent)}
+.who i{width:3.2rem;height:.3rem;border-radius:1rem;background:var(--fr-accent);transform-origin:left;animation:fr-grow .8s cubic-bezier(.6,0,.2,1) .5s both}
+.who b{display:block;font-size:1.8rem}.who span{display:block;margin-top:.3rem;font-size:1.4rem}
+</style><div class="fr-card"><figure class="quote"><span class="mark fr-enter-fade" aria-hidden="true">\u201c</span>
+<blockquote class="fr-enter fr-d1">${esc(p.quote)}</blockquote>${p.author || p.role ? `<figcaption class="who fr-enter fr-d3">
+${p.image ? `<img src="${p.image}" alt="">` : "<i></i>"}<div>${p.author ? `<b>${esc(p.author)}</b>` : ""}${p.role ? `<span class="fr-muted">${esc(p.role)}</span>` : ""}</div>
+</figcaption>` : ""}</figure></div>`;
+    },
+  },
   // Highlighted code (GH-246): its props are checked by checkCode, and the card runtime draws it.
   code: { props: {}, body: (p, c) => codeBody(p, isLight(c.theme.bg)) },
   // A Mermaid diagram (GH-247): its props are checked by checkDiagram, and the card runtime draws it.
