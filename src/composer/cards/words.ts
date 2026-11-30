@@ -2,6 +2,7 @@
 // script calls it and becomes a card event; the brand fills in what the card doesn't say.
 import { type Brand, THEME_NAMES, TRANSITION_NAMES, type ScriptFiles, type ThemeName, type Transition, scriptFile } from "./brand.ts";
 import { checkCustomProps, checkProps, fileHash } from "./catalog.ts";
+import { checkChart } from "./chart.ts";
 import { checkCode } from "./code.ts";
 import { checkDiagram } from "./diagram.ts";
 import type { CardEvent, CardWord } from "../schema/events.ts";
@@ -52,6 +53,11 @@ export function cardRequest(word: CardWord, args: readonly unknown[], files: Scr
     return { type: "card", card: word, props: checkCustomProps(props), files: [{ path: inside, sha256: fileHash(file) }], ...cardOptions(who, o, brand) };
   }
   let value = args[0];
+  if (word === "chart") {
+    if (args.length > 1) throw new Error("card.chart() takes one object, with its props and options together");
+    const props = checkChart(value, OPTION_KEYS);
+    return { type: "card", card: word, props: { ...props }, files: [], ...cardOptions("card.chart()", pick(value as Record<string, unknown>, OPTION_KEYS), brand) };
+  }
   if (word === "code" || word === "diagram") {
     if (args.length > 1) throw new Error(`card.${word}() takes one object, with its props and options together`);
     const { props, files: used } = (word === "code" ? checkCode : checkDiagram)(value, files, OPTION_KEYS);
@@ -80,6 +86,7 @@ export function cardWords(show: (word: CardWord, args: unknown[]) => Promise<voi
     compare: (...args: unknown[]) => show("compare", args),
     code: (...args: unknown[]) => show("code", args),
     diagram: (...args: unknown[]) => show("diagram", args),
+    chart: (...args: unknown[]) => show("chart", args),
     outro: (...args: unknown[]) => show("outro", args),
     custom: (...args: unknown[]) => show("custom", args),
   };

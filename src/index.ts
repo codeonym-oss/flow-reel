@@ -106,6 +106,23 @@ export interface DiagramCard extends CardOptions {
   kicker?: string;
   title?: string;
 }
+/**
+ * A bar, line or donut chart from the script's data, in the card's theme, grown as the card plays, its values labelled.
+ * Several series get a legend; a donut takes one series and shows each label's share.
+ */
+export interface ChartCard extends CardOptions {
+  kind: "bar" | "line" | "donut";
+  /** What each value is of: the bars' or points' names, or the donut's slices. Up to 24. */
+  labels: string[];
+  /** Up to six, each with as many values as labels; with several, each needs a name. */
+  series: { name?: string; values: number[] }[];
+  /** Written after each value: `"ms"` gives "490 ms", `"%"` gives "40%". */
+  unit?: string;
+  /** `"grow"` (the default), or `"none"`: whole from the start. */
+  reveal?: "grow" | "none";
+  kicker?: string;
+  title?: string;
+}
 /** A card that closes the reel: the title, a link to go to, and a few more links. */
 export interface OutroCard extends CardOptions {
   title: string;
@@ -141,6 +158,8 @@ export interface Cards {
   code(card: CodeCard): Promise<void>;
   /** A Mermaid diagram, built part by part: `await card.diagram({ file: "diagrams/checkout.mmd", title: "Checkout" })`. */
   diagram(card: DiagramCard): Promise<void>;
+  /** A chart: `await card.chart({ kind: "bar", labels: ["2.3", "2.4"], series: [{ values: [820, 490] }], unit: "ms" })`. */
+  chart(card: ChartCard): Promise<void>;
   /** A closing card: `await card.outro({ title: "Try saved views", url: "orbit.dev/views" })`. */
   outro(card: OutroCard): Promise<void>;
   /**
