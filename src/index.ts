@@ -94,7 +94,7 @@ export interface CodeCard extends CardOptions {
 }
 /**
  * A Mermaid diagram, from the script (`diagram`) or a `.mmd` file in the scripts folder (`file`), drawn in the card's
- * theme and built part by part in reading order. A syntax error fails the reel with Mermaid's message.
+ * theme and built part by part in reading order. A syntax error throws where it is called, with Mermaid's message.
  */
 export interface DiagramCard extends CardOptions {
   /** The diagram's Mermaid source; give this or `file`. */

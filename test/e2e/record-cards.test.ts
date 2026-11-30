@@ -90,3 +90,15 @@ export default script({ url: "http://localhost:${p}/", viewport: [960, 540] }, a
 });`)).rejects.toMatchObject({ stderr: expect.stringContaining("showFrame() was replaced by card.image() in flow-reel 0.5") });
   }, 300_000);
 });
+
+describe("a diagram card's Mermaid text (GH-247 decision 002)", () => {
+  it("fails the compose where the script calls card.diagram, naming the line, before anything is voiced or rendered", async () => {
+    const project = makeProject(join(OUT, "diagram-typo"), { "demo.reel.ts": `import { script } from "flow-reel";
+export default script({ url: "http://localhost:${port}/", viewport: [960, 540] }, async ({ card }) => {
+  await card.diagram({ diagram: "flowchart LR\\n  A --> B\\n  B --> --> C" });
+});` }, { voice: fakeVoice(port).voice });
+    const failure = await compose(project).then(() => undefined, (error: { stderr: string }) => error);
+    expect(failure?.stderr).toContain("card.diagram(): Parse error on line 3");
+    expect(failure?.stderr).not.toMatch(/voicing|rendering/);
+  }, 300_000);
+});

@@ -1,6 +1,7 @@
 // The diagram card (GH-247): a Mermaid diagram (GH-245 decision 002), from the script or a file in the scripts folder,
 // drawn in the card's theme and built part by part. Its props are checked where the script calls `card.diagram`; the
-// card runtime (card-runtime/diagram.ts) draws it, and a syntax error fails the render with Mermaid's message.
+// record phase checks its Mermaid text (src/composer/media/diagrams.ts), and the card runtime (card-runtime/diagram.ts)
+// draws it.
 import type { ScriptFiles } from "./brand.ts";
 import type { CardFile } from "./catalog.ts";
 import { esc } from "./page.ts";

@@ -80,7 +80,8 @@ await card.diagram({ file: "diagrams/checkout.mmd" });
   diagrams, timelines and the rest. It is drawn in the card's theme and fonts, and fills the card.
 - It builds part by part in reading order (left to right in a wide diagram, top to bottom in a tall one), edges drawn
   as lines, from the end of the way in until 60% of the card's length; then it holds whole.
-- A syntax error fails the reel with Mermaid's message, which names the line.
+- A syntax error stops the compose where the script calls `card.diagram`, with Mermaid's message, which names the
+  line.
 
 ## Custom cards
 

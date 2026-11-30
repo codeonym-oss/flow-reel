@@ -29,7 +29,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && vite build && vite build -c vite.card-runtime.config.ts",
+    "build": "tsc -p tsconfig.build.json && vite build && vite build -c vite.card-runtime.config.ts && vite build -c vite.diagram-check.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json && tsc -p card-runtime/tsconfig.json",
     "test": "vitest run test/unit",
     "test:systems": "vitest run test/unit --exclude test/unit/tts.test.ts --exclude test/unit/recorder.test.ts --exclude test/unit/load.test.ts --exclude test/unit/image.test.ts --exclude test/unit/release-cli.test.ts",
