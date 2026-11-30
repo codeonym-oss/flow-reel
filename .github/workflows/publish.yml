@@ -112,6 +112,8 @@ jobs:
         run: |
           mkdir -p /tmp/flow-reel-context
           tar -xzf "release/flow-reel-$VERSION.tgz" -C /tmp/flow-reel-context --strip-components=1
+          # The card runtime and the checks: the image's alone, not in the npm package (GH-290).
+          tar -xzf "release/flow-reel-$VERSION-cards.tgz" -C /tmp/flow-reel-context
         env:
           VERSION: ${{ needs.package.outputs.version }}
       - if: inputs.source_run == ''

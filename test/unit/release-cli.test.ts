@@ -21,8 +21,11 @@ function fixture() {
   write("package.json", { version: "0.1.0" });
   write("package-lock.json", { version: "0.1.0", packages: { "": { version: "0.1.0" } } });
   writeFileSync(join(dir, "release/flow-reel-0.1.0.tgz"), bytes);
+  const cards = Buffer.from("tested cards");
+  writeFileSync(join(dir, "release/flow-reel-0.1.0-cards.tgz"), cards);
   write("release/package.json", { file: "flow-reel-0.1.0.tgz", version: "0.1.0", commit, integrity,
-    sha256: createHash("sha256").update(bytes).digest("hex") });
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    cards: { file: "flow-reel-0.1.0-cards.tgz", sha256: createHash("sha256").update(cards).digest("hex") } });
   const candidate = (arch: string, image: string) => ({ arch, image, version: "0.1.0", commit, integrity, verified: true,
     digest: `sha256:${DIGITS[`${arch}-${image}`].repeat(64)}` });
   for (const image of ["composer", "voice"]) for (const arch of ["amd64", "arm64"]) write(`release/${arch}-${image}.json`, candidate(arch, image));
