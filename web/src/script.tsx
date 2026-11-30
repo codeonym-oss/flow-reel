@@ -293,6 +293,10 @@ function Share({ workspace, name, toast }: { workspace: string; name: string; to
           : `${name}.gif beside the reel, at most 10 MB, made in the composer image`}</span></div>
         {gif && !shared?.making && <a class="btn sm" href={`/api/export-file?workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}&format=gif`} download={`${name}.gif`}>Download</a>}
         <button class="btn sm primary" disabled={!shared || !!shared.making} onClick={makeGif}>{gif ? "Make it again" : "Make it"}</button></div>
+      {shared?.chapters && <div class="share-row chapters"><div class="what"><b>Chapters for a video site</b>
+        <span class="faint small">Paste them in the video's description{shared.chapters.split("\n").length < 3 ? "; most sites show chapters from three on" : ""}.</span>
+        <pre class="mono">{shared.chapters}</pre></div>
+        <button class="btn sm" onClick={() => copy(shared.chapters!, "Copied the chapters")}>Copy</button></div>}
       <div class="share-row"><div class="what"><b>The reel's folder</b><span class="faint small mono">{shared?.folder}</span></div>
         <button class="btn sm" disabled={!shared} onClick={() => shared && copy(shared.folder, "Copied the folder's path")}>Copy its path</button></div>
     </div>

@@ -11,7 +11,7 @@ word, errors as they type), start a new one there, and take its chapters out of 
 - Completion, hovers and errors while writing, from flow-reel's and Playwright's types: every word, card, sound and
   option is offered with its docs.
 - A new script from the studio: a name and a URL make a starter script in the scripts folder, opened in the editor.
-- A chapters export: the reel's chapter cards as the timestamps video sites read, beside the Markdown export.
+- The reel's chapters, as the timestamps video sites read, to copy from the Share tab.
 
 ## Rules every ticket keeps
 
@@ -27,4 +27,4 @@ word, errors as they type), start a new one there, and take its chapters out of 
 1. GH-258: Edit a script in the studio.
 2. GH-259: Completion, hovers and errors while writing a script.
 3. GH-260: Start a new script from the studio.
-4. GH-261: Export a reel's chapters.
+4. GH-261: Copy a reel's chapters.

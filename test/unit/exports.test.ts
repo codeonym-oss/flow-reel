@@ -3,7 +3,7 @@ import { readFileSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { rememberWorkspace } from "../../src/host/data.ts";
-import { exportMarkdown, exportsOf, markdown } from "../../src/studio/exports.ts";
+import { chaptersOf, exportMarkdown, exportsOf, markdown } from "../../src/studio/exports.ts";
 import { findWorkspace } from "../../src/workspace/workspace.ts";
 import { CONFIG, folder, project, writeReel } from "./runs.ts";
 
@@ -41,5 +41,24 @@ describe("exports", () => {
       "- **0:00** Type &lt;b&gt;Ada&lt;/b&gt; &amp; \\*now\\*",
       "",
     ].join("\n"));
+  });
+});
+
+const card = (t: number, card: string, title?: string) => ({ t, type: "card", card, props: title === undefined ? {} : { title } });
+
+describe("a reel's chapters for a video site (GH-261)", () => {
+  it("starts at 0:00 with the intro's title, then each chapter card where it plays", () => {
+    expect(chaptersOf([card(0, "intro", "Saved views"), { t: 900, type: "zoom" }, card(12_400, "chapter", "Save a view"),
+      card(71_999, "chapter", "Share  it"), card(80_000, "outro", "Try it")])).toBe("0:00 Saved views\n0:12 Save a view\n1:11 Share it");
+  });
+
+  it("says Intro without an intro card, and lets a chapter at the start open it", () => {
+    expect(chaptersOf([card(5000, "chapter", "Name it")])).toBe("0:00 Intro\n0:05 Name it");
+    expect(chaptersOf([card(400, "chapter", "Name it"), card(3_725_000, "chapter", "Much later")])).toBe("0:00 Name it\n1:02:05 Much later");
+  });
+
+  it("offers none without a chapter card", () => {
+    expect(chaptersOf([card(0, "intro", "Saved views")])).toBeUndefined();
+    expect(chaptersOf([])).toBeUndefined();
   });
 });

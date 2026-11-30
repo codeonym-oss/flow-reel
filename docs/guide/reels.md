@@ -73,6 +73,9 @@ said, timed, and links to the reel's files relative to itself. `flow-reel export
 composer image, by a run of its own that the tab links to. The tab says when the Markdown or the GIF is older than the
 reel; make it again then.
 
+A reel with chapter cards also shows its chapters as video sites read them, ready to paste in a description: `0:00`
+first, with the intro's title (else "Intro"), then each chapter card where it plays, as `m:ss Title`.
+
 ## Notes on a reel
 
 In the studio, a reel's Notes tab plays it with its notes on the timeline. Pause where something should change and add

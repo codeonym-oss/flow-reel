@@ -48,6 +48,32 @@ export function exportFileOf(data: string, id: string, name: string, format: str
   return file;
 }
 
+interface Seen { t: number; type: string; card?: string; props?: { title?: unknown } }
+
+const stamp = (ms: number) => {
+  const s = Math.floor(ms / 1000);
+  const [h, m] = [Math.floor(s / 3600), Math.floor(s / 60) % 60];
+  return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s % 60).padStart(2, "0")}`;
+};
+const titleOf = (event: Seen) => typeof event.props?.title === "string" ? event.props.title.replace(/\s+/g, " ").trim() : "";
+
+/**
+ * A reel's chapters as video sites read them (GH-261): `0:00` first, then each chapter card at its place in the video.
+ * The opening line is the intro card's title, else "Intro", unless a chapter starts within the first second.
+ */
+export function chaptersOf(events: readonly Seen[]): string | undefined {
+  const cards = events.filter((event) => event.type === "card");
+  const chapters = cards.filter((event) => event.card === "chapter" && titleOf(event));
+  if (!chapters.length) return undefined;
+  const lines = chapters.map((event) => ({ ms: event.t < 1000 ? 0 : event.t, title: titleOf(event) }));
+  if (lines[0]!.ms > 0) lines.unshift({ ms: 0, title: titleOf(cards.find((event) => event.card === "intro") ?? { t: 0, type: "card" }) || "Intro" });
+  return lines.map(({ ms, title }) => `${stamp(ms)} ${title}`).join("\n");
+}
+
+const readEvents = (dir: string): Seen[] => {
+  try { return (JSON.parse(readFileSync(join(dir, "events.json"), "utf8")) as { events: Seen[] }).events; } catch { return []; }
+};
+
 /** The reel's folder and its exports, each saying whether the reel changed since it was written. */
 export function exportsOf(data: string, id: string, name: string): ExportsView {
   const { known, workspace } = workspaceOf(data, id);
@@ -58,5 +84,6 @@ export function exportsOf(data: string, id: string, name: string): ExportsView {
     return { format, path: slashes(relative(workspace.root, fileOf(dir, format))), at: new Date(at).toISOString(), bytes, ...(at < made ? { older: true as const } : {}) };
   });
   const making = trackedRuns(data, id).find((run) => run.script === name && run.state.kind === "gif" && !isEnded(run.state));
-  return { folder: dir, files, ...(making ? { making: `${localSlug(known)}/${making.number}` } : {}) };
+  const chapters = chaptersOf(readEvents(dir));
+  return { folder: dir, files, ...(making ? { making: `${localSlug(known)}/${making.number}` } : {}), ...(chapters ? { chapters } : {}) };
 }
