@@ -176,6 +176,7 @@ export default script({ url: "http://localhost:4173/" }, async ({ page, comment,
 | `card.diagram({ … })` | `diagram` (Mermaid) or `file` (a `.mmd` file), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.formula({ … })` | `formula` (TeX; a blank line starts the next, up to six) or `file` (a `.tex` file), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.chart({ … })` | `kind: "bar"`, `"line"` or `"donut"`, `labels` (up to 24), `series` (up to six `{ name?, values }`; one for a donut), `unit?`, `reveal?: "grow"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.table({ … })` | `columns` (two to six), `rows` (up to ten, a cell for each column: text or a number), `highlight?` (a row's number, from 1), `reveal?: "rows"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.terminal({ … })` | `lines` (`{ command }` typed, `{ output }` shown), `prompt?` (`"$"`), `label?`, `reveal?: "type"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.outro({ … })` | `title`, `url?` (a button), `links?` (up to four) |
 | `card.custom(page, props?, options?)` | any JSON props, for an HTML page of your own |
@@ -196,7 +197,7 @@ Every card also takes these options, in its props object (or as `options` for `c
 
 ### Explaining cards
 
-Code, a diagram, a formula, a chart and a terminal session explain what the app can't show. Each builds while its comment is
+Code, a diagram, a formula, a chart, a table and a terminal session explain what the app can't show. Each builds while its comment is
 spoken (from the end of the way in to 60% of the card), then holds whole:
 
 ```ts
@@ -225,6 +226,9 @@ export default script({ url: "http://localhost:4173/" }, async ({ comment, card 
 - **`card.formula`** takes TeX as KaTeX reads it; write it in `String.raw\`…\`` so backslashes stay. TeX KaTeX can't
   read throws where the card is written, with KaTeX's message. One idea per formula, at most six.
 - **`card.chart`**: with several series, each needs a `name`. Read data from a file in the script and pass the values.
+- **`card.table`** compares: plans, a feature against others, numbers before and after. A column of numbers aligns
+  right with thousands grouped; write a number as text (`"$12"`) to show it as written. `highlight` marks the row the
+  comment is about.
 - **`card.terminal`** runs nothing: it plays what the script writes. At most 24 rows.
 - Give each one a comment long enough to read it: the build takes 60% of the card.
 
