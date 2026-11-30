@@ -77,10 +77,10 @@ closed is not caught up: Reels' "Check all now" does it.
 }
 ```
 
-## A GIF of a reel
+## A GIF, a vertical or a square reel
 
-`flow-reel export <script> --gif` is a run too, of one phase: it makes a GIF of the reel in the composer image and
-writes it beside the reel. It takes its turn like a render, is limited by `limits.render`, and keeps its files for as
+`flow-reel export <script> --gif`, `--vertical` or `--square` is a run too, of one phase: it makes that file from the
+reel in the composer image and writes it beside the reel. It takes its turn like a render, is limited by `limits.render`, and keeps its files for as
 many runs as `keepRuns` says, apart from the composes and checks. See [Share a reel](reels.md#share-a-reel).
 
 ## Several runs at once

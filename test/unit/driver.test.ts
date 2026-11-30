@@ -107,6 +107,16 @@ describe("driving a run", () => {
     expect(end).toEqual({ state: "done", kind: "gif", finished: ["gif"], holding: false, cancelling: false });
   });
 
+  it("makes a vertical or square reel in one phase, and makes it again once it fails (GH-294)", async () => {
+    for (const kind of ["vertical", "square"] as const) {
+      const run = await startRun(folder(), project(), kind);
+      const failed = await drive(run, working(run, { phase: async () => { throw new Error("no reel"); } })).ended;
+      expect(await whatNext(run, failed)).toEqual({ resume: "reframe" });
+      const end = await drive(run, working(run)).ended;
+      expect(end).toEqual({ state: "done", kind, finished: ["reframe"], holding: false, cancelling: false });
+    }
+  });
+
   it("lets a failed check go on only by checking again", async () => {
     const run = await startRun(folder(), project(), "check");
     const end = await drive(run, working(run, { phase: async () => { throw new Error("no button Save view"); } })).ended;

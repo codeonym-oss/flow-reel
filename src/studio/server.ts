@@ -235,7 +235,9 @@ async function api(request: IncomingMessage, url: URL, { data, version, onSave, 
       const { workspace } = workspaceOf(data, text(asked?.workspace, "workspace"));
       const { file } = scriptOf(workspace, text(asked?.name, "name"));
       if (going(data, file)) throw new Refused(409, "a run of this script is going on: watch it, or cancel it first");
-      if (asked?.kind !== undefined && asked.kind !== "check" && asked.kind !== "gif") throw new Refused(400, "kind is \"check\", \"gif\" or nothing");
+      if (asked?.kind !== undefined && !["check", "gif", "vertical", "square"].includes(asked.kind)) {
+        throw new Refused(400, "kind is \"check\", \"gif\", \"vertical\", \"square\" or nothing");
+      }
       try { return await start(file, asked?.kind); } catch (error) { throw new Refused(400, (error as Error).message); }
     }
     case "POST /api/on-save": {

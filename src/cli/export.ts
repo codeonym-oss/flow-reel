@@ -7,15 +7,18 @@ import { type Command, EXIT, parse, UsageError } from "./command.ts";
 import { announce, watchToEnd } from "./watch.ts";
 
 export const exportReel: Command = {
-  summary: "write a file made from a script's reel beside it: Markdown for the docs, or a GIF",
-  usage: "flow-reel export <script> --md|--gif [--detach] [--json]",
+  summary: "write a file made from a script's reel beside it: Markdown for the docs, a GIF, or a vertical or square reel",
+  usage: "flow-reel export <script> --md|--gif|--vertical|--square [--detach] [--json]",
   async run(args) {
-    const { positionals: [path], flags } = parse(args, { md: "switch", gif: "switch", detach: "switch", json: "switch" }, { min: 1, max: 1 });
-    if (!flags.md === !flags.gif) throw new UsageError("say what to export: --md or --gif");
-    if (flags.gif) {
-      // A GIF needs ffmpeg, so it is a run in the composer image, taking its turn at heavy work (GH-187 decision 001).
+    const { positionals: [path], flags } = parse(args,
+      { md: "switch", gif: "switch", vertical: "switch", square: "switch", detach: "switch", json: "switch" }, { min: 1, max: 1 });
+    const asked = (["md", "gif", "vertical", "square"] as const).filter((format) => flags[format]);
+    if (asked.length !== 1) throw new UsageError("say what to export: --md, --gif, --vertical or --square");
+    const [kind] = asked;
+    if (kind !== "md") {
+      // These need ffmpeg, so each is a run in the composer image, taking its turn at heavy work (GH-187 decision 001).
       const say = (message: string) => console.error(`flow-reel: ${message}`);
-      const { id, run } = await startCompose(dataDir(), { path: path!, say, from: "terminal", kind: "gif" });
+      const { id, run } = await startCompose(dataDir(), { path: path!, say, from: "terminal", kind });
       if (flags.detach) return announce(id, run, flags.json);
       return (await watchToEnd(id, run, { json: flags.json, interrupt: "cancels" })).code;
     }

@@ -72,8 +72,8 @@ export interface LiveRun {
   voice?: string;
   /** The flow-reel that started it. */
   flowReel: string;
-  /** A check (GH-168) or a gif (GH-187); a compose says nothing. */
-  kind?: "check" | "gif";
+  /** A check (GH-168), a gif (GH-187), or a vertical or square reel (GH-294); a compose says nothing. */
+  kind?: "check" | "gif" | "vertical" | "square";
   /** A failed check the person said is a bug in the app (GH-171): its reel is still right. */
   appBug?: true;
 }
@@ -109,8 +109,8 @@ export interface RunView {
   bytes: number;
   /** How it was started (GH-157 decision 001). */
   from?: "terminal" | "studio" | "save" | "schedule";
-  /** A check (GH-168) or a gif (GH-187); a compose says nothing. */
-  kind?: "check" | "gif";
+  /** A check (GH-168), a gif (GH-187), or a vertical or square reel (GH-294); a compose says nothing. */
+  kind?: "check" | "gif" | "vertical" | "square";
   /** A failed check the person said is a bug in the app (GH-171): its reel is still right. */
   appBug?: true;
 }
@@ -227,7 +227,7 @@ export interface OpenScript { path: string }
 export interface OpenedScript { workspace: string; slug: string; name: string }
 
 /** `POST /api/runs`: run a script, as `flow-reel compose --detach`. */
-export interface StartRun { workspace: string; name: string; kind?: "check" | "gif" }
+export interface StartRun { workspace: string; name: string; kind?: "check" | "gif" | "vertical" | "square" }
 export interface StartedRun { id: string }
 
 /** `POST /api/on-save`: turn Run again on save on or off for a script. */
@@ -307,7 +307,7 @@ export interface NotesView { notes: NoteView[]; version?: number; request?: stri
  * the reel was made again since; `making`, the gif run going on (GH-187). `POST /api/exports` takes
  * `{workspace, name, format: "md"}` and answers the same; a GIF is made by a run, `POST /api/runs` with `kind: "gif"`. */
 export interface ExportsView {
-  folder: string; files: { format: "md" | "gif"; path: string; at: string; bytes: number; older?: true }[]; making?: string;
+  folder: string; files: { format: "md" | "gif" | "vertical" | "square"; path: string; at: string; bytes: number; older?: true }[]; making?: string;
   /** The reel's chapters as video sites read them, one `m:ss Title` per line, when it has a chapter card (GH-261). */
   chapters?: string;
 }

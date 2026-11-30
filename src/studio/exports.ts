@@ -40,10 +40,12 @@ export function exportMarkdown(data: string, id: string, name: string): { file: 
   return { file, path: slashes(relative(workspace.root, file)) };
 }
 
-/** An export's file, to download: `GET /api/export-file?workspace=&name=&format=md|gif`. */
+const FORMATS = ["md", "gif", "vertical", "square"] as const;
+
+/** An export's file, to download: `GET /api/export-file?workspace=&name=&format=md|gif|vertical|square`. */
 export function exportFileOf(data: string, id: string, name: string, format: string): string {
-  if (format !== "md" && format !== "gif") throw new Refused(400, "format is md or gif");
-  const file = fileOf(reelFolderOf(data, id, name).dir, format);
+  if (!(FORMATS as readonly string[]).includes(format)) throw new Refused(400, "format is md, gif, vertical or square");
+  const file = fileOf(reelFolderOf(data, id, name).dir, format as typeof FORMATS[number]);
   if (!existsSync(file)) throw new Refused(404, `${name} has no ${format} export`);
   return file;
 }
@@ -79,7 +81,7 @@ export function exportsOf(data: string, id: string, name: string): ExportsView {
   const { known, workspace } = workspaceOf(data, id);
   const { dir } = reelFolderOf(data, id, name);
   const made = existsSync(join(dir, "manifest.json")) ? statSync(join(dir, "manifest.json")).mtimeMs : 0;
-  const files = (["md", "gif"] as const).filter((format) => existsSync(fileOf(dir, format))).map((format) => {
+  const files = FORMATS.filter((format) => existsSync(fileOf(dir, format))).map((format) => {
     const { mtimeMs: at, size: bytes } = statSync(fileOf(dir, format));
     return { format, path: slashes(relative(workspace.root, fileOf(dir, format))), at: new Date(at).toISOString(), bytes, ...(at < made ? { older: true as const } : {}) };
   });

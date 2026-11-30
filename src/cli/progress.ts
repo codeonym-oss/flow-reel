@@ -12,7 +12,7 @@ export interface View {
   end(): void;
 }
 
-const DOING: Record<Phase, string> = { record: "recording", voice: "voicing", plan: "planning", render: "rendering", publish: "publishing", check: "checking", gif: "making the GIF" };
+const DOING: Record<Phase, string> = { record: "recording", voice: "voicing", plan: "planning", render: "rendering", publish: "publishing", check: "checking", gif: "making the GIF", reframe: "making the reel's new shape" };
 
 const clock = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
 
