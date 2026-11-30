@@ -19,6 +19,7 @@ That suits forms and buttons. It's wrong when:
 | Emphasis on one instant (the save happened, the error appeared) | A ring at the click only | `flash()` after the result's wait, usually with a sound |
 | A title, a part of the story, a closing link | Nothing | `card.intro`, `card.chapter`, `card.outro` |
 | A screenshot, a before and after | Nothing | `card.image`, `card.compare` |
+| What a user said about it, or a process in a few steps | Nothing | `card.quote`, `card.steps` |
 | How it works: code, a system's parts, a formula, numbers, a comparison, a setup command | Nothing | `card.code`, `card.diagram`, `card.formula`, `card.chart`, `card.table`, `card.terminal` |
 | The viewer's eye on one element while the comment explains it | A zoom at a click only | `await locator.callout("…")` or `.highlight()` |
 | The feature's name on screen while it is shown | Nothing | `await lowerThird({ title: "…" })` |
