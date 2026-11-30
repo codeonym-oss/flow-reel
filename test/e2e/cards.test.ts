@@ -10,6 +10,7 @@ import { checkCode } from "../../src/composer/cards/code.ts";
 import { checkTerminal } from "../../src/composer/cards/terminal.ts";
 import { checkDiagram } from "../../src/composer/cards/diagram.ts";
 import { checkFormula } from "../../src/composer/cards/formula.ts";
+import { checkFormulas } from "../../src/composer/media/formulas.ts";
 import type { CardJob } from "../../src/composer/cards/job.ts";
 import { renderCardsInImage } from "./image.ts";
 
@@ -219,6 +220,12 @@ describe("formula cards (GH-265)", () => {
     for (let i = frame * SIZE; i < (frame + 1) * SIZE; i += 3) if (Math.abs(raw[i] - bg[0]) + Math.abs(raw[i + 1] - bg[1]) + Math.abs(raw[i + 2] - bg[2]) > 60) n++;
     return n;
   };
+
+  it("checks the TeX with the built KaTeX check, failing with its message", async () => {
+    await expect(checkFormulas(["\\frac{a}{b}", "\\sqrt[3]{x}"])).resolves.toBeUndefined();
+    await expect(checkFormulas(["x", "\\frac{a}{"])).rejects.toThrow(/^card.formula\(\): KaTeX parse error: Unexpected end of input/);
+    await expect(checkFormulas(["\\notacommand"])).rejects.toThrow(/Undefined control sequence: \\notacommand/);
+  });
 
   it("draws TeX with KaTeX's fonts in the theme, one formula after another, the same every time", async () => {
     const jobs = [
