@@ -8,6 +8,8 @@ import { check } from "../composer/phases/check.ts";
 import { record } from "../composer/phases/record.ts";
 import { render } from "../composer/phases/render.ts";
 import { makeGif } from "../composer/media/gif.ts";
+import { FONTS_DIR } from "../composer/media/fonts.ts";
+import { reframe } from "../composer/media/reframe.ts";
 import { voice } from "../composer/phases/voice.ts";
 import { holds } from "../composer/holds.ts";
 import { playInput } from "../composer/media/remote.ts";
@@ -59,6 +61,8 @@ async function run(request: ContainerRequest): Promise<void> {
         audioRoot: MOUNTS.voice, scriptsDir: MOUNTS.scripts, brand: request.brand, out: MOUNTS.out }, chromiumPainter, report);
     case "gif":
       return makeGif(join(MOUNTS.reel, "video.mp4"), MOUNTS.out);
+    case "reframe":
+      return void await reframe(MOUNTS.reel, MOUNTS.out, request.shape, FONTS_DIR);
   }
 }
 

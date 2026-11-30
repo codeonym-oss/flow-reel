@@ -129,7 +129,8 @@ offers to make its `flow-reel.json` as `init` does. **Clean** removes what `clea
 **Scripts** lists a workspace's scripts with what each one's last reel holds: steps, comments, sounds, effects, cards and
 length. The selected script opens in an editor, with the lines changed since that reel marked; **Save** (or Ctrl+S)
 writes it. While you type, it completes flow-reel's and Playwright's words with their docs, shows a word's docs when
-the pointer rests on it, and underlines what TypeScript finds wrong, such as a card's unknown prop; nothing it needs comes
+the pointer rests on it, shows the call the caret is in with the parameter being typed in bold (Escape hides it), closes
+brackets and quotes, and underlines what TypeScript finds wrong, such as a card's unknown prop; nothing it needs comes
 from the network. A save never overwrites a change made elsewhere: if the file changed since it was opened, the save is refused,
 and the editor offers to load the file or copy your text. **Run** starts a run as
 `compose --detach` does, with the voice's [saved key](#key). **Run again on save**
@@ -206,6 +207,7 @@ npx flow-reel key remove OPENAI_API_KEY
 ```sh
 npx flow-reel export reels/settings.reel.ts --md
 npx flow-reel export reels/settings.reel.ts --gif
+npx flow-reel export reels/settings.reel.ts --vertical
 ```
 
 Writes a file made from the script's reel beside it in the output folder. Exporting again replaces it; the reel
@@ -215,6 +217,12 @@ itself is never changed.
 - `--gif`: `settings.gif`, for a pull request: 800 px wide at 10 frames a second, narrower when needed to stay under
   10 MB. It is made in the composer image by a run of its own, which takes its turn at heavy work: `--detach` returns
   at once, and `runs`, `watch` and `cancel` work on it as on any run. A reel too long for 10 MB fails, saying so.
+- `--vertical`: `settings.vertical.mp4`, 1080 × 1920 (9:16), for phones and stories. `--square`:
+  `settings.square.mp4`, 1080 × 1080, for feeds. The reel's video is cropped to the full height, following the
+  reel's focus track (`focus.json`) and easing so it doesn't jitter; a card is shown whole, across the middle, over a
+  blurred copy of itself. The captions are burned in, low in the picture, since feeds play muted; the sound is kept.
+  A reel composed before `focus.json` existed is cropped in the middle: compose it again to follow the focus. Made by
+  a run in the composer image, like `--gif`.
 
 ## `notes`
 

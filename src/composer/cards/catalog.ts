@@ -167,6 +167,54 @@ ${p.kicker || p.title ? `<div class="fr-stack" style="gap:1rem">${p.kicker ? `<s
 <div class="handle"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="var(--fr-on-accent)" stroke-width="2.4" d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></b></div></div></div>`;
     },
   },
+  // What someone said about the feature, and who (GH-299): the longer the quote, the smaller its words.
+  quote: {
+    props: { quote: { type: "text", required: true }, author: { type: "text" }, role: { type: "text" }, image: { type: "image" } },
+    body: (p) => {
+      const n = [...String(p.quote)].length;
+      const size = n <= 80 ? 4.8 : n <= 160 ? 3.8 : n <= 260 ? 3 : 2.4;
+      return `<style>
+.mark{position:absolute;left:1.6rem;bottom:100%;margin-bottom:-4.6rem;font-family:var(--fr-font-heading);font-weight:700;font-size:16rem;line-height:1;color:var(--fr-accent)}
+.quote{position:relative;margin:0;max-width:76rem;padding-left:2rem}
+.quote blockquote{margin:0;font-family:var(--fr-font-heading);font-weight:600;font-size:${size}rem;line-height:1.22;letter-spacing:-.02em;text-wrap:balance}
+.who{display:flex;align-items:center;gap:1.4rem;margin-top:3.6rem}
+.who img{width:5.6rem;height:5.6rem;border-radius:50%;object-fit:cover;box-shadow:0 0 0 .25rem var(--fr-accent)}
+.who i{width:3.2rem;height:.3rem;border-radius:1rem;background:var(--fr-accent);transform-origin:left;animation:fr-grow .8s cubic-bezier(.6,0,.2,1) .5s both}
+.who b{display:block;font-size:1.8rem}.who span{display:block;margin-top:.3rem;font-size:1.4rem}
+</style><div class="fr-card"><figure class="quote"><span class="mark fr-enter-fade" aria-hidden="true">\u201c</span>
+<blockquote class="fr-enter fr-d1">${esc(p.quote)}</blockquote>${p.author || p.role ? `<figcaption class="who fr-enter fr-d3">
+${p.image ? `<img src="${p.image}" alt="">` : "<i></i>"}<div>${p.author ? `<b>${esc(p.author)}</b>` : ""}${p.role ? `<span class="fr-muted">${esc(p.role)}</span>` : ""}</div>
+</figcaption>` : ""}</figure></div>`;
+    },
+  },
+  // A process, step by step (GH-300): a line draws itself from the end of the way in to 60% of the card, and each step
+  // lights up as the line reaches it.
+  steps: {
+    props: { steps: { type: "texts", required: true, min: 2, max: 6 }, kicker: { type: "text" }, title: { type: "text" },
+      reveal: { type: "choice", choices: ["steps", "none"] } },
+    body: (p, c) => {
+      const steps = p.steps as string[];
+      const n = steps.length;
+      const playing = p.reveal !== "none";
+      const start = playing ? c.enterMs + 150 : 0;
+      const end = playing ? Math.max(start + 400, c.durationMs * 0.6) : 0;
+      const at = (i: number) => Math.round(start + (end - start) * i / (n - 1));
+      return `<style>
+.track{position:relative;display:grid;grid-template-columns:repeat(${n},minmax(0,1fr));margin-top:${p.title || p.kicker ? 5.4 : 0}rem}
+.line{position:absolute;top:2.3rem;left:${50 / n}%;right:${50 / n}%;height:.3rem;border-radius:1rem;background:var(--fr-line);overflow:hidden}
+.line i{display:block;height:100%;background:var(--fr-accent);transform-origin:left;
+  ${playing ? `animation:fr-grow ${end - start}ms linear ${start}ms both` : ""}}
+.step{position:relative;display:flex;flex-direction:column;align-items:center;gap:2rem;padding:0 1.4rem;text-align:center}
+.step b{width:4.9rem;height:4.9rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fr-font-heading);
+  font-size:2rem;font-variant-numeric:tabular-nums;background:var(--fr-accent);color:var(--fr-on-accent);box-shadow:0 0 0 .6rem var(--fr-bg)}
+.step span{font-size:${n <= 4 ? 2.2 : 1.8}rem;line-height:1.3;text-wrap:balance}
+${playing ? `.step b{animation:reach .35s cubic-bezier(.2,.7,.2,1) var(--t) both}.step span{animation:fr-rise .8s cubic-bezier(.2,.7,.2,1) var(--t) both}
+@keyframes reach{from{background:var(--fr-surface);color:var(--fr-muted);transform:scale(.8)}to{transform:none}}` : ""}
+</style><div class="fr-card">${p.kicker || p.title ? `<div class="fr-stack" style="gap:1rem">${p.kicker ? `<span class="fr-kicker fr-enter">${esc(p.kicker)}</span>` : ""}
+${p.title ? `<h1 class="fr-title fr-title-m fr-enter fr-d1">${esc(p.title)}</h1>` : ""}</div>` : ""}
+<div class="track"><div class="line"><i></i></div>${steps.map((step, i) => `<div class="step" style="--t:${at(i)}ms"><b>${i + 1}</b><span>${esc(step)}</span></div>`).join("")}</div></div>`;
+    },
+  },
   // Highlighted code (GH-246): its props are checked by checkCode, and the card runtime draws it.
   code: { props: {}, body: (p, c) => codeBody(p, isLight(c.theme.bg)) },
   // A Mermaid diagram (GH-247): its props are checked by checkDiagram, and the card runtime draws it.

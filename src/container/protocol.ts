@@ -15,7 +15,9 @@ export type ContainerRequest =
   | { phase: "voice"; voice: VoiceSettings }
   | { phase: "render"; brand: Brand }
   /** A GIF of the reel the run copied (GH-187 decision 001). */
-  | { phase: "gif" };
+  | { phase: "gif" }
+  /** The reel the run copied, cropped to a shape along its focus track (GH-294). */
+  | { phase: "reframe"; shape: "vertical" | "square" };
 
 export type ContainerMessage = PhaseProgress
   /** The last message of a phase that didn't finish; the container's exit code isn't 0 either. */
@@ -46,6 +48,7 @@ export const READS: Record<ContainerRequest["phase"], readonly Exclude<Mount, "o
   voice: ["record", "previous", "spoken"],
   render: ["scripts", "record", "voice", "plan"],
   gif: ["reel"],
+  reframe: ["reel"],
 };
 
 /** Cuts a stream's text into lines, whatever pieces it arrives in. Empty lines are left out. */

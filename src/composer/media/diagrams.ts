@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-/** The built diagram check, dist/checks/diagram.js in the package, from here in src/ or in dist/ alike. */
+/** The built diagram check, dist/checks/diagram.js in the image (GH-290), from here in src/ or in dist/ alike. */
 const CHECK = join(fileURLToPath(new URL("../../../", import.meta.url)), "dist", "checks", "diagram.js");
 let check: Promise<(text: string) => Promise<void>> | undefined;
 

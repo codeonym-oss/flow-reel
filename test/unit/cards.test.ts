@@ -28,6 +28,11 @@ describe("card words (GH-76 decisions 001 and 002)", () => {
     });
     expect(cardRequest("chapter", [{ title: "Save a view", theme: "ember", enter: "cut" }], files, {}))
       .toMatchObject({ props: { title: "Save a view" }, enter: "cut", exit: "fade", theme: "ember" });
+    expect(cardRequest("quote", [{ quote: "Fast.", author: "Ana", image: "shots/app.png" }], files, {}))
+      .toMatchObject({ props: { quote: "Fast.", author: "Ana", image: "shots/app.png" }, files: [{ path: "shots/app.png" }] });
+    expect(() => cardRequest("quote", [{ author: "Ana" }], files, {})).toThrow("card.quote()");
+    expect(cardRequest("steps", [{ steps: ["Merge", "Tag"], reveal: "none" }], files, {})).toMatchObject({ props: { steps: ["Merge", "Tag"], reveal: "none" } });
+    expect(() => cardRequest("steps", [{ steps: ["Only one"] }], files, {})).toThrow("card.steps(): steps must be a list of 2 to 6 non-empty texts");
     expect(cardRequest("outro", [{ title: "Try it", links: ["docs", "blog"] }], files, {})).toMatchObject({ props: { title: "Try it", links: ["docs", "blog"] } });
   });
 
@@ -142,6 +147,18 @@ describe("card pages (GH-76 decision 003)", () => {
     expect(image).toContain('src="/script/shots/my%20app.png"');
     expect(image).toContain('class="phone"');
     expect(builtInBody("compare", { before: "a.png", after: "b.png" }, context)).toMatch(/>Before<.*>After</s);
+    // A quote (GH-299): its author's picture from the script's folder, and smaller words for a long quote.
+    const quote = builtInBody("quote", { quote: "We cut <b>reporting</b> in half.", author: "Ana Ruiz", role: "Ops", image: "shots/app.png" }, context);
+    expect(quote).toContain("We cut &lt;b&gt;reporting&lt;/b&gt; in half.");
+    expect(quote).toMatch(/src="\/script\/shots\/app.png".*<b>Ana Ruiz<\/b><span class="fr-muted">Ops<\/span>/s);
+    expect(quote).toContain("font-size:4.8rem");
+    expect(builtInBody("quote", { quote: "x".repeat(300) }, context)).toContain("font-size:2.4rem");
+    expect(builtInBody("quote", { quote: "Fast." }, context)).not.toContain("figcaption");
+    // Steps (GH-300): each shows as the line reaches it, from the end of the way in to 60% of the card; all at once with reveal none.
+    const steps = builtInBody("steps", { title: "Ship", steps: ["Merge", "Tag", "Publish"] }, { ...context, durationMs: 5000, enterMs: 400 });
+    expect([...steps.matchAll(/--t:(\d+)ms/g)].map((m) => Number(m[1]))).toEqual([550, 1775, 3000]);
+    expect(steps).toContain("animation:fr-grow 2450ms linear 550ms both");
+    expect(builtInBody("steps", { steps: ["A", "B"], reveal: "none" }, context)).not.toContain("animation:");
     const skip = builtInBody("skip", { label: "{duration} skipped", style: "clock" }, { ...context, props: { durationMs: 38_000 } });
     expect(skip).toContain("38 s");
     expect(skip).toContain(">skipped<");

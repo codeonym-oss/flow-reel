@@ -1,5 +1,6 @@
 // The script editor (GH-258, GH-257 decision 003): CodeMirror, highlighted as TypeScript in the studio's colours, with
 // the lines changed since the reel marked as the read-only view marked them.
+import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { javascript } from "@codemirror/lang-javascript";
 import { HighlightStyle, bracketMatching, indentOnInput, indentUnit, syntaxHighlighting } from "@codemirror/language";
@@ -63,11 +64,11 @@ export function createEditor(parent: HTMLElement, label: string, onEdit: () => v
     parent,
     state: EditorState.create({
       extensions: [
-        lineNumbers(), history(), drawSelection(), highlightActiveLine(), indentOnInput(), bracketMatching(),
+        lineNumbers(), history(), drawSelection(), highlightActiveLine(), indentOnInput(), bracketMatching(), closeBrackets(),
         highlightSelectionMatches(), indentUnit.of("  "), EditorState.tabSize.of(2),
         javascript({ typescript: true }), syntaxHighlighting(colours), look, changedField,
         keymap.of([{ key: "Mod-s", preventDefault: true, run: () => { onSave(); return true; } }, indentWithTab,
-          ...defaultKeymap, ...historyKeymap, ...searchKeymap]),
+          ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap]),
         EditorView.updateListener.of((update) => { if (update.docChanged && update.transactions.some((t) => t.isUserEvent("input") || t.isUserEvent("delete") || t.isUserEvent("move") || t.isUserEvent("undo") || t.isUserEvent("redo"))) onEdit(); }),
         EditorView.contentAttributes.of({ "aria-label": label }),
         ...more,

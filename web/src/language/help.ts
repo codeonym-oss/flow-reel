@@ -1,10 +1,10 @@
-// The script editor's help (GH-259): completion with each word's docs, hovers and errors as the person types, from
-// the language service in its worker. The worker, and the megabytes it reads, load when an editor first asks.
+// The script editor's help (GH-259): completion with each word's docs, hovers, the call being typed (GH-304) and
+// errors as the person types, from the language service in its worker. The worker, and the megabytes it reads, load when an editor first asks.
 import { type Completion as Offered, type CompletionContext, type CompletionResult, autocompletion } from "@codemirror/autocomplete";
 import { type Diagnostic, linter, lintGutter } from "@codemirror/lint";
-import type { Extension } from "@codemirror/state";
-import { EditorView, hoverTooltip } from "@codemirror/view";
-import type { Answer, Ask, Completion, Hover, Problem } from "./protocol.ts";
+import { type Extension, StateEffect, StateField } from "@codemirror/state";
+import { EditorView, type Tooltip, ViewPlugin, type ViewUpdate, hoverTooltip, keymap, showTooltip } from "@codemirror/view";
+import type { Answer, Ask, Call, Completion, Hover, Problem } from "./protocol.ts";
 
 type Question = Ask extends infer A ? A extends { id: number } ? Omit<A, "id"> : never : never;
 
@@ -74,6 +74,59 @@ const help = hoverTooltip(async (view, at) => {
   return { pos: found.from, end: found.to, above: true, create: () => ({ dom: card(found.signature, found.docs) }) };
 });
 
+/** The call's signature with the parameter being typed in bold, then their docs. */
+function callCard({ signature, active, docs }: Call): HTMLElement {
+  const box = card("", docs);
+  const code = box.querySelector("pre")!;
+  if (!active) code.textContent = signature;
+  else {
+    const typing = document.createElement("b");
+    typing.textContent = signature.slice(...active);
+    code.append(signature.slice(0, active[0]), typing, signature.slice(active[1]));
+  }
+  return box;
+}
+
+const showCall = StateEffect.define<Tooltip | null>();
+/** The hint over the call the caret is in, kept where it was as text is typed before it. */
+const callHint = StateField.define<Tooltip | null>({
+  create: () => null,
+  update(hint, transaction) {
+    for (const effect of transaction.effects) if (effect.is(showCall)) return effect.value;
+    return hint && transaction.docChanged ? { ...hint, pos: transaction.changes.mapPos(hint.pos) } : hint;
+  },
+  provide: (field) => showTooltip.from(field),
+});
+
+/** Asks which call the caret is in, a moment after each edit or move; only the latest answer is shown. */
+const calls = ViewPlugin.fromClass(class {
+  timer = 0;
+  asked = 0;
+  gone = false;
+  constructor(readonly view: EditorView) {}
+  update(update: ViewUpdate) {
+    if (!update.docChanged && !update.selectionSet) return;
+    clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => void this.look(), 150);
+  }
+  async look() {
+    const { state } = this.view;
+    const caret = state.selection.main;
+    const asked = ++this.asked;
+    const found = caret.empty ? await ask<Call | null>({ kind: "call", text: state.doc.toString(), at: caret.head }).catch(() => null) : null;
+    if (this.gone || asked !== this.asked) return;
+    if (!found && !this.view.state.field(callHint)) return;
+    this.view.dispatch({ effects: showCall.of(found ? { pos: caret.head, above: true, create: () => ({ dom: callCard(found) }) } : null) });
+  }
+  destroy() { this.gone = true; clearTimeout(this.timer); }
+});
+
+const hideCall = keymap.of([{ key: "Escape", run: (view) => {
+  if (!view.state.field(callHint)) return false;
+  view.dispatch({ effects: showCall.of(null) });
+  return true;
+} }]);
+
 const problems = linter(async (view) => {
   const found = await ask<Problem[]>({ kind: "check", text: view.state.doc.toString() });
   const length = view.state.doc.length;
@@ -87,6 +140,7 @@ const look = EditorView.theme({
   ".cm-completionDetail": { color: "var(--ink-3)" },
   ".cm-help": { maxWidth: "520px", padding: "8px 10px", font: "12.5px/1.5 var(--ui)" },
   ".cm-help pre": { margin: 0, font: "12px/1.5 var(--mono)", whiteSpace: "pre-wrap" },
+  ".cm-help pre b": { color: "var(--now)", fontWeight: "700" },
   ".cm-help p": { margin: "6px 0 0", color: "var(--ink-2)", whiteSpace: "pre-wrap" },
   ".cm-diagnostic": { font: "12.5px/1.5 var(--ui)", padding: "6px 10px" },
   ".cm-diagnostic-error": { borderLeftColor: "var(--fail)" },
@@ -95,5 +149,5 @@ const look = EditorView.theme({
   ".cm-gutter-lint": { width: "10px" },
 });
 
-/** Completion, hovers and errors for a script (GH-259). */
-export const scriptHelp: Extension = [autocompletion({ override: [complete], activateOnTyping: true }), help, problems, lintGutter(), look];
+/** Completion, hovers, the call being typed and errors for a script (GH-259, GH-304). */
+export const scriptHelp: Extension = [autocompletion({ override: [complete], activateOnTyping: true }), help, callHint, calls, hideCall, problems, lintGutter(), look];
