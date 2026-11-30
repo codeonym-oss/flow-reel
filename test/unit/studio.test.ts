@@ -270,10 +270,13 @@ describe("the server", () => {
 });
 
 describe.skipIf(process.platform === "win32")("flow-reel studio", () => {
-  // The command serves the built web app; the unit tests run before `npm run build` in CI.
+  // The command serves the built web app; the unit tests run before `npm run build` in CI. The script editor bundles
+  // flow-reel's declarations (GH-259), so they are built first.
   beforeAll(() => {
-    if (!existsSync("dist/web/index.html")) execFileSync(process.execPath, ["node_modules/vite/bin/vite.js", "build", "--logLevel", "warn"], { stdio: "inherit" });
-  }, 60_000);
+    if (existsSync("dist/web/index.html")) return;
+    execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json"], { stdio: "inherit" });
+    execFileSync(process.execPath, ["node_modules/vite/bin/vite.js", "build", "--logLevel", "warn"], { stdio: "inherit" });
+  }, 120_000);
 
   it("prints its address, serves the shell, and stops on Ctrl+C with 0", async () => {
     const free = createServer();

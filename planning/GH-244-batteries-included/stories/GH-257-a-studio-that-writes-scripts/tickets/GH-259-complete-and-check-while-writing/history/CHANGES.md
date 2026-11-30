@@ -1,0 +1,1 @@
+- 2026-11-30: implemented on feat/259-complete-and-check; browser check passed.
