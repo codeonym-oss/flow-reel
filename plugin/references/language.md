@@ -180,6 +180,8 @@ export default script({ url: "http://localhost:4173/" }, async ({ page, comment,
 | `card.chart({ … })` | `kind: "bar"`, `"line"` or `"donut"`, `labels` (up to 24), `series` (up to six `{ name?, values }`; one for a donut), `unit?`, `reveal?: "grow"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.table({ … })` | `columns` (two to six), `rows` (up to ten, a cell for each column: text or a number), `highlight?` (a row's number, from 1), `reveal?: "rows"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.terminal({ … })` | `lines` (`{ command }` typed, `{ output }` shown), `prompt?` (`"$"`), `label?`, `reveal?: "type"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.quote({ … })` | `quote`, `author?`, `role?` (under the author), `image?` (the author's picture, shown round); the longer the quote, the smaller its words |
+| `card.steps({ … })` | `steps` (two to six short texts), `reveal?: "steps"` (default) or `"none"`, `kicker?`, `title?`; a line draws itself across numbered dots, each step showing as it reaches it |
 | `card.outro({ … })` | `title`, `url?` (a button), `links?` (up to four) |
 | `card.custom(page, props?, options?)` | any JSON props, for an HTML page of your own |
 
@@ -475,9 +477,22 @@ bills only those. Deleting the reel deletes its cache.
 | `video.mp4` | 1920×1080, 30 fps, speech and sounds. |
 | `transcript.json` | Each step's `comment`, `startMs`, `actionEndMs`, `endMs` on the video's timeline. |
 | `events.json` | Pointer moves, clicks, typing, scrolls, sounds, effects, speed-ups, skips, cards and overlays, timed the same way. |
+| `focus.json` | Where the camera looks, every 100 ms, in the video's pixels; `null` over a card. The vertical and square exports follow it. |
 | `captions.srt`, `captions.vtt` | The comments as captions. |
 | `audio/NNN.wav` | Each step's speech clip. |
 | `manifest.json` | Every file with its size and SHA-256, the script, composer version, integration, voice. |
+
+`npx flow-reel export <script> --<format>` writes a file made from the reel beside it, never changing the reel:
+
+| Format | File | For |
+|---|---|---|
+| `--md` | `<name>.md` | Docs: the video and what is said, timed. |
+| `--gif` | `<name>.gif` | A pull request: 800 px wide, at most 10 MB. |
+| `--vertical` | `<name>.vertical.mp4` | Phones and stories: 1080×1920, cropped along `focus.json`, cards shown whole, captions burned in. |
+| `--square` | `<name>.square.mp4` | Feeds: 1080×1080, the same way. |
+
+The GIF, vertical and square exports are runs in the composer image, like a compose: `--detach`, `watch` and `cancel`
+work on them.
 
 ## Platforms
 
