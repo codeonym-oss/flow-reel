@@ -5,7 +5,7 @@ import { type IncomingMessage, type ServerResponse, createServer } from "node:ht
 import type { AddressInfo } from "node:net";
 import { extname, join, resolve, sep } from "node:path";
 import type { Duplex } from "node:stream";
-import { type AddWorkspace, type AppBug, type SaveScript, type ChangeSetting, type RemoveKey, type SaveKey, type Hello, type ClientMessage, type OnSaveSwitch, type Problem, type ReelView, type ResumeRun, type Score, STUDIO_API_VERSION, type ServerMessage, type StartRun,
+import { type AddWorkspace, type AppBug, type NewScript, type SaveScript, type ChangeSetting, type RemoveKey, type SaveKey, type Hello, type ClientMessage, type OnSaveSwitch, type Problem, type ReelView, type ResumeRun, type Score, STUDIO_API_VERSION, type ServerMessage, type StartRun,
   type StartedRun } from "./api.ts";
 import { type Verdict, check as checkLock } from "./locks.ts";
 import { type Connection, accept, isUpgrade } from "./websocket.ts";
@@ -31,7 +31,7 @@ import { type FoundRun, findRun, followRun, liveRun, logTail } from "./live.ts";
 import { OnSave } from "./on-save.ts";
 import { seeHome } from "./seen.ts";
 import { changeSetting, removeKeyFrom, saveKeyFrom, settingsView, tryVoice } from "./settings.ts";
-import { checkReel, openScript, reelFileOf, reelView, reels, saveScript, scriptOf, scripts, source, workspaceOf } from "./scripts.ts";
+import { checkReel, newScript, openScript, reelFileOf, reelView, reels, saveScript, scriptOf, scripts, source, workspaceOf } from "./scripts.ts";
 import { Refused, addWorkspace, clean, cleanPreview, runs, today, workspaces } from "./workspaces.ts";
 
 const TYPES: Record<string, string> = {
@@ -224,6 +224,10 @@ async function api(request: IncomingMessage, url: URL, { data, version, onSave, 
       const asked = (await body(request, LONGEST_SCRIPT) ?? {}) as Partial<SaveScript>;
       if (typeof asked.text !== "string") throw new Refused(400, "text must be the script's text");
       return saveScript(data, { workspace: text(asked.workspace, "workspace"), name: text(asked.name, "name"), text: asked.text, from: text(asked.from, "from") });
+    }
+    case "POST /api/scripts": {
+      const asked = (await body(request) ?? {}) as Partial<NewScript>;
+      return newScript(data, { workspace: text(asked.workspace, "workspace"), name: text(asked.name, "name"), url: text(asked.url, "url") });
     }
     case "POST /api/scripts/open": return openScript(data, text((await body(request) as { path?: unknown })?.path, "path"));
     case "POST /api/runs": {

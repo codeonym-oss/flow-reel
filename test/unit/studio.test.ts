@@ -214,6 +214,24 @@ describe("the server", () => {
     rmSync(script);
   });
 
+  it("makes a new script from the starter, never replacing one (GH-260)", async () => {
+    const [{ id }] = JSON.parse((await get("/api/workspaces")).body) as { id: string }[];
+    const make = (body: object) => send("POST", "/api/scripts", JSON.stringify({ workspace: id, ...body }));
+    const made = await make({ name: "admin/saved-views", url: "http://localhost:4173" });
+    expect(JSON.parse(made.body)).toEqual({ workspace: id, slug: "my-shop", name: "admin/saved-views" });
+    const file = join(dir, "project/reels/admin/saved-views.reel.ts");
+    expect(readFileSync(file, "utf8")).toContain('export default script({ url: "http://localhost:4173/" }, async ({ page, comment }) => {');
+    const again = await make({ name: "admin/saved-views", url: "http://localhost:4173/" });
+    expect(again.status).toBe(409);
+    expect(again.body).toContain("already has a script admin/saved-views");
+    expect((await make({ name: "Saved Views", url: "http://localhost:4173/" })).body).toContain("isn't a script name");
+    expect((await make({ name: "../out", url: "http://localhost:4173/" })).status).toBe(400);
+    expect((await make({ name: "views", url: "file:///etc/passwd" })).body).toContain("isn't a web address");
+    expect((await make({ name: "views", url: "localhost" })).body).toContain("isn't an address");
+    expect((await make({ name: "views" })).status).toBe(400);
+    rmSync(join(dir, "project/reels/admin"), { recursive: true });
+  });
+
   it("lists a workspace's scripts, shows one, runs it, and switches Run again on save", async () => {
     const [{ id }] = JSON.parse((await get("/api/workspaces")).body) as { id: string }[];
     const script = join(dir, "project/reels/tour.reel.ts");

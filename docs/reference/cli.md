@@ -135,6 +135,8 @@ and the editor offers to load the file or copy your text. **Run** starts a run a
 `compose --detach` does, with the voice's [saved key](#key). **Run again on save**
 starts a run each time the file is saved with a change; a save while a run is going waits for it, and several such saves
 make one run. It stays on until it is turned off or the studio stops. A script can also be opened by its full path.
+**New script** makes `<name>.reel.ts` in the scripts folder from a starter that opens the app's address and says one
+comment, and opens it in the editor; it never replaces a script.
 
 **Run** watches one run as it goes, wherever it was started: its phases, its steps with how long each took, its log,
 its journal and why it failed. While it records, the stage shows the app live, with the target of each click and
