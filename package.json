@@ -23,6 +23,8 @@
   },
   "files": [
     "dist",
+    "!dist/cards",
+    "!dist/checks",
     "docker"
   ],
   "engines": {
