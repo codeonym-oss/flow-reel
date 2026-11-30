@@ -12,4 +12,5 @@ when the editor opens.
 - **Not chosen:** Monaco (heavier, and its own look against decision 024's score); a language server run by the
   studio's server (TypeScript 7's native server would be a platform binary in the package); completion written by
   hand from flow-reel's words (no Playwright, no errors).
-- **Cost:** the web app grows by the language service and the types, a few megabytes, loaded by the editor only.
+- **Cost:** the worker is about 11 MB (the language service and the types), in the package's web app and loaded
+  only when an editor opens (GH-259).

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { OpenedScript, ReelCheck, ReelView, SavedScript, ScriptSource, ScriptsView, ScriptView, StartedRun, ExportsView, NotesView, NoteView, VersionChanges, VersionView, WorkspaceView } from "../../src/studio/api.ts";
 import { isGoing, send, shown, size, usePolled, when } from "./data.ts";
 import { type Editor, createEditor } from "./editor.ts";
+import { scriptHelp } from "./language/help.ts";
 import { Replay, reelUrl } from "./reel.tsx";
 import { navigate } from "./route.ts";
 import { checkedAt, stateOf } from "./reels.ts";
@@ -153,7 +154,7 @@ function Source({ id, name, toast }: { id: string; name: string; toast: (text: s
     if (!host.current) return;
     editor.current = createEditor(host.current, `${name}'s script`, () => {
       setDirty(editor.current!.text() !== base.current?.text);
-    }, () => void saveRef.current());
+    }, () => void saveRef.current(), [scriptHelp]);
     return () => { editor.current?.view.destroy(); editor.current = undefined; };
   }, []);
 
