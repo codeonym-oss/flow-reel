@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SOUND_NAMES, type EventLog, validateEvents } from "../../src/composer/schema/events.ts";
+import { validateFocus } from "../../src/composer/focus.ts";
 import { compareTranscripts } from "../../src/compare.ts";
 import { validateSync } from "../../src/composer/schema/sync.ts";
 import { type Transcript, validateTranscript } from "../../src/composer/schema/transcript.ts";
@@ -194,8 +195,13 @@ describe("flow-reel compose", () => {
       expect(readdirSync(run.project.scripts).sort()).toEqual(["demo.reel.ts", "out"]);
       expect(readdirSync(run.project.output).filter((f) => f !== "captions.png")).toEqual(["demo.reel"]); // the player test's picture
       expect(readdirSync(run.reel).sort()).toEqual([
-        "audio", "captions.srt", "captions.vtt", "events.json", "manifest.json", "transcript.json", "video.mp4",
+        "audio", "captions.srt", "captions.vtt", "events.json", "focus.json", "manifest.json", "transcript.json", "video.mp4",
       ]);
+      // The focus track covers the whole video, every 100 ms (GH-293).
+      const focus = JSON.parse(readFileSync(join(run.reel, "focus.json"), "utf8"));
+      const { video } = JSON.parse(readFileSync(join(run.reel, "transcript.json"), "utf8"));
+      expect(validateFocus(focus)).toEqual([]);
+      expect(Math.abs(focus.points.length - video.durationMs / 100)).toBeLessThanOrEqual(1);
       const { errors, differences, manifest } = verifyReel(run.reel);
       expect({ errors, differences }).toEqual({ errors: [], differences: [] });
       expect(manifest).toMatchObject({

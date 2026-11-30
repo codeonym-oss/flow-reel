@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { reelText } from "../composer/reel.ts";
 import { type CueSheet, validateCues } from "../composer/schema/cues.ts";
-import { CUES_FILE, PLAN_FILE, RENDERED_FILE, VIDEO_FILE, VOICED_FILE } from "../composer/schema/files.ts";
+import { CUES_FILE, FOCUS_FILE, PLAN_FILE, RENDERED_FILE, VIDEO_FILE, VOICED_FILE } from "../composer/schema/files.ts";
 import type { Manifest } from "../composer/schema/manifest.ts";
 import { type Plan, validatePlan } from "../composer/schema/plan.ts";
 import { readJson } from "../composer/schema/read.ts";
@@ -30,6 +30,7 @@ export async function buildReel(runDir: string, composerVersion: string): Promis
   rmSync(building, { recursive: true, force: true });
   mkdirSync(building);
   linkFile(join(resultDir(runDir, "render"), VIDEO_FILE), join(building, VIDEO_FILE));
+  linkFile(join(resultDir(runDir, "render"), FOCUS_FILE), join(building, FOCUS_FILE));
   if (voiced.clips.length) mkdirSync(join(building, "audio"));
   for (const { audio } of voiced.clips) linkFile(join(resultDir(runDir, "voice"), audio.file), join(building, audio.file));
   writeFileSync(join(building, "transcript.json"), json(text.transcript));

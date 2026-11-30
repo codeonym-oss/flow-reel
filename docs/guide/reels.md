@@ -17,6 +17,7 @@ Reels go to the workspace's **output folder**, or to `--out <dir>`. Every reel h
 | `events.json` | Every move, click, keystroke run, scroll, sound, effect, card and overlay, timed the same way, and whether zoom is automatic. |
 | `captions.srt` | Captions for a video player. |
 | `captions.vtt` | WebVTT captions for a browser's `<video>` and `<track>`. |
+| `focus.json` | Where the camera looks, every 100 ms of the video: the pointer's point in video pixels, or `null` over a card. A vertical or square export crops along it. |
 | `audio/000.wav` | Each step's speech clip, named by its zero-based step index. |
 | `manifest.json` | Every file above with its size and SHA-256, the script's name and hash, the composer version and platform, the integration and the voice. |
 
