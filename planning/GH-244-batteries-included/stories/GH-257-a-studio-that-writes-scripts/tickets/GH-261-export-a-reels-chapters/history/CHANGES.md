@@ -1,0 +1,1 @@
+- 2026-11-30: implemented on feat/261-chapters; the draft was simplified (no transcript change, no file); browser check passed.

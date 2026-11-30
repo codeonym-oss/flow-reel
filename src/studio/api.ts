@@ -306,7 +306,11 @@ export interface NotesView { notes: NoteView[]; version?: number; request?: stri
 /** `GET /api/exports?workspace=&name=` (GH-186): the reel's folder, and the exports written beside it; `older` when
  * the reel was made again since; `making`, the gif run going on (GH-187). `POST /api/exports` takes
  * `{workspace, name, format: "md"}` and answers the same; a GIF is made by a run, `POST /api/runs` with `kind: "gif"`. */
-export interface ExportsView { folder: string; files: { format: "md" | "gif"; path: string; at: string; bytes: number; older?: true }[]; making?: string }
+export interface ExportsView {
+  folder: string; files: { format: "md" | "gif"; path: string; at: string; bytes: number; older?: true }[]; making?: string;
+  /** The reel's chapters as video sites read them, one `m:ss Title` per line, when it has a chapter card (GH-261). */
+  chapters?: string;
+}
 
 /** `GET /api/reel/check?workspace=&name=`: the reel's files against its manifest, as `flow-reel verify` (GH-155 decision 003). */
 export interface ReelCheck { errors: string[]; differences: string[] }

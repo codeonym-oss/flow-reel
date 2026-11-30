@@ -447,3 +447,5 @@ details.fold .today { min-width: 0 } .spent { max-width: 560px }
 /* A held run the tab holds takes the person's pointer and keys (GH-223). */
 .frame.live.yours { cursor: default; outline: 2px solid var(--you); outline-offset: -2px; touch-action: none }
 .frame.live.yours:focus-visible { outline-width: 3px }
+
+.share-row.chapters pre { margin: 6px 0 0; white-space: pre-wrap; color: var(--ink) }
