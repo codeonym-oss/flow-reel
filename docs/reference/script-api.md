@@ -17,6 +17,7 @@ The default export of every script file.
 | `url` | `string` | required | Where the script starts. `localhost` is the machine running the compose. |
 | `viewport` | `[width, height]` | `[1920, 1080]` | Whole CSS pixels. |
 | `autoZoom` | `boolean` | `true` | `false` turns automatic zoom off. |
+| `music` | `string` or `{ file, volume? }` | none | An audio file in the scripts folder, relative to the script, under the whole reel; `volume` from 0 to 1. See [Sounds](../guide/sounds.md#music). |
 | `date` | `string` | the computer's clock | The page's date at the start, as `"2026-01-05"` or `"2026-01-05T09:00:00Z"`; its clock runs on from there. |
 
 `body` is `async (context) => { … }`, where `context` is a `ScriptContext`:

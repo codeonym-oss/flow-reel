@@ -74,6 +74,8 @@ export interface LoadedScript {
   viewport: [width: number, height: number];
   /** False when the script turned automatic zoom off. */
   autoZoom: boolean;
+  /** The music under the reel (GH-266): its path, relative to the script, and its volume from 0 to 1. */
+  music?: { file: string; volume: number };
   /** Opens the app on the composer's display, which must already be running. */
   open(): Promise<Session>;
 }

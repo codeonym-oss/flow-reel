@@ -130,3 +130,20 @@ it("calibrates cue and typing RMS separately and keeps their level independent o
   assembleSfx([{ t: 500, type: "type", text: "a", charDelayMs: 60, target: "field" }], voiced, voice, dir);
   expect(level(decode(file))).toBeCloseTo(-45.07, 0);
 });
+
+it("mixes music from a file under the reel, looped to its length, and mutes it with the sounds (GH-266)", () => {
+  const theme = join(dir, "theme.ogg");
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:sample_rate=44100:duration=1.2", "-c:a", "libvorbis", theme]);
+  const music = { file: theme, volume: 1 };
+  const file = assembleSfx([], timeline, undefined, dir, true, music)!;
+  const raw = decode(file);
+  expect(raw.length).toBe(144000 * 4);
+  const at = (s: number) => Math.abs(raw.readFloatLE(Math.round(s * 48000) * 4));
+  let loud = 0;
+  for (let i = 1.6 * 48000; i < 1.7 * 48000; i++) loud = Math.max(loud, Math.abs(raw.readFloatLE(i * 4)));
+  expect(loud).toBeGreaterThan(0.01);
+  expect(at(0)).toBeLessThan(0.0001);
+  assembleSfx([], timeline, undefined, dir, true, music);
+  expect(decode(file)).toEqual(raw);
+  expect(assembleSfx([], timeline, undefined, dir, false, music)).toBeUndefined();
+});

@@ -26,7 +26,22 @@ export default script({ url: "http://localhost:4173" }, async ({ page, sound }) 
 - **Standalone**, `sound(…)` plays now and returns at once. It adds no pause, does nothing in the browser, and doesn't
   check whether anything succeeded. **Call it after the state it describes**, never before the wait.
 - A sound is named only by a `Sounds` constant. A bare string is a type error, and an unknown name fails at run time.
-- There are no other sounds, and no music.
+- There are no other sounds. Music is the script's option, below.
+
+## Music
+
+```ts
+export default script({ url: "http://localhost:4173", music: "sounds/theme.mp3" }, async ({ page, comment }) => { … });
+export default script({ url: "http://localhost:4173", music: { file: "sounds/theme.mp3", volume: 0.6 } }, async (…) => { … });
+```
+
+- Any MP3, M4A, AAC, Ogg, Opus, FLAC or WAV file in the scripts folder, relative to the script. Bring a track you may
+  use; flow-reel ships none.
+- It plays under the whole reel, cards included: looped (each loop fades through its seam) or cut to the reel's length,
+  faded in over 1 s and out over 2 s.
+- Its level is 20 dB under the voice, `volume` times that (1 by default), and it goes 12 dB lower while a comment is
+  spoken.
+- The reel's manifest names the file with its hash; a changed track makes a different reel. `--no-sound` mutes it.
 
 ## Mute
 
@@ -34,7 +49,7 @@ export default script({ url: "http://localhost:4173" }, async ({ page, sound }) 
 npx flow-reel compose reels/settings.reel.ts --no-sound
 ```
 
-`--no-sound` mutes every sound and keeps them in the event log, with the comments, captions and visuals unchanged.
+`--no-sound` mutes every sound and the music, keeps the sounds in the event log, with the comments, captions and visuals unchanged.
 
 ## How they're mixed
 

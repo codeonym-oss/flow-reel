@@ -10,6 +10,8 @@ export interface Plan {
   fps: number;
   /** False when the compose mutes every sound. */
   sound: boolean;
+  /** The music under the reel (GH-266), from the cue sheet. */
+  music?: { file: string; sha256: string; volume: number };
   timeline: Timeline;
   /** Each card to draw. */
   cards: CardJob[];

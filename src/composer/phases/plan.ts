@@ -41,5 +41,5 @@ export function planReel(cues: CueSheet, voiced: Voiced, { brand, sound }: { bra
       theme: themeFor(card.theme, brand), enter: card.enter, exit: card.exit, frame, frames,
       ...(number ? { chapter: { number, total: chapters.length } } : {}) };
   });
-  return { version: 1, viewport, fps, sound, timeline, cards: jobs, log };
+  return { version: 1, viewport, fps, sound, ...(cues.music ? { music: cues.music } : {}), timeline, cards: jobs, log };
 }

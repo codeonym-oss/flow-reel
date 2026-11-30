@@ -32,5 +32,6 @@ export function reelText({ cues, voiced, plan, durationMs, video, composerVersio
     composer: { version: composerVersion, platform: cues.platform },
     integration: cues.integration,
     ...(voiced.voice ? { voice: voiced.voice } : {}),
+    ...(cues.music ? { music: { file: cues.music.file, sha256: cues.music.sha256 } } : {}),
   } };
 }

@@ -15,10 +15,11 @@ export const playwright: Integration = {
   name: "playwright",
   async load(scriptPath) {
     const script = await loadScript(scriptPath);
-    const { viewport, url, autoZoom, date } = script.options;
+    const { viewport, url, autoZoom, date, music } = script.options;
     return {
       viewport,
       autoZoom,
+      ...(music === undefined ? {} : { music: typeof music === "string" ? { file: music, volume: 1 } : { file: music.file, volume: music.volume ?? 1 } }),
       async open() {
         const { context, page } = await launchBrowser(viewport, date);
         try {
