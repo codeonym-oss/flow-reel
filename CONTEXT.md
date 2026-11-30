@@ -83,7 +83,7 @@ _Avoid:_ template, component.
 **Overlay**
 Something drawn over the app while it runs, from where the script awaits it until the script's next action: a callout
 or a highlight on an element (`locator.callout`, `locator.highlight`), drawn on the app so it moves with the camera,
-or a lower third (`lowerThird`), drawn on the screen.
+a lower third (`lowerThird`), drawn on the screen, or the keys a `press` presses, as keycaps on the screen for a moment.
 _Avoid:_ annotation, tooltip, badge (the speed-up's).
 
 **Transition**

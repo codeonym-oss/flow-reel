@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { type Brand, checkBrandFiles, scriptFile } from "../cards/brand.ts";
 import { fileHash } from "../cards/catalog.ts";
-import { overlayRequest } from "../cards/overlays.ts";
+import { KEYS_MS, keyCaps, overlayRequest } from "../cards/overlays.ts";
 import { cardRequest, cardWords } from "../cards/words.ts";
 import { checkDiagram } from "../media/diagrams.ts";
 import { checkFormulas } from "../media/formulas.ts";
@@ -128,6 +128,11 @@ export function stageOf({ clock, events, timer, scriptsDir, dir, brand, holds, a
         ...(timeout === undefined ? {} : { timeout }), autoResolve, ...(until ? { until: true } : {}) }, around, appeared) ?? settings.default);
       if (input === "secret" && value) secrets.push(value);
       return value;
+    },
+    // A press shows its keys on the screen for a moment, over the actions after it (GH-284).
+    keys(combo, run) {
+      const caps = keyCaps(combo);
+      return timer.keys(run, (t) => caps && { t, type: "overlay", overlay: "keys", props: { keys: caps }, ms: KEYS_MS, theme: brand.theme ?? "ink", durationMs: KEYS_MS }, events);
     },
     // An overlay is an action of its step, shown until the script's next action (GH-76 decision 007).
     async overlay(kind, props, options, bounds) {

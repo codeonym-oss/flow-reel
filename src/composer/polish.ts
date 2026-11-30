@@ -1,6 +1,7 @@
 import type { Bounds, Point, ComposerEvent } from "./schema/events.ts";
 import { easeInOutCubic } from "./easing.ts";
 import { SAME_CLICK_MS } from "./sounds.ts";
+import { LAYER } from "./cards/overlays.ts";
 
 export interface CurveSpan { start: number; end: number; from: number; to: number }
 export type Curve = CurveSpan[];
@@ -77,7 +78,7 @@ export function planPolish(events: readonly ComposerEvent[], options: PolishOpti
     }
     if (event.type === "overlay") {
       // A callout or a highlight shows the whole screen, its spotlight on the element: the camera eases out and stays.
-      if (event.overlay === "lowerThird") return;
+      if (LAYER[event.overlay] === "screen") return;
       change(camera, event.t, ZOOM_IN_MS, initial, initial);
       held = false;
       deadline = -Infinity;

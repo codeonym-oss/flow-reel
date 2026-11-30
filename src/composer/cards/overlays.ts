@@ -18,7 +18,27 @@ export const OVERLAY_IN_MS = 700;
 export const OVERLAY_OUT_MS = 350;
 
 /** Where an overlay is drawn: on the app (it moves with the camera) or on the screen. */
-export const LAYER: Record<OverlayKind, "app" | "screen"> = { callout: "app", highlight: "app", lowerThird: "screen" };
+export const LAYER: Record<OverlayKind, "app" | "screen"> = { callout: "app", highlight: "app", lowerThird: "screen", keys: "screen" };
+
+/** How long the keys a script presses show, from the press (GH-284). */
+export const KEYS_MS = 1200;
+const KEY_NAMES: Record<string, string> = {
+  Control: "Ctrl", Meta: "⌘", ControlOrMeta: "Ctrl", Alt: "Alt", Shift: "Shift", Enter: "Enter", Escape: "Esc", Tab: "Tab",
+  Backspace: "⌫", Delete: "Del", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Space: "Space", " ": "Space",
+  PageUp: "PgUp", PageDown: "PgDn",
+};
+const MODIFIERS = ["Control", "Meta", "ControlOrMeta", "Alt", "Shift"];
+
+/**
+ * The keycaps a press shows, as Playwright names its keys (`"Control+Shift+K"`); none for a single character typed
+ * without a modifier, which is typing, and may be a password's.
+ */
+export function keyCaps(combo: string): string[] | undefined {
+  const keys = combo === "+" ? ["+"] : combo.split(/\+(?=.)/);
+  if (keys.length === 1 && [...keys[0]].length === 1 && keys[0] !== " ") return undefined;
+  if (keys.length > 1 && !keys.slice(0, -1).every((key) => MODIFIERS.includes(key))) return undefined;
+  return keys.map((key) => KEY_NAMES[key] ?? (/^Key[A-Z]$|^Digit\d$/.test(key) ? key.slice(-1) : [...key].length === 1 ? key.toUpperCase() : key));
+}
 
 const isText = (v: unknown) => typeof v === "string" && v.trim() !== "";
 
@@ -75,6 +95,13 @@ html,body,.fr-overlay{background:transparent!important}
 @keyframes grow{from{transform:scaleY(0)}to{transform:none}}
 .third b{display:block;font-family:var(--fr-font-heading);font-size:2rem;letter-spacing:-.02em}
 .third span{display:block;margin-top:.2rem;font-size:1.25rem;color:var(--fr-muted)}
+.keys{position:absolute;left:50%;bottom:4.2rem;display:flex;gap:.7rem;align-items:center;padding:.9rem;border-radius:1.4rem;
+  background:color-mix(in srgb,var(--fr-bg) 88%,transparent);box-shadow:0 0 0 1px var(--fr-line),0 1.6rem 4rem rgba(0,0,0,.35);
+  transform:translateX(-50%);animation:pop .35s cubic-bezier(.2,.7,.2,1) both}
+@keyframes pop{from{opacity:0;transform:translateX(-50%) translateY(1.2rem) scale(.94)}to{opacity:1;transform:translateX(-50%)}}
+.keys kbd{min-width:3.6rem;padding:.6rem 1.1rem .7rem;border-radius:.8rem;text-align:center;font-family:var(--fr-font-body);font-size:1.9rem;
+  font-weight:600;line-height:1;color:var(--fr-fg);background:var(--fr-surface);box-shadow:inset 0 -.25rem 0 var(--fr-line),0 0 0 1px var(--fr-line)}
+.keys .plus{font-size:1.4rem;color:var(--fr-muted)}
 </style>`;
 
 /**
@@ -82,6 +109,10 @@ html,body,.fr-overlay{background:transparent!important}
  * above when there is more room there, and stays on the screen.
  */
 export function overlayBody(kind: OverlayKind, props: Record<string, unknown>, viewport: [number, number], bounds?: Bounds): string {
+  if (kind === "keys") {
+    const caps = (props.keys as string[]).map((key) => `<kbd>${esc(key)}</kbd>`).join('<span class="plus">+</span>');
+    return `${STYLE}<div class="fr-overlay"><div class="keys">${caps}</div></div>`;
+  }
   if (kind === "lowerThird") {
     return `${STYLE}<div class="fr-overlay"><div class="third"><i></i><div><b>${esc(props.title)}</b>${props.subtitle ? `<span>${esc(props.subtitle)}</span>` : ""}</div></div></div>`;
   }
