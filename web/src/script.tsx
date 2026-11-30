@@ -10,6 +10,8 @@ import { navigate } from "./route.ts";
 import { checkedAt, stateOf } from "./reels.ts";
 
 type Tab = "watch" | "notes" | "script" | "share" | "versions" | "files";
+/** The exports a run makes in the composer image (GH-187, GH-294). */
+type Made = "gif" | "vertical" | "square";
 const TABS: Record<Tab, string> = { watch: "Watch", notes: "Notes", script: "Script", share: "Share", versions: "Versions", files: "Files" };
 const length = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.round(ms / 1000) % 60).padStart(2, "0")}`;
 
@@ -254,17 +256,32 @@ function Share({ workspace, name, toast }: { workspace: string; name: string; to
   const load = () => fetch(`/api/exports?workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}`)
     .then((response) => response.json() as Promise<ExportsView>).then(setShared, () => toast("The studio doesn't answer."));
   useEffect(() => { void load(); }, [workspace, name]);
-  // While its run makes the GIF, look again until it is done.
+  // While a run makes an export, look again until it is done.
+  const busyMaking = Object.keys(shared?.making ?? {}).join();
   useEffect(() => {
-    if (!shared?.making) return;
+    if (!busyMaking) return;
     const timer = setInterval(() => void load(), 2000);
     return () => clearInterval(timer);
-  }, [shared?.making]);
-  const makeGif = async () => {
-    try { const { id } = await send<StartedRun>("/api/runs", { workspace, name, kind: "gif" }); setShared((now) => now && { ...now, making: id }); }
-    catch (error) { toast((error as Error).message); }
+  }, [busyMaking]);
+  const make = async (kind: Made) => {
+    try {
+      const { id } = await send<StartedRun>("/api/runs", { workspace, name, kind });
+      setShared((now) => now && { ...now, making: { ...now.making, [kind]: id } });
+    } catch (error) { toast((error as Error).message); }
   };
-  const gif = shared?.files.find(({ format }) => format === "gif");
+  /** An export a run makes in the composer image: what it is, the run making it, its file to download. */
+  const made = (kind: Made, label: string, ending: string, what: string) => {
+    const done = shared?.files.find(({ format }) => format === kind);
+    const making = shared?.making?.[kind];
+    return (
+      <div class="share-row"><div class="what"><b>{label}</b>
+        <span class="faint small">{making ? <>Making it: <a href={`/run/${making}`}>{making}</a></>
+          : done ? <>{done.path}, {megabytes(done.bytes)}{done.older && <span class="older"> · older than the reel</span>}</>
+          : `${name}.${ending} beside the reel, ${what}`}</span></div>
+        {done && !making && <a class="btn sm" href={`/api/export-file?workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}&format=${kind}`} download={`${name}.${ending}`}>Download</a>}
+        <button class="btn sm primary" disabled={!shared || !!making} onClick={() => make(kind)}>{done ? "Make it again" : "Make it"}</button></div>
+    );
+  };
   const write = async () => {
     setBusy(true);
     try { const now = await send<ExportsView>("/api/exports", { workspace, name, format: "md" }); setShared(now); toast(`Wrote ${now.files[0]?.path}`); }
@@ -287,12 +304,9 @@ function Share({ workspace, name, toast }: { workspace: string; name: string; to
           : `The video and what is said, timed, written beside the reel as ${name}.md`}</span></div>
         {md && <button class="btn sm" onClick={() => copy(md.path, `Copied ${md.path}`)}>Copy its path</button>}
         <button class="btn sm primary" disabled={busy} onClick={write}>{md ? "Write again" : "Write it"}</button></div>
-      <div class="share-row"><div class="what"><b>GIF for a pull request</b>
-        <span class="faint small">{shared?.making ? <>Making it: <a href={`/run/${shared.making}`}>{shared.making}</a></>
-          : gif ? <>{gif.path}, {megabytes(gif.bytes)}{gif.older && <span class="older"> · older than the reel</span>}</>
-          : `${name}.gif beside the reel, at most 10 MB, made in the composer image`}</span></div>
-        {gif && !shared?.making && <a class="btn sm" href={`/api/export-file?workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}&format=gif`} download={`${name}.gif`}>Download</a>}
-        <button class="btn sm primary" disabled={!shared || !!shared.making} onClick={makeGif}>{gif ? "Make it again" : "Make it"}</button></div>
+      {made("gif", "GIF for a pull request", "gif", "at most 10 MB, made in the composer image")}
+      {made("vertical", "Vertical reel for phones", "vertical.mp4", "1080 × 1920, following the camera, captions burned in")}
+      {made("square", "Square reel for feeds", "square.mp4", "1080 × 1080, following the camera, captions burned in")}
       {shared?.chapters && <div class="share-row chapters"><div class="what"><b>Chapters for a video site</b>
         <span class="faint small">Paste them in the video's description{shared.chapters.split("\n").length < 3 ? "; most sites show chapters from three on" : ""}.</span>
         <pre class="mono">{shared.chapters}</pre></div>

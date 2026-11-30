@@ -304,10 +304,10 @@ export interface NoteView {
 export interface NotesView { notes: NoteView[]; version?: number; request?: string }
 
 /** `GET /api/exports?workspace=&name=` (GH-186): the reel's folder, and the exports written beside it; `older` when
- * the reel was made again since; `making`, the gif run going on (GH-187). `POST /api/exports` takes
+ * the reel was made again since; `making`, the run going on for each export a run makes (GH-187, GH-295). `POST /api/exports` takes
  * `{workspace, name, format: "md"}` and answers the same; a GIF is made by a run, `POST /api/runs` with `kind: "gif"`. */
 export interface ExportsView {
-  folder: string; files: { format: "md" | "gif" | "vertical" | "square"; path: string; at: string; bytes: number; older?: true }[]; making?: string;
+  folder: string; files: { format: "md" | "gif" | "vertical" | "square"; path: string; at: string; bytes: number; older?: true }[]; making?: Partial<Record<"gif" | "vertical" | "square", string>>;
   /** The reel's chapters as video sites read them, one `m:ss Title` per line, when it has a chapter card (GH-261). */
   chapters?: string;
 }
