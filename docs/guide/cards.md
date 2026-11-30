@@ -31,6 +31,7 @@ export default script({ url: "http://localhost:4173" }, async ({ page, comment, 
 | `card.compare({ … })` | `before`, `after`, `kicker?`, `title?`, `labels?` (two, "Before" and "After" by default) |
 | `card.code({ … })` | `code` or `file` (in the scripts folder), `lines?` (one range of the file, such as `"10-30"`), `language?` (from the file's ending by default), `label?`, `highlight?` (`"4-6,9"`, a number or a list), `reveal?: "lines"` (default), `"type"` or `"none"`, `kicker?`, `title?` |
 | `card.diagram({ … })` | `diagram` (Mermaid) or `file` (a `.mmd` file in the scripts folder), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.chart({ … })` | `kind: "bar"`, `"line"` or `"donut"`, `labels` (up to 24), `series` (up to six `{ name?, values }`, one for a donut), `unit?`, `reveal?: "grow"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.outro({ … })` | `title`, `url?` (shown as a button), `links?` (up to four) |
 | `card.custom(page, props?, options?)` | any JSON props, for an HTML page of your own |
 
@@ -82,6 +83,21 @@ await card.diagram({ file: "diagrams/checkout.mmd" });
   as lines, from the end of the way in until 60% of the card's length; then it holds whole.
 - A syntax error stops the compose where the script calls `card.diagram`, with Mermaid's message, which names the
   line.
+
+## Charts
+
+```ts
+await card.chart({ kind: "bar", title: "Checkout time", unit: "ms", labels: ["2.3", "2.4"],
+  series: [{ name: "p50", values: [380, 210] }, { name: "p95", values: [820, 490] }] });
+await card.chart({ kind: "donut", title: "Where views are saved", labels: ["Sidebar", "Toolbar"], series: [{ values: [620, 290] }] });
+```
+
+- Bars grow, lines draw, a donut fills slice by slice, from the end of the way in until 60% of the card's length.
+  Values are labelled with their `unit`: `"ms"` writes "490 ms", `"%"` writes "40%".
+- The first series is in the theme's accent; the others in colours that stay apart from it. With several series, each
+  needs a `name`, for the legend.
+- A donut takes one series, its values 0 or more, and shows each label's share and the total.
+- Data from a file: read it in the script and pass the values.
 
 ## Custom cards
 

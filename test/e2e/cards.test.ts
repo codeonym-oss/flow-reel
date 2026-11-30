@@ -5,6 +5,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type Transition, themeFor } from "../../src/composer/cards/brand.ts";
+import { checkChart } from "../../src/composer/cards/chart.ts";
 import { checkCode } from "../../src/composer/cards/code.ts";
 import { checkDiagram } from "../../src/composer/cards/diagram.ts";
 import type { CardJob } from "../../src/composer/cards/job.ts";
@@ -203,6 +204,37 @@ describe("diagram cards (GH-247)", () => {
   it("fails the render with Mermaid's message when the diagram has a syntax error", async () => {
     await expect(render([job("diagram-bad", "diagram", props({ diagram: "flowchart LR\n  A --> B\n  B --> --> C\n  C --> D" }))], join(dir, "diagram-bad")))
       .rejects.toThrow(/card.diagram\(\): the card page couldn't get ready: .*Parse error on line 3/s);
+  });
+});
+
+describe("chart cards (GH-248)", () => {
+  const props = (value: Record<string, unknown>) => checkChart(value, []) as unknown as Record<string, unknown>;
+
+  it("grows a bar, a line and a donut chart, then holds them whole, labelled", async () => {
+    const jobs = [
+      job("chart-bar", "chart", props({ kind: "bar", title: "Checkout time", unit: "ms", labels: ["2.2", "2.3", "2.4"],
+        series: [{ name: "p50", values: [410, 380, 210] }, { name: "p95", values: [900, 820, 490] }] }), { frames: 90, enter: "cut", exit: "cut" }),
+      job("chart-line", "chart", props({ kind: "line", title: "Weekly saved views", labels: ["W1", "W2", "W3", "W4", "W5", "W6"],
+        series: [{ values: [120, 340, 610, 820, 1240, 1610] }] }), { frames: 90, enter: "cut", exit: "cut", theme: themeFor("paper") }),
+      job("chart-donut", "chart", props({ kind: "donut", kicker: "Where views are saved", unit: "views", labels: ["Sidebar", "Toolbar", "Shortcut"],
+        series: [{ values: [620, 290, 90] }] }), { frames: 90, enter: "cut", exit: "cut", theme: themeFor("ember") }),
+    ];
+    const clips = await render(jobs, join(dir, "chart"));
+    for (const { id, frames: n } of jobs) {
+      expect(frames(clips[id])).toBe(n);
+      still(clips[id], n - 1, join(dir, `${id}.png`));
+      still(clips[id], 22, join(dir, `${id}-growing.png`));
+      // Growing: more of the chart is drawn at the end than a third of the way through, and more then than at the start.
+      const f = rgb(clips[id]);
+      const bg = pixel(f, 0, 4, 4);
+      const drawn = (frame: number) => {
+        let n = 0;
+        for (let i = frame * SIZE; i < (frame + 1) * SIZE; i += 3) if (Math.abs(f[i] - bg[0]) + Math.abs(f[i + 1] - bg[1]) + Math.abs(f[i + 2] - bg[2]) > 60) n++;
+        return n;
+      };
+      expect(drawn(22), id).toBeLessThan(drawn(89));
+      expect(drawn(0), id).toBeLessThan(drawn(22));
+    }
   });
 });
 
