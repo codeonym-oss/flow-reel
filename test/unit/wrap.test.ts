@@ -128,7 +128,7 @@ describe("wrapPage", () => {
 
   it("types a secret only into a password or redacted field (GH-225)", async () => {
     const stage = { comment() {}, sound() {}, action: <T>(run: () => Promise<T>) => run(), checkEffect() {}, overlay: async () => {},
-      secret: (text: string) => text.includes("s3cret") };
+      keys: <T>(_: string, run: () => Promise<T>) => run(), secret: (text: string) => text.includes("s3cret") };
     const { page, calls } = fakePage({ "textbox Code": { x: 100, y: 100, width: 200, height: 30 }, "textbox Name": { x: 100, y: 200, width: 200, height: 30 } },
       0, 0, false, { "textbox Code": "password" });
     const p = wrapScript(page, { clock: { now: () => 0 }, events, sleep: async () => {}, stage }).page;
@@ -247,7 +247,7 @@ describe("wrapPage", () => {
     await p.keyboard.press("Enter");
     expect(calls).toEqual(['keyboard.type "Ada" 60', "keyboard.press Enter"]);
     expect(events).toEqual([{ t: 0, type: "type", text: "Ada", charDelayMs: 60, target: "keyboard" }]);
-    expect(warnings).toEqual(["page.keyboard.press() runs without cursor motion"]);
+    expect(warnings).toEqual([]);
   });
 
   it("wraps the locators all() returns", async () => {
@@ -258,11 +258,18 @@ describe("wrapPage", () => {
     expect(events.map((e) => e.type)).toEqual(["move", "click"]);
   });
 
-  it("warns for locator.press like page.press", async () => {
+  it("presses keys through the stage, which shows them, from a locator, the page and the keyboard (GH-284)", async () => {
     const { page, calls } = fakePage({});
-    await wrap(page).getByRole("textbox", { name: "Search" }).press("Enter");
-    expect(calls).toEqual(["press textbox Search Enter"]);
-    expect(warnings).toEqual(["locator.press() runs without cursor motion"]);
+    const pressed: string[] = [];
+    const stage = { comment() {}, sound() {}, action: <T>(run: () => Promise<T>) => run(), checkEffect() {}, overlay: async () => {},
+      keys: <T>(combo: string, run: () => Promise<T>) => { pressed.push(combo); return run(); }, secret: () => false };
+    const p = wrapScript(page, { clock: { now: () => 0 }, events, sleep: async () => {}, warn: (m) => warnings.push(m), stage }).page;
+    await p.getByRole("textbox", { name: "Search" }).press("Enter");
+    await p.press("textbox Search", "Control+K");
+    await p.keyboard.press("Escape");
+    expect(pressed).toEqual(["Enter", "Control+K", "Escape"]);
+    expect(calls).toEqual(["press textbox Search Enter", "press textbox Search Control+K", "keyboard.press Escape"]);
+    expect(warnings).toEqual([]);
   });
 
   it("lets Playwright scroll the target in when the wheel scrolled a nested area instead of the page", async () => {
@@ -311,6 +318,7 @@ describe("wrapPage with a stage", () => {
       async overlay(kind: string, props: Record<string, unknown>, _options: unknown, bounds?: () => Promise<unknown>) {
         log.push(`overlay ${kind} ${JSON.stringify(props)} ${JSON.stringify(await bounds?.())}`);
       },
+      keys<T>(combo: string, run: () => Promise<T>) { log.push(`keys ${combo}`); return run(); },
       secret: (text: string) => text.includes("s3cret"),
     };
     const script = wrapScript(page, { clock, events, sleep, warn: (m) => warnings.push(m), stage });
@@ -367,8 +375,10 @@ describe("wrapPage with a stage", () => {
   it("plays a chained sound on an action it can't animate, when the action happens (GH-34 decision 002)", async () => {
     const { page } = fakePage(boxes());
     const { log, p } = staged(page);
-    await p.getByRole("button", { name: "Save" }).sound(Sounds.feedback.SUCCESS).press("Enter");
+    await p.getByRole("button", { name: "Save" }).sound(Sounds.feedback.SUCCESS).dispatchEvent("click");
     expect(log).toEqual(["action", "sound success", "done"]);
+    await p.getByRole("button", { name: "Save" }).sound(Sounds.feedback.SUCCESS).press("Enter");
+    expect(log.slice(3)).toEqual(["keys Enter", "sound success"]);
   });
 
   it("plays nothing when the chained locator never acts, and keeps the sound on that locator only", async () => {

@@ -20,7 +20,7 @@ export interface WrapOptions {
   /** CSS pixels; defaults to the page's emulated viewport. */
   viewport?: [width: number, height: number];
   /** Steps and sounds; without it, actions just run. */
-  stage?: Pick<Stage, "comment" | "sound" | "action" | "checkEffect" | "overlay" | "secret">;
+  stage?: Pick<Stage, "comment" | "sound" | "action" | "checkEffect" | "overlay" | "keys" | "secret">;
 }
 
 const CHAR_DELAY_MS = 60;
@@ -35,22 +35,22 @@ const LOCATOR_FACTORIES = new Set([
 ]);
 // page.<action>(selector, ...rest) runs as locator(selector).<action>(...rest), so it is animated the same way.
 const PAGE_SELECTOR_ACTIONS = new Set([
-  "click", "dblclick", "hover", "check", "uncheck", "setChecked", "fill", "type", "selectOption",
+  "click", "dblclick", "hover", "check", "uncheck", "setChecked", "fill", "type", "selectOption", "press",
 ]);
 // Calls that act on the page (or hand out objects that do) but that the wrapper can't animate: they run as is,
 // with a warning. Those that return a promise run as actions of their step.
 const PAGE_UNCOVERED = new Set([
-  "press", "tap", "dragAndDrop", "setInputFiles", "evaluate", "evaluateHandle", "dispatchEvent", "focus",
+  "tap", "dragAndDrop", "setInputFiles", "evaluate", "evaluateHandle", "dispatchEvent", "focus",
   "frame", "frames", "mainFrame",
 ]);
 const PAGE_HANDOUTS = new Set(["frame", "frames", "mainFrame"]);
 // Navigation runs as an action of its step, so a comment before it is spoken with it.
 const PAGE_NAVIGATION = new Set(["goto", "reload", "goBack", "goForward"]);
 const LOCATOR_UNCOVERED = new Set([
-  "tap", "dragTo", "setInputFiles", "dispatchEvent", "evaluate", "evaluateAll", "focus", "press", "clear", "selectText",
+  "tap", "dragTo", "setInputFiles", "dispatchEvent", "evaluate", "evaluateAll", "focus", "clear", "selectText",
 ]);
 const MOUSE_UNCOVERED = new Set(["move", "click", "dblclick", "down", "up"]);
-const KEYBOARD_UNCOVERED = new Set(["press", "down", "up", "insertText"]);
+const KEYBOARD_UNCOVERED = new Set(["down", "up", "insertText"]);
 // Inputs Playwright fills by setting their value: typing into them character by character doesn't work.
 const VALUE_INPUT_TYPES = ["date", "datetime-local", "month", "week", "time", "color", "range"];
 
@@ -77,7 +77,7 @@ export function wrapPage(page: Page, options: WrapOptions): Page {
 /** The wrapped page and the standalone effect words, which share the wrapper's clock and pointer. */
 export function wrapScript(page: Page, options: WrapOptions) {
   const { clock, events, fps = 30 } = options;
-  const stage = options.stage ?? { comment() {}, sound() {}, action: (run) => run(), checkEffect() {}, overlay: async () => {}, secret: () => false };
+  const stage = options.stage ?? { comment() {}, sound() {}, action: (run) => run(), checkEffect() {}, overlay: async () => {}, keys: (_, run) => run(), secret: () => false };
   const covers = redactions(page);
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const warned = new Set<string>();
@@ -274,13 +274,15 @@ export function wrapScript(page: Page, options: WrapOptions) {
         // Each locator all() hands out is wrapped, so looping over matches animates like any other locator.
         if (prop === "all") return async () => ((await original()) as Locator[]).map((l) => wrapLocator(l, chain));
         if (LOCATOR_FACTORIES.has(prop)) return (...args: unknown[]) => wrapLocator(original(...args), chain);
-        if (LOCATOR_UNCOVERED.has(prop)) {
+        if (LOCATOR_UNCOVERED.has(prop) || prop === "press") {
           return (...args: unknown[]) => {
             looking = target;
-            warnOnce(`locator.${prop}`);
-            if (!chain.sound && !chain.zoomIn && !chain.flash && !chain.zoomOut) return stage.action(() => original(...args));
+            // A press has no pointer move either, but shows its keys on the screen (GH-284).
+            const run = <T>(act: () => Promise<T>) => prop === "press" ? stage.keys(String(args[0]), act) : stage.action(act);
+            if (prop !== "press") warnOnce(`locator.${prop}`);
+            if (!chain.sound && !chain.zoomIn && !chain.flash && !chain.zoomOut) return run(() => original(...args));
             // No pointer move to start a zoom with: it starts with the action, framing the element's box.
-            return stage.action(() => zoomOutAfter(async () => {
+            return run(() => zoomOutAfter(async () => {
               if (chain.zoomIn) {
                 const box = await locator.boundingBox().catch(() => null);
                 const at: Point = box ? [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)] : pointer;
@@ -319,6 +321,7 @@ export function wrapScript(page: Page, options: WrapOptions) {
       const value = Reflect.get(obj, prop, receiver);
       if (typeof prop !== "string" || typeof value !== "function") return value;
       const original = value.bind(obj);
+      if (prop === "press") return (key: string, o?: unknown) => stage.keys(String(key), () => original(key, o));
       if (prop === "type") {
         return (text: string) => stage.action(() =>
           typeText(String(text), "keyboard", undefined, (t) => original(t, { delay: CHAR_DELAY_MS }),

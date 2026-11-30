@@ -67,8 +67,11 @@ These actions move a visible pointer to their target, scrolling it into view fir
 - `page.mouse.wheel` scrolls smoothly.
 - Locators from `getBy*`, chaining, `locator.all()` and frame locators behave the same way.
 
-Other calls run as they are, with no pointer motion, and print a warning once per method: `press`,
-`page.keyboard.press`, `page.evaluate`, `locator.dispatchEvent` and `page.frame()` (its frames aren't animated). Like
+`press` and `page.keyboard.press` show the keys they press at the bottom of the screen (see
+[Overlays](overlays.md#keys)).
+
+Other calls run as they are, with no pointer motion, and print a warning once per method: `page.evaluate`,
+`locator.dispatchEvent` and `page.frame()` (its frames aren't animated). Like
 `goto`, `reload`, `goBack` and `goForward`, they still count as actions of their step. Where the viewer should see
 an action, prefer a pointer action (`click`, `fill`).
 

@@ -44,7 +44,7 @@ export type SkipStyle = "clock" | "bar";
 export const SKIP_STYLES: readonly SkipStyle[] = ["clock", "bar"];
 
 /** The overlays (GH-76 decision 007). */
-export const OVERLAY_KINDS = ["callout", "highlight", "lowerThird"] as const;
+export const OVERLAY_KINDS = ["callout", "highlight", "lowerThird", "keys"] as const;
 export type OverlayKind = typeof OVERLAY_KINDS[number];
 /**
  * An overlay over the app: its kind and words, the element it points at, the least time the script showed it (`ms`),

@@ -37,6 +37,8 @@ export interface Stage {
    * element a callout or a highlight points at.
    */
   overlay(kind: OverlayKind, props: Record<string, unknown>, options: unknown, bounds?: () => Promise<Bounds | undefined>): Promise<void>;
+  /** Runs the press of `combo` (Playwright's key names) as an action of its step, showing its keys (GH-284). */
+  keys<T>(combo: string, run: () => Promise<T>): Promise<T>;
   /**
    * Asks a person to do something, as an action of its step (GH-224): holds the run until it is answered, or until
    * `appeared` finds the `until` element; resolves to the value typed, or the default.

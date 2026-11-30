@@ -173,6 +173,19 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
     });
   }
 
+  /**
+   * Runs a key press as an action of its step and logs `event`, made at the press, for the keys shown (GH-284); inside
+   * a stretch, nothing is shown.
+   */
+  function keys<T>(run: () => Promise<T>, event: (t: number) => OverlayEvent | undefined, events: ComposerEvent[]): Promise<T> {
+    return action(async () => {
+      const result = await run();
+      const logged = stretch ? undefined : event(clock.now());
+      if (logged) events.push(logged);
+      return result;
+    });
+  }
+
   /** Lays down the comments still queued and ends the last step; call it after the script returns. */
   async function finish() {
     await layDown();
@@ -180,5 +193,5 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
     closeOverlays();
   }
 
-  return { steps, comment, action, speedUp, skip, overlay, outsideStretch, outsideSkip, finish };
+  return { steps, comment, action, speedUp, skip, overlay, keys, outsideStretch, outsideSkip, finish };
 }
