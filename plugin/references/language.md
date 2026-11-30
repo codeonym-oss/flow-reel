@@ -40,6 +40,7 @@ export default script({ url: "http://localhost:4173/" }, async ({ page, comment,
 | `url` | Where the script starts. `localhost` is the machine running the compose. | required |
 | `viewport` | `[width, height]` in whole CSS pixels. | `[1920, 1080]` |
 | `autoZoom` | `false` turns automatic zoom off; the cursor, ripples and `zoomIn` stay. | `true` |
+| `music` | An audio file in the scripts folder (`"sounds/theme.mp3"`), or `{ file, volume }` with `volume` from 0 to 1: under the whole reel, looped or cut, faded, lower while a comment is spoken. Only a track the person may use. | none |
 | `date` | The page's date at the start, `"2026-01-05"` or `"2026-01-05T09:00:00Z"`; its clock runs on from there. | the computer's clock |
 
 Rules:
@@ -86,7 +87,7 @@ Clicks and typing sound by themselves. A sound marks a moment that matters; it i
 - `sound(Sounds.feedback.SUCCESS)` plays now and returns at once; it adds no pause and checks nothing.
 - `locator.sound(…)` plays when that locator's next action happens (for a click, with the click). A sound within
   150 ms of a click replaces the click's own sound.
-- A bare string is a type error. There are no other sounds, and no music.
+- A bare string is a type error. There are no other sounds. Music is the script's `music` option, not a sound.
 
 ## Effects
 
@@ -173,6 +174,7 @@ export default script({ url: "http://localhost:4173/" }, async ({ page, comment,
 | `card.compare({ … })` | `before`, `after`, `kicker?`, `title?`, `labels?` (two; "Before" and "After") |
 | `card.code({ … })` | `code` or `file` (in the scripts folder), `lines?` (one range of the file, `"10-30"`), `language?` (from the file's ending), `label?`, `highlight?` (`"4-6,9"`), `reveal?: "lines"` (default), `"type"` or `"none"`, `kicker?`, `title?` |
 | `card.diagram({ … })` | `diagram` (Mermaid) or `file` (a `.mmd` file), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.formula({ … })` | `formula` (TeX; a blank line starts the next, up to six) or `file` (a `.tex` file), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.chart({ … })` | `kind: "bar"`, `"line"` or `"donut"`, `labels` (up to 24), `series` (up to six `{ name?, values }`; one for a donut), `unit?`, `reveal?: "grow"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.terminal({ … })` | `lines` (`{ command }` typed, `{ output }` shown), `prompt?` (`"$"`), `label?`, `reveal?: "type"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.outro({ … })` | `title`, `url?` (a button), `links?` (up to four) |
@@ -194,7 +196,7 @@ Every card also takes these options, in its props object (or as `options` for `c
 
 ### Explaining cards
 
-Code, a diagram, a chart and a terminal session explain what the app can't show. Each builds while its comment is
+Code, a diagram, a formula, a chart and a terminal session explain what the app can't show. Each builds while its comment is
 spoken (from the end of the way in to 60% of the card), then holds whole:
 
 ```ts
@@ -220,6 +222,8 @@ export default script({ url: "http://localhost:4173/" }, async ({ comment, card 
   `highlight`; the others dim once it is shown. `language` takes Shiki's names (`ts`, `python`, `shell`, `text`).
 - **`card.diagram`** takes any Mermaid diagram (flowchart, sequence, class, state, entity-relationship…). It builds in
   reading order. A Mermaid syntax error throws where the card is written, naming the line.
+- **`card.formula`** takes TeX as KaTeX reads it; write it in `String.raw\`…\`` so backslashes stay. TeX KaTeX can't
+  read throws where the card is written, with KaTeX's message. One idea per formula, at most six.
 - **`card.chart`**: with several series, each needs a `name`. Read data from a file in the script and pass the values.
 - **`card.terminal`** runs nothing: it plays what the script writes. At most 24 rows.
 - Give each one a comment long enough to read it: the build takes 60% of the card.
@@ -365,7 +369,7 @@ npx flow-reel compare reels/out/a.reel reels/out/b.reel
 
 - `compose` flags: `--detach`, `--no-sound`, `--unattended`, `--out <dir>`, `--integration <name>`, `--voice <name>`,
   `--speaker <name>`, `--language <name>`, `--model <id>`, `--api-key-env <variable>`, `--base-url <url>`,
-  `--save-config`. Nothing else: no duration, music, camera or export flags.
+  `--save-config`. Nothing else: no duration, camera or export flags. Music is the script's `music` option.
 - Every command takes `--json` and then prints JSON lines.
 - Exit codes: 0 done, 1 failed, 2 wrong arguments, 3 the run stopped, 4 it was cancelled.
 - `verify`: 0 when the reel matches its manifest, 1 naming each missing, extra or changed file, 2 when it isn't a
