@@ -1,0 +1,12 @@
+---
+kind: ticket
+title: Completion, hovers and errors while writing a script
+key: GH-259
+parent: GH-257
+status: tracked
+branch:
+tracker-url: https://github.com/codeonym-oss/flow-reel/issues/259
+mr:
+created: 2026-11-30
+updated: 2026-11-30
+---
