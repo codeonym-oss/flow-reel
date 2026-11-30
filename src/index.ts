@@ -137,6 +137,21 @@ export interface ChartCard extends CardOptions {
   kicker?: string;
   title?: string;
 }
+/**
+ * A table: a header and up to ten rows of text or numbers. A column of numbers aligns right; `highlight` marks a row.
+ */
+export interface TableCard extends CardOptions {
+  /** The header: two to six texts. */
+  columns: string[];
+  /** Up to ten, each with a cell for every column: text, or a number (shown as `1,234.5`). */
+  rows: (string | number)[][];
+  /** A row's number, from 1, marked in the accent. */
+  highlight?: number;
+  /** `"rows"` one after another (the default), or `"none"`: all from the start. */
+  reveal?: "rows" | "none";
+  kicker?: string;
+  title?: string;
+}
 /** A terminal session the script writes: each command typed after the prompt, then its output. At most 24 rows. */
 export interface TerminalCard extends CardOptions {
   /** In order: `{ command: "npm install flow-reel" }` is typed, `{ output: "added 12 packages" }` appears. */
@@ -191,6 +206,8 @@ export interface Cards {
   chart(card: ChartCard): Promise<void>;
   /** A terminal session: `await card.terminal({ lines: [{ command: "npm install flow-reel" }, { output: "added 12 packages" }] })`. */
   terminal(card: TerminalCard): Promise<void>;
+  /** A table: `await card.table({ columns: ["Plan", "Seats", "Price"], rows: [["Free", 1, 0], ["Team", 10, 12]] })`. */
+  table(card: TableCard): Promise<void>;
   /** A closing card: `await card.outro({ title: "Try saved views", url: "orbit.dev/views" })`. */
   outro(card: OutroCard): Promise<void>;
   /**

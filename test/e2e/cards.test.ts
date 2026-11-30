@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { type Transition, themeFor } from "../../src/composer/cards/brand.ts";
 import { checkChart } from "../../src/composer/cards/chart.ts";
 import { checkCode } from "../../src/composer/cards/code.ts";
+import { checkTable } from "../../src/composer/cards/table.ts";
 import { checkTerminal } from "../../src/composer/cards/terminal.ts";
 import { checkDiagram } from "../../src/composer/cards/diagram.ts";
 import { checkFormula } from "../../src/composer/cards/formula.ts";
@@ -275,6 +276,21 @@ describe("chart cards (GH-248)", () => {
       expect(drawn(22), id).toBeLessThan(drawn(89));
       expect(drawn(0), id).toBeLessThan(drawn(22));
     }
+  });
+});
+
+describe("table cards (GH-276)", () => {
+  it("shows each row after the one before, then holds the table", async () => {
+    const props = checkTable({ title: "Plans", columns: ["Plan", "Seats", "Price"], highlight: 2,
+      rows: [["Free", 1, 0], ["Team", 10, 12], ["Business", 1000, 39.5], ["Enterprise", "Any", "Ask us"]] }, []) as unknown as Record<string, unknown>;
+    const clips = await render([job("table", "table", props, { frames: 120, enter: "cut", exit: "cut" })], join(dir, "table"));
+    for (const n of [20, 45, 119]) still(clips.table, n, join(dir, `table-${n}.png`));
+    const f = rgb(clips.table);
+    // Light text on the ink theme: more of it as the rows appear, all of it at the end.
+    const text = (frame: number) => { let n = 0; for (let i = frame * SIZE; i < (frame + 1) * SIZE; i += 3) if (f[i] > 150 && f[i + 1] > 150 && f[i + 2] > 150) n++; return n; };
+    const seen = [20, 35, 55, 119].map(text);
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    expect(seen[0]).toBeLessThan(seen[3]);
   });
 });
 
