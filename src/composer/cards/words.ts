@@ -6,6 +6,7 @@ import { checkChart } from "./chart.ts";
 import { checkCode } from "./code.ts";
 import { checkTerminal } from "./terminal.ts";
 import { checkDiagram } from "./diagram.ts";
+import { checkFormula } from "./formula.ts";
 import type { CardEvent, CardWord } from "../schema/events.ts";
 
 /** What every card takes besides its props. */
@@ -59,9 +60,9 @@ export function cardRequest(word: CardWord, args: readonly unknown[], files: Scr
     const props = (word === "chart" ? checkChart : checkTerminal)(value, OPTION_KEYS);
     return { type: "card", card: word, props: { ...props }, files: [], ...cardOptions(`card.${word}()`, pick(value as Record<string, unknown>, OPTION_KEYS), brand) };
   }
-  if (word === "code" || word === "diagram") {
+  if (word === "code" || word === "diagram" || word === "formula") {
     if (args.length > 1) throw new Error(`card.${word}() takes one object, with its props and options together`);
-    const { props, files: used } = (word === "code" ? checkCode : checkDiagram)(value, files, OPTION_KEYS);
+    const { props, files: used } = ({ code: checkCode, diagram: checkDiagram, formula: checkFormula })[word](value, files, OPTION_KEYS);
     return { type: "card", card: word, props: { ...props }, files: used, ...cardOptions(`card.${word}()`, pick(value as Record<string, unknown>, OPTION_KEYS), brand) };
   }
   if (word === "image") {
@@ -87,6 +88,7 @@ export function cardWords(show: (word: CardWord, args: unknown[]) => Promise<voi
     compare: (...args: unknown[]) => show("compare", args),
     code: (...args: unknown[]) => show("code", args),
     diagram: (...args: unknown[]) => show("diagram", args),
+    formula: (...args: unknown[]) => show("formula", args),
     chart: (...args: unknown[]) => show("chart", args),
     terminal: (...args: unknown[]) => show("terminal", args),
     outro: (...args: unknown[]) => show("outro", args),

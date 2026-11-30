@@ -110,7 +110,7 @@ export function fileFor(pathname: string, backdrop: string, scriptsDir: string):
   if (pathname === "/fr/backdrop.png") return backdrop;
   if (pathname.startsWith(RUNTIME_PATH)) {
     const name = pathname.slice(RUNTIME_PATH.length);
-    return /^(chunks\/)?[\w.-]+\.js$/.test(name) ? join(RUNTIME_DIR, name) : undefined;
+    return /^(chunks\/)?[\w.-]+\.(js|css)$/.test(name) ? join(RUNTIME_DIR, name) : undefined;
   }
   if (pathname.startsWith(FONTS_PATH)) {
     const name = pathname.slice(FONTS_PATH.length);

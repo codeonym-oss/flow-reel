@@ -8,6 +8,7 @@ import { type Brand, checkBrandFiles } from "../cards/brand.ts";
 import { overlayRequest } from "../cards/overlays.ts";
 import { cardRequest, cardWords } from "../cards/words.ts";
 import { checkDiagram } from "../media/diagrams.ts";
+import { checkFormulas } from "../media/formulas.ts";
 import { zoomOutEvent, zoomOutSettings } from "../effects.ts";
 import { keepFailed } from "../failed.ts";
 import { screenFor, startDisplay } from "../media/display.ts";
@@ -106,6 +107,7 @@ export function stageOf({ clock, events, timer, scriptsDir, dir, brand, holds, a
       timer.outsideStretch(`card.${word}`);
       const request = cardRequest(word, args, { root: scriptsDir, dir }, brand);
       if (request.card === "diagram") await checkDiagram(request.props.diagram as string);
+      if (request.card === "formula") await checkFormulas(request.props.formulas as string[]);
       await timer.action(async () => { events.push({ t: clock.now(), ...request }); });
     }),
     async interrupt(message, options, appeared) {

@@ -9,6 +9,7 @@ import { checkChart } from "../../src/composer/cards/chart.ts";
 import { checkCode } from "../../src/composer/cards/code.ts";
 import { checkTerminal } from "../../src/composer/cards/terminal.ts";
 import { checkDiagram } from "../../src/composer/cards/diagram.ts";
+import { checkFormula } from "../../src/composer/cards/formula.ts";
 import type { CardJob } from "../../src/composer/cards/job.ts";
 import { renderCardsInImage } from "./image.ts";
 
@@ -205,6 +206,37 @@ describe("diagram cards (GH-247)", () => {
   it("fails the render with Mermaid's message when the diagram has a syntax error", async () => {
     await expect(render([job("diagram-bad", "diagram", props({ diagram: "flowchart LR\n  A --> B\n  B --> --> C\n  C --> D" }))], join(dir, "diagram-bad")))
       .rejects.toThrow(/card.diagram\(\): the card page couldn't get ready: .*Parse error on line 3/s);
+  });
+});
+
+describe("formula cards (GH-265)", () => {
+  const props = (value: Record<string, unknown>) => checkFormula(value, { root: script, dir: script }, []).props as unknown as Record<string, unknown>;
+  const sum = "\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n\nE = mc^2\n\n\\int_0^1 x^2\\,dx = \\tfrac{1}{3}";
+  /** How many pixels of a frame differ from the card's background, the corner's colour. */
+  const drawn = (raw: Buffer, frame: number) => {
+    const bg = pixel(raw, frame, 4, 4);
+    let n = 0;
+    for (let i = frame * SIZE; i < (frame + 1) * SIZE; i += 3) if (Math.abs(raw[i] - bg[0]) + Math.abs(raw[i + 1] - bg[1]) + Math.abs(raw[i + 2] - bg[2]) > 60) n++;
+    return n;
+  };
+
+  it("draws TeX with KaTeX's fonts in the theme, one formula after another, the same every time", async () => {
+    const jobs = [
+      job("formula-sum", "formula", props({ formula: sum, title: "Three facts" }), { frames: 90, enter: "cut", exit: "cut" }),
+      job("formula-sum-again", "formula", props({ formula: sum, title: "Three facts" }), { frames: 90, enter: "cut", exit: "cut" }),
+      job("formula-paper", "formula", props({ formula: "e^{i\\pi} + 1 = 0", reveal: "none" }), { frames: 60, enter: "cut", exit: "cut", theme: themeFor("paper") }),
+    ];
+    const clips = await render(jobs, join(dir, "formula"));
+    for (const { id, frames: n } of jobs) {
+      expect(frames(clips[id])).toBe(n);
+      still(clips[id], n - 1, join(dir, `${id}.png`));
+    }
+    const f = rgb(clips["formula-sum"]);
+    expect(drawn(f, 30)).toBeGreaterThan(drawn(f, 0));
+    expect(drawn(f, 30)).toBeLessThan(drawn(f, 89));
+    expect(drawn(rgb(clips["formula-paper"]), 5)).toBeGreaterThan(0);
+    expect(createHash("sha256").update(rgb(clips["formula-sum"])).digest("hex"))
+      .toBe(createHash("sha256").update(rgb(clips["formula-sum-again"])).digest("hex"));
   });
 });
 

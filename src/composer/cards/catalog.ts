@@ -8,6 +8,7 @@ import { formatDuration } from "../effects.ts";
 import { codeBody } from "./code.ts";
 import { chartBody } from "./chart.ts";
 import { diagramBody } from "./diagram.ts";
+import { formulaBody } from "./formula.ts";
 import { terminalBody } from "./terminal.ts";
 
 /** How a prop is checked: text, a list of texts, one of a few words, or an image in the script's folder. */
@@ -169,6 +170,8 @@ ${p.kicker || p.title ? `<div class="fr-stack" style="gap:1rem">${p.kicker ? `<s
   code: { props: {}, body: (p, c) => codeBody(p, isLight(c.theme.bg)) },
   // A Mermaid diagram (GH-247): its props are checked by checkDiagram, and the card runtime draws it.
   diagram: { props: {}, body: (p) => diagramBody(p) },
+  // TeX formulas (GH-265): their props are checked by checkFormula, and the card runtime draws them with KaTeX.
+  formula: { props: {}, body: (p) => formulaBody(p) },
   // A bar, line or donut chart (GH-248), drawn as SVG: its props are checked by checkChart.
   chart: { props: {}, body: (p, c) => chartBody(p, c) },
   // A terminal session (GH-249), typed with CSS: its props are checked by checkTerminal.
@@ -222,7 +225,7 @@ const hash = (file: string) => createHash("sha256").update(readFileSync(file)).d
  * Checks a built-in card's props where the script calls `card.<kind>`: unknown props, missing or empty text, lists
  * and choices throw naming the word. Image props must be files in the script's folder; their hashes are returned.
  */
-export function checkProps(kind: Exclude<BuiltInKind, "skip" | "code" | "diagram" | "chart" | "terminal">, value: unknown, scripts: ScriptFiles, extra: readonly string[]):
+export function checkProps(kind: Exclude<BuiltInKind, "skip" | "code" | "diagram" | "formula" | "chart" | "terminal">, value: unknown, scripts: ScriptFiles, extra: readonly string[]):
   { props: Record<string, unknown>; files: CardFile[] } {
   const word = `card.${kind}()`;
   const spec: Record<string, PropSpec> = KINDS[kind].props;
