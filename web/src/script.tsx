@@ -1,8 +1,9 @@
 // A reel's page (GH-155): Watch the reel, its Script (the source with the lines changed since the reel, Run again on
 // save, the last runs), and its Files checked against the manifest. A script with no reel yet opens on its Script.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { OpenedScript, ReelCheck, ReelView, ScriptSource, ScriptsView, ScriptView, StartedRun, ExportsView, NotesView, NoteView, VersionChanges, VersionView, WorkspaceView } from "../../src/studio/api.ts";
+import type { OpenedScript, ReelCheck, ReelView, SavedScript, ScriptSource, ScriptsView, ScriptView, StartedRun, ExportsView, NotesView, NoteView, VersionChanges, VersionView, WorkspaceView } from "../../src/studio/api.ts";
 import { isGoing, send, shown, size, usePolled, when } from "./data.ts";
+import { type Editor, createEditor } from "./editor.ts";
 import { Replay, reelUrl } from "./reel.tsx";
 import { navigate } from "./route.ts";
 import { checkedAt, stateOf } from "./reels.ts";
@@ -109,30 +110,100 @@ function ScriptTab({ id, script, toast, refresh }: { id: string; script: ScriptV
           ))}
         </div>}
       </div>
-      <Source id={id} name={script.name} />
+      <Source id={id} name={script.name} toast={toast} />
     </div>
   );
 }
 
-function Source({ id, name }: { id: string; name: string }) {
-  const [source, setSource] = useState<ScriptSource | { error: string }>();
+function Source({ id, name, toast }: { id: string; name: string; toast: (text: string) => void }) {
   const polled = usePolled<ScriptSource>(`/api/script?workspace=${id}&name=${encodeURIComponent(name)}`);
-  useEffect(() => { if (polled.data) setSource(polled.data); else if (polled.error) setSource({ error: polled.error }); }, [polled.data, polled.error]);
-  if (!source) return null;
-  if ("error" in source) return <div class="problem" role="alert">{source.error}</div>;
-  const changed = new Set(source.changed === "unknown" ? [] : source.changed);
+  const host = useRef<HTMLDivElement>(null);
+  const editor = useRef<Editor | undefined>(undefined);
+  // The file's text the editor started from, and its hash: a save names it (GH-257 decision 002).
+  const base = useRef<{ text: string; sha256: string } | undefined>(undefined);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  /** The file changed elsewhere while the person had unsaved changes: their text stays until they choose. */
+  const [conflict, setConflict] = useState<string>();
+  const dirtyNow = useRef(false);
+  dirtyNow.current = dirty;
+  const source = polled.data;
+
+  const save = async () => {
+    const current = editor.current;
+    if (!current || !base.current || saving) return;
+    const text = current.text();
+    setSaving(true);
+    try {
+      const { sha256 } = await send<SavedScript>("/api/script", { workspace: id, name, text, from: base.current.sha256 });
+      base.current = { text, sha256 };
+      setDirty(false);
+      setConflict(undefined);
+      polled.refresh();
+    } catch (error) {
+      const message = (error as Error).message;
+      if (message.includes("changed since you opened it")) setConflict(message); else toast(message);
+    }
+    setSaving(false);
+  };
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  useEffect(() => {
+    if (!host.current) return;
+    editor.current = createEditor(host.current, `${name}'s script`, () => {
+      setDirty(editor.current!.text() !== base.current?.text);
+    }, () => void saveRef.current());
+    return () => { editor.current?.view.destroy(); editor.current = undefined; };
+  }, []);
+
+  useEffect(() => {
+    if (!source || !editor.current) return;
+    const text = source.lines.join("\n");
+    if (base.current?.sha256 === source.sha256) {
+      editor.current.load(dirtyNow.current ? editor.current.text() : text, source.changed === "unknown" || dirtyNow.current ? [] : source.changed);
+      return;
+    }
+    if (dirtyNow.current) { setConflict(`${source.path} changed since you opened it`); return; }
+    base.current = { text, sha256: source.sha256 };
+    editor.current.load(text, source.changed === "unknown" ? [] : source.changed);
+  }, [source]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const loadTheFile = () => {
+    if (!source || !editor.current) return;
+    const text = source.lines.join("\n");
+    base.current = { text, sha256: source.sha256 };
+    editor.current.load(text, source.changed === "unknown" ? [] : source.changed);
+    setDirty(false);
+    setConflict(undefined);
+    polled.refresh();
+  };
+
+  if (polled.error && !source) return <div class="problem" role="alert">{polled.error}</div>;
+  const changed = source && source.changed !== "unknown" ? source.changed.length : 0;
   return (
     <div class="card src">
       <div class="src-hd">
-        <span class="mono small">{source.path}</span>
+        <span class="mono small">{source?.path}{dirty && <span class="unsaved" title="Not saved"> •</span>}</span>
         <span class="sp" />
-        <span class="faint small">{source.noReel ? "no reel to compare with"
+        {source && <span class="faint small">{source.noReel ? "no reel to compare with"
           : source.changed === "unknown" ? "changed since its reel (that run's files were cleaned)"
-          : changed.size ? `${changed.size === 1 ? "1 line" : `${changed.size} lines`} changed since its reel` : "as in its reel"}</span>
+          : changed ? `${changed === 1 ? "1 line" : `${changed} lines`} changed since its reel` : "as in its reel"}</span>}
+        <button class="btn" disabled={!dirty || saving} title="Ctrl+S" onClick={() => void save()}>{saving ? "Saving…" : "Save"}</button>
       </div>
-      <pre class="code" aria-label={`${source.path}, read only`}>
-        {source.lines.map((line, i) => <div key={i} class={changed.has(i + 1) ? "chg" : undefined}><span class="ln">{i + 1}</span><span>{line || " "}</span></div>)}
-      </pre>
+      {conflict && <div class="problem conflict" role="alert">
+        <span>{conflict}. Your changes aren't saved.</span>
+        <button class="btn" onClick={loadTheFile}>Load the file, dropping mine</button>
+        <button class="btn" onClick={() => { void navigator.clipboard?.writeText(editor.current?.text() ?? ""); toast("Your text is copied."); }}>Copy mine</button>
+      </div>}
+      <div class="editor" ref={host} />
     </div>
   );
 }

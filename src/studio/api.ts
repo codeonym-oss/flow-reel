@@ -202,16 +202,22 @@ export interface ScriptsView {
   scripts: ScriptView[];
 }
 
-/** A script's source, read only, and what changed since its last reel (`GET /api/script?workspace=&name=`). */
+/** A script's source, and what changed since its last reel (`GET /api/script?workspace=&name=`). */
 export interface ScriptSource {
   name: string;
   path: string;
   lines: string[];
+  /** The file's hash, which a save names as the text it started from (GH-257 decision 002). */
+  sha256: string;
   /** The lines (from 1) that changed since the last reel; "unknown" when its run's copy was cleaned. */
   changed: number[] | "unknown";
   /** It has no reel to compare with. */
   noReel?: true;
 }
+
+/** `POST /api/script`: the editor's text, saved only while the file still has the hash `from` (GH-257 decision 002). */
+export interface SaveScript { workspace: string; name: string; text: string; from: string }
+export interface SavedScript { sha256: string }
 
 /** `POST /api/scripts/open`: a script's full path. */
 export interface OpenScript { path: string }

@@ -127,7 +127,9 @@ a terminal or by an agent appear within 2 seconds. **Add a workspace** takes a p
 offers to make its `flow-reel.json` as `init` does. **Clean** removes what `clean` would, after showing how much.
 
 **Scripts** lists a workspace's scripts with what each one's last reel holds: steps, comments, sounds, effects, cards and
-length. The selected script's source shows the lines changed since that reel. **Run** starts a run as
+length. The selected script opens in an editor, with the lines changed since that reel marked; **Save** (or Ctrl+S)
+writes it. A save never overwrites a change made elsewhere: if the file changed since it was opened, the save is refused,
+and the editor offers to load the file or copy your text. **Run** starts a run as
 `compose --detach` does, with the voice's [saved key](#key). **Run again on save**
 starts a run each time the file is saved with a change; a save while a run is going waits for it, and several such saves
 make one run. It stays on until it is turned off or the studio stops. A script can also be opened by its full path.

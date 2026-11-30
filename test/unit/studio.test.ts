@@ -1,11 +1,12 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { sha256Text } from "../../src/host/files.ts";
 import { check, cookieName } from "../../src/studio/locks.ts";
 import { type Studio, startStudio } from "../../src/studio/server.ts";
 import { OP, ProtocolError, acceptKey, decodeFrames, encodeFrame } from "../../src/studio/websocket.ts";
@@ -190,13 +191,36 @@ describe("the server", () => {
     expect((await send("POST", "/index.html", "{}")).status).toBe(405);
   });
 
+  it("saves the editor's text only while the file is as it was opened (GH-258)", async () => {
+    const [{ id }] = JSON.parse((await get("/api/workspaces")).body) as { id: string }[];
+    const script = join(dir, "project/reels/edit.reel.ts");
+    writeFileSync(script, "a\r\nb\r\n");
+    const save = (body: object) => send("POST", "/api/script", JSON.stringify({ workspace: id, name: "edit", ...body }));
+    const opened = JSON.parse((await get(`/api/script?workspace=${id}&name=edit`)).body) as { sha256: string };
+    const saved = await save({ text: "a\nc\n", from: opened.sha256 });
+    expect(saved.status).toBe(200);
+    // Its line endings are kept.
+    expect(readFileSync(script, "utf8")).toBe("a\r\nc\r\n");
+    expect(JSON.parse(saved.body)).toEqual({ sha256: sha256Text("a\r\nc\r\n") });
+    // Changed elsewhere since it was opened: refused, and the other change stays.
+    writeFileSync(script, "changed by hand\n");
+    const refused = await save({ text: "mine", from: JSON.parse(saved.body).sha256 });
+    expect(refused.status).toBe(409);
+    expect(refused.body).toContain("edit.reel.ts changed since you opened it");
+    expect(readFileSync(script, "utf8")).toBe("changed by hand\n");
+    expect((await save({ from: "x" })).status).toBe(400);
+    expect((await save({ name: "nope", text: "", from: "x" })).status).toBe(404);
+    expect(readdirSync(join(dir, "project/reels")).filter((file) => file.endsWith(".saving"))).toEqual([]);
+    rmSync(script);
+  });
+
   it("lists a workspace's scripts, shows one, runs it, and switches Run again on save", async () => {
     const [{ id }] = JSON.parse((await get("/api/workspaces")).body) as { id: string }[];
     const script = join(dir, "project/reels/tour.reel.ts");
     writeFileSync(script, "x");
     expect(JSON.parse((await get(`/api/scripts?workspace=${id}`)).body)).toMatchObject({ workspace: { slug: "my-shop" },
       scripts: [{ name: "tour", path: "tour.reel.ts", runs: [], onSave: false }] });
-    expect(JSON.parse((await get(`/api/script?workspace=${id}&name=tour`)).body)).toEqual({ name: "tour", path: "tour.reel.ts", lines: ["x"], changed: [], noReel: true });
+    expect(JSON.parse((await get(`/api/script?workspace=${id}&name=tour`)).body)).toEqual({ name: "tour", path: "tour.reel.ts", lines: ["x"], sha256: sha256Text("x"), changed: [], noReel: true });
     expect((await get(`/api/script?workspace=${id}&name=nope`)).status).toBe(404);
     expect(JSON.parse((await send("POST", "/api/scripts/open", JSON.stringify({ path: script }))).body)).toEqual({ workspace: id, slug: "my-shop", name: "tour" });
     expect(JSON.parse((await send("POST", "/api/runs", JSON.stringify({ workspace: id, name: "tour" }))).body)).toEqual({ id: "my-shop/1" });

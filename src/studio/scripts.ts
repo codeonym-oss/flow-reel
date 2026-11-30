@@ -1,17 +1,17 @@
 // What the Scripts screen reads (GH-136): a workspace's scripts with what their last reel holds, a script's source with the
 // lines changed since that reel, and opening a script by its path.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { type KnownWorkspace, knownWorkspaces, localSlug, rememberWorkspace } from "../host/data.ts";
-import { sha256Text } from "../host/files.ts";
+import { sha256Text, writeDurable } from "../host/files.ts";
 import { readRunIn } from "../host/run-folder.ts";
 import { reelFile, reelOf } from "../host/score.ts";
 import { verifyReel } from "../reel.ts";
 import { type Tracked, trackedRuns } from "../host/tracker.ts";
 import { readConfig } from "../workspace/config.ts";
 import { type Workspace, type WorkspaceScript, findScript, listScripts, reelFolder, workspaceAt } from "../workspace/workspace.ts";
-import type { OpenedScript, ReelCheck, ReelCounts, ReelView, ScriptSource, ScriptsView, ScriptView } from "./api.ts";
+import type { OpenedScript, ReelCheck, ReelCounts, ReelView, SavedScript, SaveScript, ScriptSource, ScriptsView, ScriptView } from "./api.ts";
 import type { OnSave } from "./on-save.ts";
 import { versionReel } from "./versions.ts";
 import { Refused, view } from "./workspaces.ts";
@@ -106,7 +106,7 @@ export function source(data: string, id: string, name: string): ScriptSource {
   const script = scriptOf(workspace, name);
   const text = readFileSync(script.file, "utf8");
   const lines = text.split(/\r?\n/);
-  const base = { name, path: script.path, lines };
+  const base = { name, path: script.path, lines, sha256: sha256Text(text) };
   const reel = counts(reelFolder(workspace, script));
   if (!reel) return { ...base, changed: [], noReel: true };
   if (reel.script === sha256Text(text)) return { ...base, changed: [] };
@@ -117,6 +117,25 @@ export function source(data: string, id: string, name: string): ScriptSource {
   const before = readFileSync(copy, "utf8").split(/\r?\n/);
   if (before.length > LONGEST_DIFF || lines.length > LONGEST_DIFF) return { ...base, changed: "unknown" };
   return { ...base, changed: changedLines(before, lines) };
+}
+
+/**
+ * Saves the editor's text to the script (GH-257 decisions 001, 002): only while the file still has the hash the
+ * editor started from, so a change made elsewhere is never lost; in a temporary file renamed over it, keeping its
+ * line endings.
+ */
+export function saveScript(data: string, { workspace: id, name, text, from }: SaveScript): SavedScript {
+  const { workspace } = workspaceOf(data, id);
+  const script = scriptOf(workspace, name);
+  const now = readFileSync(script.file, "utf8");
+  if (sha256Text(now) !== from) throw new Refused(409, `${script.path} changed since you opened it`);
+  const saved = now.includes("\r\n") ? text.replace(/\r?\n/g, "\r\n") : text;
+  const temporary = `${script.file}.${process.pid}.saving`;
+  try {
+    writeDurable(temporary, saved);
+    renameSync(temporary, script.file);
+  } finally { rmSync(temporary, { force: true }); }
+  return { sha256: sha256Text(saved) };
 }
 
 /** Opens a script by its full path (decision 005): its workspace is remembered, as `compose` does. */

@@ -5,7 +5,7 @@ import { type IncomingMessage, type ServerResponse, createServer } from "node:ht
 import type { AddressInfo } from "node:net";
 import { extname, join, resolve, sep } from "node:path";
 import type { Duplex } from "node:stream";
-import { type AddWorkspace, type AppBug, type ChangeSetting, type RemoveKey, type SaveKey, type Hello, type ClientMessage, type OnSaveSwitch, type Problem, type ReelView, type ResumeRun, type Score, STUDIO_API_VERSION, type ServerMessage, type StartRun,
+import { type AddWorkspace, type AppBug, type SaveScript, type ChangeSetting, type RemoveKey, type SaveKey, type Hello, type ClientMessage, type OnSaveSwitch, type Problem, type ReelView, type ResumeRun, type Score, STUDIO_API_VERSION, type ServerMessage, type StartRun,
   type StartedRun } from "./api.ts";
 import { type Verdict, check as checkLock } from "./locks.ts";
 import { type Connection, accept, isUpgrade } from "./websocket.ts";
@@ -31,7 +31,7 @@ import { type FoundRun, findRun, followRun, liveRun, logTail } from "./live.ts";
 import { OnSave } from "./on-save.ts";
 import { seeHome } from "./seen.ts";
 import { changeSetting, removeKeyFrom, saveKeyFrom, settingsView, tryVoice } from "./settings.ts";
-import { checkReel, openScript, reelFileOf, reelView, reels, scriptOf, scripts, source, workspaceOf } from "./scripts.ts";
+import { checkReel, openScript, reelFileOf, reelView, reels, saveScript, scriptOf, scripts, source, workspaceOf } from "./scripts.ts";
 import { Refused, addWorkspace, clean, cleanPreview, runs, today, workspaces } from "./workspaces.ts";
 
 const TYPES: Record<string, string> = {
@@ -86,17 +86,18 @@ const json = (response: ServerResponse, value: unknown, status = 200) =>
 
 const problem = (response: ServerResponse, status: number, error: string) => json(response, { error } satisfies Problem, status);
 
-/** The longest body a change may send. */
+/** The longest body a change may send; a script's text may be longer (GH-258). */
 const LONGEST_BODY = 64 * 1024;
+const LONGEST_SCRIPT = 2 * 1024 * 1024;
 
 /** A change's JSON body (GH-135 decision 002); a Refused when it isn't JSON or is too long. */
-async function body(request: IncomingMessage): Promise<unknown> {
+async function body(request: IncomingMessage, longest = LONGEST_BODY): Promise<unknown> {
   if (!/^application\/json\s*(;|$)/i.test(request.headers["content-type"] ?? "")) throw new Refused(415, "a change is sent as JSON");
   const pieces: Buffer[] = [];
   let length = 0;
   for await (const piece of request as AsyncIterable<Buffer>) {
     length += piece.length;
-    if (length > LONGEST_BODY) throw new Refused(413, "that change is too long");
+    if (length > longest) throw new Refused(413, "that change is too long");
     pieces.push(piece);
   }
   try { return JSON.parse(Buffer.concat(pieces).toString("utf8")); } catch { throw new Refused(400, "that change isn't JSON"); }
@@ -219,6 +220,11 @@ async function api(request: IncomingMessage, url: URL, { data, version, onSave, 
     case "GET /api/reels": return reels(data, url.searchParams.get("workspace") || undefined, onSave);
     case "GET /api/script":
       return source(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"));
+    case "POST /api/script": {
+      const asked = (await body(request, LONGEST_SCRIPT) ?? {}) as Partial<SaveScript>;
+      if (typeof asked.text !== "string") throw new Refused(400, "text must be the script's text");
+      return saveScript(data, { workspace: text(asked.workspace, "workspace"), name: text(asked.name, "name"), text: asked.text, from: text(asked.from, "from") });
+    }
     case "POST /api/scripts/open": return openScript(data, text((await body(request) as { path?: unknown })?.path, "path"));
     case "POST /api/runs": {
       const asked = await body(request) as Partial<StartRun> | null;
