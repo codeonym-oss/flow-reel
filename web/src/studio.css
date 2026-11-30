@@ -449,3 +449,4 @@ details.fold .today { min-width: 0 } .spent { max-width: 560px }
 .frame.live.yours:focus-visible { outline-width: 3px }
 
 .share-row.chapters pre { margin: 6px 0 0; white-space: pre-wrap; color: var(--ink) }
+.share-row.poster video { width: 100%; max-width: 480px; margin-top: 8px; border-radius: 6px; background: #000 }
