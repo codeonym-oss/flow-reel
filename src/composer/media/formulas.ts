@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-/** The built formula check, dist/checks/formula.js in the package, from here in src/ or in dist/ alike. */
+/** The built formula check, dist/checks/formula.js in the image (GH-290), from here in src/ or in dist/ alike. */
 const CHECK = join(fileURLToPath(new URL("../../../", import.meta.url)), "dist", "checks", "formula.js");
 let check: Promise<(tex: string) => void> | undefined;
 

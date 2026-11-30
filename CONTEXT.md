@@ -71,7 +71,7 @@ chain on their element, and a lower third stands alone.
 
 **Card**
 A designed screen the composer inserts into the reel where the script awaits it: an intro, a chapter, a feature, an
-image, a before and after, code, a diagram, a chart, a table, a terminal session, an outro, or a custom card. The app stops on its frame, the card plays with a transition in and out, and the app resumes where it
+image, a before and after, code, a diagram, a chart, a table, a terminal session, a quote, steps, an outro, or a custom card. The app stops on its frame, the card plays with a transition in and out, and the app resumes where it
 left. The skip card is a card too.
 _Avoid:_ slide, title screen, frame (a frame is one picture of the video).
 

@@ -93,6 +93,8 @@ export function cardWords(show: (word: CardWord, args: unknown[]) => Promise<voi
     chart: (...args: unknown[]) => show("chart", args),
     table: (...args: unknown[]) => show("table", args),
     terminal: (...args: unknown[]) => show("terminal", args),
+    quote: (...args: unknown[]) => show("quote", args),
+    steps: (...args: unknown[]) => show("steps", args),
     outro: (...args: unknown[]) => show("outro", args),
     custom: (...args: unknown[]) => show("custom", args),
   };
