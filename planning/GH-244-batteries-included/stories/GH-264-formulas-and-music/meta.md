@@ -3,7 +3,7 @@ kind: story
 title: Formulas and music
 key: GH-264
 parent: GH-244
-status: tracked
+status: done
 branch: 
 tracker-url: https://github.com/codeonym-oss/flow-reel/issues/264
 mr:
