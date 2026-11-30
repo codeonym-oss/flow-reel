@@ -4,14 +4,18 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { type Brand, TRANSITIONS, type Transition } from "../cards/brand.ts";
 import { builtInBody } from "../cards/catalog.ts";
 import type { CardJob } from "../cards/job.ts";
-import { FONTS_PATH, ORIGIN, type PageContext, SCRIPT_PATH, builtInPage, customPage, scriptUrl } from "../cards/page.ts";
+import { FONTS_PATH, ORIGIN, type PageContext, RUNTIME_PATH, SCRIPT_PATH, builtInPage, customPage, scriptUrl } from "../cards/page.ts";
 import type { CardPainter } from "../ports.ts";
 import { FONTS_DIR } from "./fonts.ts";
 import { SCALE } from "./display.ts";
 import { videoFrames } from "./recording.ts";
+
+/** The built card runtime, dist/cards/ in the package, from here in src/ or in dist/ alike; `npm run build` makes it. */
+const RUNTIME_DIR = join(fileURLToPath(new URL("../../../", import.meta.url)), "dist", "cards");
 
 export interface CardRenderOptions {
   capture: string;
@@ -79,13 +83,15 @@ export async function renderCards(jobs: readonly CardJob[], options: CardRenderO
         writeFileSync(after, readFileSync(before));
       }
       const durationMs = job.frames * 1000 / fps;
-      const context: PageContext = { theme: job.theme, props: job.props, durationMs, fonts, ...(logo ? { logo } : {}) };
+      const enterMs = transitionFrames(job, fps)[0] * 1000 / fps;
+      const context: PageContext = { theme: job.theme, props: job.props, durationMs, enterMs, fonts, ...(logo ? { logo } : {}) };
       const html = job.kind === "custom"
         ? customPage(context, readFileSync(join(scriptsDir, job.page!), "utf8"))
         : builtInPage(context, builtInBody(job.kind, job.props, { ...context, ...(job.chapter ? { chapter: job.chapter } : {}) }));
       const url = job.kind === "custom" ? `${ORIGIN}${scriptUrl(job.page!)}` : `${ORIGIN}/card.html`;
       await canvas.paint({ url, html, file: (path) => fileFor(path, before, scriptsDir), viewport, scale: SCALE,
-        times: Array.from({ length: job.frames }, (_, i) => i * 1000 / fps), frame: (i) => join(dir, `${String(i).padStart(5, "0")}.png`) });
+        times: Array.from({ length: job.frames }, (_, i) => i * 1000 / fps), frame: (i) => join(dir, `${String(i).padStart(5, "0")}.png`) })
+        .catch((error: Error) => { throw new Error(`card.${job.kind}(): ${error.message}`); });
       clips[job.id] = join(work, `${job.id}.mp4`);
       assemble(job, dir, before, after, clips[job.id], fps, size);
       rmSync(dir, { recursive: true, force: true });
@@ -98,10 +104,14 @@ export async function renderCards(jobs: readonly CardJob[], options: CardRenderO
 
 /**
  * The file a card page may load for a path on the card origin (GH-76 decision 003): the skip card's backdrop, a
- * bundled font, or a file inside the scripts folder; nothing else.
+ * bundled font, the card runtime (GH-244 decision 002), or a file inside the scripts folder; nothing else.
  */
 export function fileFor(pathname: string, backdrop: string, scriptsDir: string): string | undefined {
   if (pathname === "/fr/backdrop.png") return backdrop;
+  if (pathname.startsWith(RUNTIME_PATH)) {
+    const name = pathname.slice(RUNTIME_PATH.length);
+    return /^(chunks\/)?[\w.-]+\.js$/.test(name) ? join(RUNTIME_DIR, name) : undefined;
+  }
   if (pathname.startsWith(FONTS_PATH)) {
     const name = pathname.slice(FONTS_PATH.length);
     return /^[A-Za-z]+\.woff2$/.test(name) ? join(FONTS_DIR, name) : undefined;

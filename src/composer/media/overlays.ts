@@ -34,7 +34,7 @@ export async function renderOverlays(events: readonly OverlayEvent[], options:
       // Frames to paint: all of them for a short overlay; else the way in, one still, and the way out.
       const painted = frames <= into + out + 1 ? Array.from({ length: frames }, (_, i) => i)
         : [...Array.from({ length: into + 1 }, (_, i) => i), ...Array.from({ length: out }, (_, i) => frames - out + i)];
-      const html = builtInPage({ theme: themeFor(event.theme, brand), props: event.props, durationMs,
+      const html = builtInPage({ theme: themeFor(event.theme, brand), props: event.props, durationMs, enterMs: OVERLAY_IN_MS,
         fonts: { ...(brand.fonts?.heading ? { heading: scriptUrl(brand.fonts.heading) } : {}), ...(brand.fonts?.body ? { body: scriptUrl(brand.fonts.body) } : {}) } },
       overlayBody(event.overlay, event.props, viewport, event.bounds));
       const layer = LAYER[event.overlay];

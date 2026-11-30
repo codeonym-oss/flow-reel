@@ -14,6 +14,9 @@ const TYPES: Record<string, string> = {
   ".ttf": "font/ttf", ".otf": "font/otf",
 };
 
+/** How long a page's window.flowReelReady may take, in real time. */
+const READY_MS = 30_000;
+
 export const chromiumPainter: CardPainter = {
   async open() {
     const browser = await chromium.launch({ headless: true });
@@ -35,6 +38,23 @@ export const chromiumPainter: CardPainter = {
           await page.clock.install({ time: 0 });
           await page.clock.pauseAt(1000);
           await page.goto(request.url, { waitUntil: "load" });
+          // A page that lays itself out asynchronously sets window.flowReelReady (GH-245 decision 004): the frozen
+          // clock moves on 16 ms at a time until it settles, for at most 30 s of real time.
+          const waiting = await page.evaluate(() => {
+            const w = window as unknown as { flowReelReady?: unknown; flowReelState?: string };
+            if (w.flowReelReady === undefined) return false;
+            w.flowReelState = "waiting";
+            Promise.resolve(w.flowReelReady).then(() => { w.flowReelState = "ready"; },
+              (error: unknown) => { w.flowReelState = `failed: ${error instanceof Error ? error.message : String(error)}`; });
+            return true;
+          });
+          for (const until = Date.now() + READY_MS; waiting;) {
+            const state = await page.evaluate(() => (window as unknown as { flowReelState: string }).flowReelState);
+            if (state === "ready") break;
+            if (state.startsWith("failed: ")) throw new Error(`the card page couldn't get ready: ${state.slice(8)}`);
+            if (Date.now() > until) throw new Error(`the card page's window.flowReelReady didn't settle in ${READY_MS / 1000} s`);
+            await page.clock.runFor(16);
+          }
           await page.evaluate(async () => {
             await document.fonts.ready;
             await Promise.all([...document.images].map((image) => image.decode().catch(() => undefined)));

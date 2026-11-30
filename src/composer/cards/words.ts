@@ -2,6 +2,7 @@
 // script calls it and becomes a card event; the brand fills in what the card doesn't say.
 import { type Brand, THEME_NAMES, TRANSITION_NAMES, type ScriptFiles, type ThemeName, type Transition, scriptFile } from "./brand.ts";
 import { checkCustomProps, checkProps, fileHash } from "./catalog.ts";
+import { checkCode } from "./code.ts";
 import type { CardEvent, CardWord } from "../schema/events.ts";
 
 /** What every card takes besides its props. */
@@ -50,6 +51,11 @@ export function cardRequest(word: CardWord, args: readonly unknown[], files: Scr
     return { type: "card", card: word, props: checkCustomProps(props), files: [{ path: inside, sha256: fileHash(file) }], ...cardOptions(who, o, brand) };
   }
   let value = args[0];
+  if (word === "code") {
+    if (args.length > 1) throw new Error("card.code() takes one object, with its props and options together");
+    const { props, files: used } = checkCode(value, files, OPTION_KEYS);
+    return { type: "card", card: word, props: { ...props }, files: used, ...cardOptions("card.code()", pick(value as Record<string, unknown>, OPTION_KEYS), brand) };
+  }
   if (word === "image") {
     // The image first, as the word reads: card.image("shots/app.png", { title: "…" }).
     if (typeof args[0] !== "string") throw new Error('card.image() takes the image\'s path first: card.image("shots/app.png", { title: "…" })');
@@ -71,6 +77,7 @@ export function cardWords(show: (word: CardWord, args: unknown[]) => Promise<voi
     feature: (...args: unknown[]) => show("feature", args),
     image: (...args: unknown[]) => show("image", args),
     compare: (...args: unknown[]) => show("compare", args),
+    code: (...args: unknown[]) => show("code", args),
     outro: (...args: unknown[]) => show("outro", args),
     custom: (...args: unknown[]) => show("custom", args),
   };

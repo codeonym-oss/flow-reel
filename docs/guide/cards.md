@@ -29,6 +29,7 @@ export default script({ url: "http://localhost:4173" }, async ({ page, comment, 
 | `card.feature({ … })` | `title`, `points` (one to five short lines), `kicker?`, `image?` (shown in a browser window), `imageSide?: "right"` or `"left"` |
 | `card.image(image, { … }?)` | `kicker?`, `title?`, `caption?`, `frame?: "browser"` (default), `"phone"` or `"none"`, `fit?: "cover"` or `"contain"`, `url?` (the browser bar's) |
 | `card.compare({ … })` | `before`, `after`, `kicker?`, `title?`, `labels?` (two, "Before" and "After" by default) |
+| `card.code({ … })` | `code` or `file` (in the scripts folder), `lines?` (one range of the file, such as `"10-30"`), `language?` (from the file's ending by default), `label?`, `highlight?` (`"4-6,9"`, a number or a list), `reveal?: "lines"` (default), `"type"` or `"none"`, `kicker?`, `title?` |
 | `card.outro({ … })` | `title`, `url?` (shown as a button), `links?` (up to four) |
 | `card.custom(page, props?, options?)` | any JSON props, for an HTML page of your own |
 
@@ -51,6 +52,20 @@ In its props object, or as `options` for `card.custom`:
 - Cards can't go inside `speedUp` or `skip`.
 - The event log records each card as a `card` event, with its props, its look and the hash of each file it uses.
   `compare` checks them.
+
+## Code
+
+```ts
+await card.code({ file: "snippets/save-view.ts", lines: "12-24", highlight: "16-18", title: "Saving a view" });
+await card.code({ code: "npm install flow-reel", language: "shell", reveal: "type" });
+```
+
+- The code is highlighted in the theme's colours, keywords in its accent. It shrinks to fit its window; at most 40
+  lines are shown.
+- It builds from the end of the way in until 60% of the card's length, then the `highlight`ed lines are picked out and
+  the others dim. Give the card a comment, or `ms`, long enough to read it.
+- A part of a file keeps the file's line numbers, and loses its common indent.
+- `language` takes [Shiki's names](https://shiki.style/languages) and aliases; `text` shows it plain.
 
 ## Custom cards
 
@@ -90,7 +105,12 @@ What a custom card's page gets:
 : Fills the element with `props.name`: its text, an image's `src`, or a list's items.
 
 `window.flowReel`
-: `props`, `theme` (its colours), `durationMs` and `logo`.
+: `props`, `theme` (its colours), `durationMs`, `enterMs` (how long its way in takes) and `logo`.
+
+`window.flowReelReady`
+: A promise the page may set, at the top of a script, when it lays itself out asynchronously. The composer moves the
+  card's clock on until it settles, then draws the first frame; if it rejects, the reel fails with its message. It
+  must settle within 30 s.
 
 Colours
 : `--fr-bg`, `--fr-surface`, `--fr-line`, `--fr-fg`, `--fr-muted`, `--fr-accent`, `--fr-on-accent`, from the theme
