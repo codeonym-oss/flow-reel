@@ -92,6 +92,20 @@ export interface CodeCard extends CardOptions {
   kicker?: string;
   title?: string;
 }
+/**
+ * A Mermaid diagram, from the script (`diagram`) or a `.mmd` file in the scripts folder (`file`), drawn in the card's
+ * theme and built part by part in reading order. A syntax error throws where it is called, with Mermaid's message.
+ */
+export interface DiagramCard extends CardOptions {
+  /** The diagram's Mermaid source; give this or `file`. */
+  diagram?: string;
+  /** A Mermaid file in the scripts folder, relative to the script. */
+  file?: string;
+  /** `"build"` part by part (the default), or `"none"`: whole from the start. */
+  reveal?: "build" | "none";
+  kicker?: string;
+  title?: string;
+}
 /** A card that closes the reel: the title, a link to go to, and a few more links. */
 export interface OutroCard extends CardOptions {
   title: string;
@@ -125,6 +139,8 @@ export interface Cards {
   compare(card: CompareCard): Promise<void>;
   /** Code, highlighted: `await card.code({ file: "snippets/save-view.ts", highlight: "4-6", title: "Saving a view" })`. */
   code(card: CodeCard): Promise<void>;
+  /** A Mermaid diagram, built part by part: `await card.diagram({ file: "diagrams/checkout.mmd", title: "Checkout" })`. */
+  diagram(card: DiagramCard): Promise<void>;
   /** A closing card: `await card.outro({ title: "Try saved views", url: "orbit.dev/views" })`. */
   outro(card: OutroCard): Promise<void>;
   /**

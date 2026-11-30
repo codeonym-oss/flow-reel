@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type Transition, themeFor } from "../../src/composer/cards/brand.ts";
 import { checkCode } from "../../src/composer/cards/code.ts";
+import { checkDiagram } from "../../src/composer/cards/diagram.ts";
 import type { CardJob } from "../../src/composer/cards/job.ts";
 import { renderCardsInImage } from "./image.ts";
 
@@ -157,6 +158,51 @@ describe("code cards (GH-246)", () => {
     const ink = (frame: number) => { let n = 0; for (let i = frame * SIZE; i < (frame + 1) * SIZE; i += 3) if (Math.max(typed[i], typed[i + 1], typed[i + 2]) > 130) n++; return n; };
     expect(ink(25)).toBeGreaterThan(0);
     expect(ink(25)).toBeLessThan(ink(89) * 0.7);
+  });
+});
+
+describe("diagram cards (GH-247)", () => {
+  const props = (value: Record<string, unknown>) => checkDiagram(value, { root: script, dir: script }, []).props as unknown as Record<string, unknown>;
+  const flow = `flowchart LR
+  UI[Views menu] --> API[/views API/] --> DB[(Postgres)]
+  API --> Cache{{Cache}}`;
+  const sequence = `sequenceDiagram
+  participant UI
+  participant API
+  UI->>API: POST /views
+  API-->>UI: 201 Created`;
+  /** How many pixels of a frame differ from the card's background, the corner's colour. */
+  const drawn = (raw: Buffer, frame: number) => {
+    const bg = pixel(raw, frame, 4, 4);
+    let n = 0;
+    for (let i = frame * SIZE; i < (frame + 1) * SIZE; i += 3) if (Math.abs(raw[i] - bg[0]) + Math.abs(raw[i + 1] - bg[1]) + Math.abs(raw[i + 2] - bg[2]) > 60) n++;
+    return n;
+  };
+
+  it("draws a flowchart and a sequence diagram in the theme, building them part by part, the same every time", async () => {
+    const jobs = [
+      job("diagram-flow", "diagram", props({ diagram: flow, title: "How a view is saved" }), { frames: 90, enter: "cut", exit: "cut" }),
+      job("diagram-flow-again", "diagram", props({ diagram: flow, title: "How a view is saved" }), { frames: 90, enter: "cut", exit: "cut" }),
+      job("diagram-sequence", "diagram", props({ diagram: sequence }), { frames: 90, enter: "cut", exit: "cut", theme: themeFor("paper") }),
+    ];
+    const clips = await render(jobs, join(dir, "diagram"));
+    for (const { id, frames: n } of jobs) {
+      expect(frames(clips[id])).toBe(n);
+      still(clips[id], n - 1, join(dir, `${id}.png`));
+      still(clips[id], 25, join(dir, `${id}-building.png`));
+    }
+    for (const id of ["diagram-flow", "diagram-sequence"]) {
+      const f = rgb(clips[id]);
+      expect(drawn(f, 25), id).toBeGreaterThan(drawn(f, 0));
+      expect(drawn(f, 25), id).toBeLessThan(drawn(f, 89));
+    }
+    expect(createHash("sha256").update(rgb(clips["diagram-flow"])).digest("hex"))
+      .toBe(createHash("sha256").update(rgb(clips["diagram-flow-again"])).digest("hex"));
+  });
+
+  it("fails the render with Mermaid's message when the diagram has a syntax error", async () => {
+    await expect(render([job("diagram-bad", "diagram", props({ diagram: "flowchart LR\n  A --> B\n  B --> --> C\n  C --> D" }))], join(dir, "diagram-bad")))
+      .rejects.toThrow(/card.diagram\(\): the card page couldn't get ready: .*Parse error on line 3/s);
   });
 });
 

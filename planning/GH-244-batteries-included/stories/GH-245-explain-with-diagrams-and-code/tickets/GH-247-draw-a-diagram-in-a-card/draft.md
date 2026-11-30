@@ -6,8 +6,8 @@ Explaining how parts of a system talk takes a diagram, drawn in another tool and
 
 ## Fix
 
-`card.diagram` draws a Mermaid diagram (story decision 002) in the card's theme and builds it, node by node and edge
-by edge, in the order the source writes them:
+`card.diagram` draws a Mermaid diagram (story decision 002) in the card's theme and builds it, part by part and edge
+by edge, in reading order along the diagram (decision 001):
 
 ```ts
 await card.diagram({ title: "How a view is saved", diagram: `flowchart LR

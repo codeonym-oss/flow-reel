@@ -7,6 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { type Brand, checkBrandFiles } from "../cards/brand.ts";
 import { overlayRequest } from "../cards/overlays.ts";
 import { cardRequest, cardWords } from "../cards/words.ts";
+import { checkDiagram } from "../media/diagrams.ts";
 import { zoomOutEvent, zoomOutSettings } from "../effects.ts";
 import { keepFailed } from "../failed.ts";
 import { screenFor, startDisplay } from "../media/display.ts";
@@ -104,6 +105,7 @@ export function stageOf({ clock, events, timer, scriptsDir, dir, brand, holds, a
     card: cardWords(async (word, args) => {
       timer.outsideStretch(`card.${word}`);
       const request = cardRequest(word, args, { root: scriptsDir, dir }, brand);
+      if (request.card === "diagram") await checkDiagram(request.props.diagram as string);
       await timer.action(async () => { events.push({ t: clock.now(), ...request }); });
     }),
     async interrupt(message, options, appeared) {

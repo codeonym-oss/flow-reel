@@ -2,6 +2,7 @@
 
 export interface CardContext {
   props: Record<string, unknown>;
+  theme: { bg: string; surface: string; line: string; fg: string; muted: string; accent: string; onAccent: string };
   durationMs: number;
   /** How long the card's way in takes. */
   enterMs: number;
