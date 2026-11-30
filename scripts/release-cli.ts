@@ -24,6 +24,9 @@ if (command === "version") {
   const bytes = readFileSync(join("release", artifact.file));
   assert.equal(createHash("sha256").update(bytes).digest("hex"), artifact.sha256, "artifact SHA mismatch");
   assert.equal(`sha512-${createHash("sha512").update(bytes).digest("base64")}`, artifact.integrity, "artifact integrity mismatch");
+  assert.equal(artifact.cards?.file, artifact.file.replace(/\.tgz$/, "-cards.tgz"), "cards artifact missing");
+  assert.equal(createHash("sha256").update(readFileSync(join("release", artifact.cards.file))).digest("hex"), artifact.cards.sha256,
+    "cards artifact SHA mismatch");
   const release = { version, commit, integrity: artifact.integrity };
   if (command === "artifact") {
     console.log(artifact.file);
