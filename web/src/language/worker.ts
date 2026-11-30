@@ -3,7 +3,7 @@
 // from the network.
 import ts from "typescript-6";
 import files from "virtual:script-types";
-import type { Answer, Ask, Completion, Hover, Problem } from "./protocol.ts";
+import type { Answer, Ask, Call, Completion, Hover, Problem } from "./protocol.ts";
 
 const SCRIPT = "/project/reels/script.reel.ts";
 const options: ts.CompilerOptions = {
@@ -58,6 +58,23 @@ function answer(ask: Ask): unknown {
       use(ask.text);
       const info = service.getQuickInfoAtPosition(SCRIPT, ask.at);
       return info ? { from: info.textSpan.start, to: info.textSpan.start + info.textSpan.length, signature: flat(info.displayParts), docs: docsOf(info.documentation, info.tags) } satisfies Hover : null;
+    }
+    case "call": {
+      use(ask.text);
+      const help = service.getSignatureHelpItems(SCRIPT, ask.at, undefined);
+      const item = help?.items[help.selectedItemIndex];
+      if (!help || !item) return null;
+      let signature = flat(item.prefixDisplayParts);
+      let active: Call["active"] = null;
+      item.parameters.forEach((parameter, i) => {
+        if (i > 0) signature += flat(item.separatorDisplayParts);
+        const shown = flat(parameter.displayParts);
+        if (i === help.argumentIndex) active = [signature.length, signature.length + shown.length];
+        signature += shown;
+      });
+      signature += flat(item.suffixDisplayParts);
+      const typing = item.parameters[help.argumentIndex];
+      return { signature, active, docs: [docsOf(typing?.documentation), docsOf(item.documentation, item.tags)].filter(Boolean).join("\n\n") } satisfies Call;
     }
     case "check": {
       use(ask.text);
