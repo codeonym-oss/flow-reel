@@ -33,6 +33,7 @@ export default script({ url: "http://localhost:4173" }, async ({ page, comment, 
 | `card.diagram({ … })` | `diagram` (Mermaid) or `file` (a `.mmd` file in the scripts folder), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.formula({ … })` | `formula` (TeX; a blank line starts the next, up to six) or `file` (a `.tex` file in the scripts folder), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.chart({ … })` | `kind: "bar"`, `"line"` or `"donut"`, `labels` (up to 24), `series` (up to six `{ name?, values }`, one for a donut), `unit?`, `reveal?: "grow"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.table({ … })` | `columns` (two to six), `rows` (up to ten, a cell for each column: text or a number), `highlight?` (a row's number, from 1), `reveal?: "rows"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.terminal({ … })` | `lines` (`{ command }` typed, `{ output }` shown), `prompt?` (`"$"` by default), `label?` (the window's tab), `reveal?: "type"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.outro({ … })` | `title`, `url?` (shown as a button), `links?` (up to four) |
 | `card.custom(page, props?, options?)` | any JSON props, for an HTML page of your own |
@@ -130,6 +131,20 @@ await card.terminal({ title: "Install", label: "zsh", lines: [
   the way in until 60% of the card's length, then holds with the caret blinking.
 - Nothing runs: the session is what the script writes. An output may hold several lines; at most 24 rows are shown,
   sized to fit the window.
+
+## Tables
+
+```ts
+await card.table({ title: "Plans", highlight: 2, columns: ["Plan", "Seats", "Price / month"], rows: [
+  ["Free", 1, 0], ["Team", 10, 12], ["Business", 1000, 39.5],
+] });
+```
+
+- The rows appear one after another from the end of the way in until 60% of the card's length, then the table holds.
+- A column of numbers only aligns right, in the mono font, with thousands grouped (`1,000`). Write a number as text
+  (`"1.0"`, `"$12"`) to show it as written.
+- `highlight` marks one row in the accent: the plan to pick, the release that got faster.
+- At most six columns and ten rows, sized to fit the card. Without a title, the table sits in the middle.
 
 ## Custom cards
 
