@@ -129,7 +129,8 @@ offers to make its `flow-reel.json` as `init` does. **Clean** removes what `clea
 **Scripts** lists a workspace's scripts with what each one's last reel holds: steps, comments, sounds, effects, cards and
 length. The selected script opens in an editor, with the lines changed since that reel marked; **Save** (or Ctrl+S)
 writes it. While you type, it completes flow-reel's and Playwright's words with their docs, shows a word's docs when
-the pointer rests on it, and underlines what TypeScript finds wrong, such as a card's unknown prop; nothing it needs comes
+the pointer rests on it, shows the call the caret is in with the parameter being typed in bold (Escape hides it), closes
+brackets and quotes, and underlines what TypeScript finds wrong, such as a card's unknown prop; nothing it needs comes
 from the network. A save never overwrites a change made elsewhere: if the file changed since it was opened, the save is refused,
 and the editor offers to load the file or copy your text. **Run** starts a run as
 `compose --detach` does, with the voice's [saved key](#key). **Run again on save**
