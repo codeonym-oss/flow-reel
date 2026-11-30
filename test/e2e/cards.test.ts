@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { type Transition, themeFor } from "../../src/composer/cards/brand.ts";
 import { checkChart } from "../../src/composer/cards/chart.ts";
 import { checkCode } from "../../src/composer/cards/code.ts";
+import { checkTerminal } from "../../src/composer/cards/terminal.ts";
 import { checkDiagram } from "../../src/composer/cards/diagram.ts";
 import type { CardJob } from "../../src/composer/cards/job.ts";
 import { renderCardsInImage } from "./image.ts";
@@ -235,6 +236,23 @@ describe("chart cards (GH-248)", () => {
       expect(drawn(22), id).toBeLessThan(drawn(89));
       expect(drawn(0), id).toBeLessThan(drawn(22));
     }
+  });
+});
+
+describe("terminal cards (GH-249)", () => {
+  it("types each command after the prompt and shows its output, in order, then holds the session", async () => {
+    const props = checkTerminal({ title: "Install", label: "zsh", lines: [
+      { command: "npm install flow-reel" }, { output: "added 12 packages in 2s" },
+      { command: "npx flow-reel init" }, { output: "Orbit (orbit) is a workspace now\nScripts go in reels/" },
+    ] }, []) as unknown as Record<string, unknown>;
+    const clips = await render([job("terminal", "terminal", props, { frames: 120, enter: "cut", exit: "cut" })], join(dir, "terminal"));
+    for (const n of [20, 40, 60, 119]) still(clips.terminal, n, join(dir, `terminal-${n}.png`));
+    const f = rgb(clips.terminal);
+    // Light text on the terminal's dark screen: more of it as the session plays, all of it at the end.
+    const text = (frame: number) => { let n = 0; for (let i = frame * SIZE; i < (frame + 1) * SIZE; i += 3) if (f[i] > 150 && f[i + 1] > 150 && f[i + 2] > 150) n++; return n; };
+    const seen = [12, 30, 50, 119].map(text);
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    expect(seen[0]).toBeLessThan(seen[3]);
   });
 });
 

@@ -32,6 +32,7 @@ export default script({ url: "http://localhost:4173" }, async ({ page, comment, 
 | `card.code({ … })` | `code` or `file` (in the scripts folder), `lines?` (one range of the file, such as `"10-30"`), `language?` (from the file's ending by default), `label?`, `highlight?` (`"4-6,9"`, a number or a list), `reveal?: "lines"` (default), `"type"` or `"none"`, `kicker?`, `title?` |
 | `card.diagram({ … })` | `diagram` (Mermaid) or `file` (a `.mmd` file in the scripts folder), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.chart({ … })` | `kind: "bar"`, `"line"` or `"donut"`, `labels` (up to 24), `series` (up to six `{ name?, values }`, one for a donut), `unit?`, `reveal?: "grow"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.terminal({ … })` | `lines` (`{ command }` typed, `{ output }` shown), `prompt?` (`"$"` by default), `label?` (the window's tab), `reveal?: "type"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.outro({ … })` | `title`, `url?` (shown as a button), `links?` (up to four) |
 | `card.custom(page, props?, options?)` | any JSON props, for an HTML page of your own |
 
@@ -98,6 +99,20 @@ await card.chart({ kind: "donut", title: "Where views are saved", labels: ["Side
   needs a `name`, for the legend.
 - A donut takes one series, its values 0 or more, and shows each label's share and the total.
 - Data from a file: read it in the script and pass the values.
+
+## Terminals
+
+```ts
+await card.terminal({ title: "Install", label: "zsh", lines: [
+  { command: "npm install flow-reel" }, { output: "added 12 packages in 2s" },
+  { command: "npx flow-reel init" }, { output: "Orbit (orbit) is a workspace now" },
+] });
+```
+
+- Each command is typed after the prompt, behind a caret, then its output appears; the session plays from the end of
+  the way in until 60% of the card's length, then holds with the caret blinking.
+- Nothing runs: the session is what the script writes. An output may hold several lines; at most 24 rows are shown,
+  sized to fit the window.
 
 ## Custom cards
 

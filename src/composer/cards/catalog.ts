@@ -8,6 +8,7 @@ import { formatDuration } from "../effects.ts";
 import { codeBody } from "./code.ts";
 import { chartBody } from "./chart.ts";
 import { diagramBody } from "./diagram.ts";
+import { terminalBody } from "./terminal.ts";
 
 /** How a prop is checked: text, a list of texts, one of a few words, or an image in the script's folder. */
 type PropSpec =
@@ -170,6 +171,8 @@ ${p.kicker || p.title ? `<div class="fr-stack" style="gap:1rem">${p.kicker ? `<s
   diagram: { props: {}, body: (p) => diagramBody(p) },
   // A bar, line or donut chart (GH-248), drawn as SVG: its props are checked by checkChart.
   chart: { props: {}, body: (p, c) => chartBody(p, c) },
+  // A terminal session (GH-249), typed with CSS: its props are checked by checkTerminal.
+  terminal: { props: {}, body: (p, c) => terminalBody(p, c) },
   // The card a skip shows (GH-76 decision 008), over the blurred last frame; `durationMs` is the length cut.
   skip: {
     props: { label: { type: "text", required: true }, style: { type: "choice", choices: ["clock", "bar"] } },
@@ -219,7 +222,7 @@ const hash = (file: string) => createHash("sha256").update(readFileSync(file)).d
  * Checks a built-in card's props where the script calls `card.<kind>`: unknown props, missing or empty text, lists
  * and choices throw naming the word. Image props must be files in the script's folder; their hashes are returned.
  */
-export function checkProps(kind: Exclude<BuiltInKind, "skip" | "code" | "diagram" | "chart">, value: unknown, scripts: ScriptFiles, extra: readonly string[]):
+export function checkProps(kind: Exclude<BuiltInKind, "skip" | "code" | "diagram" | "chart" | "terminal">, value: unknown, scripts: ScriptFiles, extra: readonly string[]):
   { props: Record<string, unknown>; files: CardFile[] } {
   const word = `card.${kind}()`;
   const spec: Record<string, PropSpec> = KINDS[kind].props;
