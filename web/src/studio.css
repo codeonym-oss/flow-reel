@@ -175,6 +175,9 @@ main { overflow: auto; min-width: 0 }
 .code div:hover { background: var(--glass) }
 .code .ln { color: var(--ink-3); text-align: right; padding-right: 14px; user-select: none }
 .code .chg { box-shadow: inset 3px 0 0 var(--now); background: var(--now-soft) }
+.src .editor { min-height: 120px }
+.src .unsaved { color: var(--now) }
+.src .conflict { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-radius: 0; margin: 0 }
 @media (max-width: 860px) { .open { flex-basis: 100% } }
 
 /* Run (GH-137) */
