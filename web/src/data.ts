@@ -1,6 +1,6 @@
 // Talking to the studio's server from the screens: lists asked again while they show (GH-135 decision 001), changes sent
 // as JSON (decision 002), and how sizes and times read.
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useState } from "react";
 import type { Problem, RunView } from "../../src/studio/api.ts";
 
 const EVERY_MS = 2000;

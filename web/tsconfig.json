@@ -11,7 +11,8 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["vite/client"],
     "jsx": "react-jsx",
-    "jsxImportSource": "preact"
+    "jsxImportSource": "react",
+    "paths": { "@/*": ["./src/*"] }
   },
   "include": ["src", "../src/studio/api.ts"]
 }

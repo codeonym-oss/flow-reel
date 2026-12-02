@@ -1,7 +1,15 @@
 // The Runs page (GH-157): the run going on now, with its picture and Cancel; the runs waiting their turn; every run that
 // ended, by how it ended and how it was started; and, folded, today's turns at heavy work and where a run's time goes.
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Clock, History as HistoryIcon, Radio, TrendingUp } from "lucide-react";
 import type { RunView, TurnView, WorkspaceView } from "../../src/studio/api.ts";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Notice, PageHeader, Screen, Section, StateBadge, toneOf } from "@/components/studio";
+import { cn } from "@/lib/utils";
 import { isGoing, label, shown, size, took, usePolled, when } from "./data.ts";
 import { useProject } from "./project.ts";
 import { navigate } from "./route.ts";
@@ -25,26 +33,30 @@ export function Runs({ toast }: { toast: (text: string) => void }) {
   const now = going(runs);
   const waiting = runs.filter((run) => run !== now?.run && isGoing(run)).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
   return (
-    <section class="screen" aria-labelledby="screen-title">
-      <div class="hd">
-        <h1 id="screen-title">Runs</h1>
-        {all.data && <span class="sub">{now ? `1 going on${waiting.length ? `, ${waiting.length} waiting` : ""}` : "none going on"} · {history(runs, "all").length} ended</span>}
-        <span class="sp" />
-        <span class="faint note">Runs started in a terminal, by an agent or on save show up here as they start.</span>
-      </div>
-      {all.error && !all.data && <div class="problem" role="alert">{all.error}</div>}
+    <Screen>
+      <PageHeader title="Runs"
+        description={all.data ? `${now ? `1 going on${waiting.length ? `, ${waiting.length} waiting` : ""}` : "None going on"} · ${history(runs, "all").length} ended` : " "}
+        actions={<span className="hidden max-w-xs text-right text-xs text-muted-foreground lg:block">Runs started in a terminal, by an agent or on save show up here as they start.</span>} />
+      {all.error && !all.data && <Notice>{all.error}</Notice>}
       {now && <Now key={now.run.id} id={now.run.id} toast={toast} />}
-      {waiting.length > 0 && <div class="card waitlist">
-        <span class="label">Waiting their turn</span>
-        {waiting.map((run) => (
-          <a class="row" key={run.id} href={`/run/${run.id}`}>
-            <span class="mono">{run.id}</span><span>{run.script}</span><span class={`st ${shown(run)}`}>{label(run)}</span>
-            <span class="sp" /><span class="faint mono">{when(run.startedAt)}</span>
-          </a>))}
-      </div>}
+      {waiting.length > 0 && <Section title="Waiting their turn" count={waiting.length} icon={Clock}>
+        <Card className="gap-0 py-0">
+          <ul className="divide-y divide-border">
+            {waiting.map((run) => (
+              <li key={run.id}>
+                <a href={`/run/${run.id}`} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-accent/50">
+                  <span className="font-mono text-xs">{run.id}</span>
+                  <span className="truncate font-medium">{run.script}</span>
+                  <StateBadge tone={toneOf(shown(run))}>{label(run)}</StateBadge>
+                  <span className="ml-auto font-mono text-2xs text-muted-foreground">{when(run.startedAt)}</span>
+                </a>
+              </li>))}
+          </ul>
+        </Card>
+      </Section>}
       <History runs={runs} titles={titles} many={!project} />
       <Trends workspaces={workspaces} project={project} />
-    </section>
+    </Screen>
   );
 }
 
@@ -53,19 +65,21 @@ function Now({ id, toast }: { id: string; toast: (text: string) => void }) {
   const { run, entries, live, pictures, command } = useRunSocket(id);
   if (!run) return null;
   return (
-    <div class="card now">
-      <div class="hd">
-        <h2><a href={`/run/${run.id}`}>{run.id}</a></h2>
-        <span class="sub">{run.script}{run.phase ? ` · ${DOING[run.phase] ?? run.phase}` : ""}</span>
-        <span class="sp" />
-        <a class="btn" href={`/run/${run.id}`}>Watch</a>
-        <Actions run={run} command={command} toast={toast} />
+    <Card className="gap-0 overflow-hidden py-0">
+      <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+        <Radio className="size-4 text-run-ink" aria-hidden />
+        <h2 className="text-sm font-semibold"><a href={`/run/${run.id}`} className="font-mono hover:underline">{run.id}</a></h2>
+        <span className="text-sm text-muted-foreground">{run.script}{run.phase ? ` · ${DOING[run.phase] ?? run.phase}` : ""}</span>
+        <div className="ml-auto flex items-center gap-2">
+          <Button size="sm" variant="outline" asChild><a href={`/run/${run.id}`}>Watch</a></Button>
+          <Actions run={run} command={command} toast={toast} />
+        </div>
       </div>
-      <div class="under">
+      <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_280px]">
         <Stage run={run} steps={stepsOf(entries, run).length} pictures={live ? pictures : undefined} target={targetOf(entries)} />
         <Phases run={run} />
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -73,37 +87,51 @@ function History({ runs, titles, many }: { runs: RunView[]; titles: Map<string, 
   const [ending, setEnding] = useState<Ending>("all");
   const rows = history(runs, ending);
   const open = (run: RunView) => `/run/${run.id}`;
-  return <>
-    <div class="hd">
-      <h2>History</h2><span class="sp" />
-      <div class="chips" role="group" aria-label="How it ended">
-        {(Object.keys(ENDINGS) as Ending[]).map((one) => <button class="fchip" aria-pressed={one === ending} onClick={() => setEnding(one)}>{ENDINGS[one]}</button>)}
-      </div>
-    </div>
-    <div class="scrollx">
-      <table class="tbl">
-        <thead><tr><th>Run</th><th>Script</th><th>How it ended</th><th>Phases</th><th>Started</th><th>Took</th><th>Files</th></tr></thead>
-        <tbody>
-          {rows.map((run) => (
-            <tr class="click" key={`${run.workspace}/${run.id}`} onClick={(event) => { if (!(event.target as Element).closest("a")) navigate(open(run)); }}>
-              <td class="mono"><a href={open(run)}>{run.id}</a></td>
-              <td>{run.script}{run.kind && <span class="faint small"> · {run.kind}</span>}{many && <div class="faint small">{titles.get(run.workspace)}</div>}</td>
-              <td><span class={`st ${shown(run)}`}>{label(run)}{run.phase && run.state !== "done" ? ` · in ${run.phase}` : ""}</span>
-                {run.why && <div class={`clip ${run.state === "failed" ? "why" : "faint mono xs"}`} title={run.why}>{run.why.split("\n")[0]}</div>}
-                {run.lost && <div class="faint mono xs">can't go on: {run.lost}</div>}</td>
-              <td><span class="phases" aria-label={`${run.finished} of ${phases(run)} phases`}>
-                {Array.from({ length: phases(run) }, (_, i) => <i class={i < run.finished ? "d" : i === run.finished && run.state === "failed" ? "x" : ""} />)}
-              </span></td>
-              <td><span class="mono">{when(run.startedAt)}</span>{run.from && <div class="faint xs">from the {FROM[run.from]}</div>}</td>
-              <td class="mono">{run.endedAt ? took((Date.parse(run.endedAt) - Date.parse(run.startedAt)) / 1000) : ""}</td>
-              <td class="mono">{run.files ? size(run.bytes) : <span class="faint xs">removed</span>}</td>
-            </tr>
-          ))}
-          {!rows.length && <tr><td colSpan={7} class="faint">{runs.length ? "No run ended this way." : "No runs yet: make a reel from Reels, or with flow-reel compose."}</td></tr>}
-        </tbody>
-      </table>
-    </div>
-  </>;
+  return (
+    <Section title="History" icon={HistoryIcon} actions={
+      <ToggleGroup type="single" variant="outline" size="sm" value={ending} onValueChange={(one) => { if (one) setEnding(one as Ending); }} aria-label="How it ended">
+        {(Object.keys(ENDINGS) as Ending[]).map((one) => <ToggleGroupItem key={one} value={one} className="px-2.5 text-xs">{ENDINGS[one]}</ToggleGroupItem>)}
+      </ToggleGroup>}>
+      <Card className="gap-0 overflow-hidden py-0">
+        <Table className="min-w-[880px]">
+          <TableHeader className="bg-muted/40">
+            <TableRow className="hover:bg-transparent">
+              {["Run", "Script", "How it ended", "Phases", "Started", "Took", "Files"].map((h) =>
+                <TableHead key={h} className={cn("h-9 eyebrow", (h === "Took" || h === "Files") && "text-right")}>{h}</TableHead>)}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((run) => (
+              <TableRow key={`${run.workspace}/${run.id}`} className="cursor-pointer"
+                onClick={(event) => { if (!(event.target as Element).closest("a")) navigate(open(run)); }}>
+                <TableCell className="font-mono text-xs"><a href={open(run)} className="hover:underline">{run.id}</a></TableCell>
+                <TableCell>
+                  <span className="font-medium">{run.script}</span>{run.kind && <span className="text-xs text-muted-foreground"> · {run.kind}</span>}
+                  {many && <div className="text-xs text-muted-foreground">{titles.get(run.workspace)}</div>}
+                </TableCell>
+                <TableCell className="max-w-80 whitespace-normal">
+                  <StateBadge tone={toneOf(shown(run))}>{label(run)}{run.phase && run.state !== "done" ? ` · in ${run.phase}` : ""}</StateBadge>
+                  {run.why && <div className={cn("mt-1 truncate font-mono text-2xs", run.state === "failed" ? "text-fail" : "text-muted-foreground")} title={run.why}>{run.why.split("\n")[0]}</div>}
+                  {run.lost && <div className="mt-1 truncate font-mono text-2xs text-muted-foreground">can't go on: {run.lost}</div>}
+                </TableCell>
+                <TableCell>
+                  <span className="flex gap-1" role="img" aria-label={`${run.finished} of ${phases(run)} phases`}>
+                    {Array.from({ length: phases(run) }, (_, i) => <i key={i} className={cn("h-1.5 w-4 rounded-full",
+                      i < run.finished ? "bg-run" : i === run.finished && run.state === "failed" ? "bg-fail" : "bg-rule")} />)}
+                  </span>
+                </TableCell>
+                <TableCell><span className="font-mono text-xs">{when(run.startedAt)}</span>{run.from && <div className="text-2xs text-muted-foreground">from the {FROM[run.from]}</div>}</TableCell>
+                <TableCell className="text-right font-mono text-xs tabular">{run.endedAt ? took((Date.parse(run.endedAt) - Date.parse(run.startedAt)) / 1000) : ""}</TableCell>
+                <TableCell className="text-right font-mono text-xs tabular">{run.files ? size(run.bytes) : <span className="text-muted-foreground">removed</span>}</TableCell>
+              </TableRow>
+            ))}
+            {!rows.length && <TableRow className="hover:bg-transparent"><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
+              {runs.length ? "No run ended this way." : "No runs yet: make a reel from Reels, or with flow-reel compose."}</TableCell></TableRow>}
+          </TableBody>
+        </Table>
+      </Card>
+    </Section>
+  );
 }
 
 /** Folded: today's turns at heavy work, and how long each heavy phase takes and waits. */
@@ -113,15 +141,32 @@ function Trends({ workspaces, project }: { workspaces: WorkspaceView[]; project:
   const turns = data?.filter((turn) => !project || turn.workspace === project);
   const spent = timeSpent(turns ?? []);
   return (
-    <details class="fold">
-      <summary>Trends <span class="faint small">today's heavy work, and where a run's time goes</span></summary>
-      <Today workspaces={workspaces} turns={turns} />
-      {spent.length > 0 && <table class="tbl spent">
-        <thead><tr><th>Phase</th><th>Turns today</th><th>One takes</th><th>Waited for it</th></tr></thead>
-        <tbody>{spent.map((one) => <tr key={one.phase}><td>{DOING[one.phase] ?? one.phase}</td><td class="mono">{one.turns}</td>
-          <td class="mono">{took(one.seconds)}</td><td class="mono">{one.waited ? took(one.waited) : "no wait"}</td></tr>)}</tbody>
-      </table>}
-    </details>
+    <Collapsible className="group/trends rounded-xl border border-border bg-card">
+      <CollapsibleTrigger className="flex w-full items-center gap-3 px-4 py-3 text-left">
+        <TrendingUp className="size-4 text-ink-3" aria-hidden />
+        <span className="flex flex-col">
+          <span className="text-sm font-semibold">Trends</span>
+          <span className="text-xs text-muted-foreground">Today's heavy work, and where a run's time goes</span>
+        </span>
+        <ChevronDown className="ml-auto size-4 text-ink-3 transition-transform group-data-[state=open]/trends:rotate-180" aria-hidden />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col gap-4 border-t border-border p-4">
+        <Today workspaces={workspaces} turns={turns} />
+        {spent.length > 0 && <div className="overflow-hidden rounded-lg border border-border">
+          <Table>
+            <TableHeader className="bg-muted/40"><TableRow className="hover:bg-transparent">
+              {["Phase", "Turns today", "One takes", "Waited for it"].map((h) => <TableHead key={h} className="h-9 eyebrow">{h}</TableHead>)}
+            </TableRow></TableHeader>
+            <TableBody>{spent.map((one) => <TableRow key={one.phase}>
+              <TableCell>{DOING[one.phase] ?? one.phase}</TableCell>
+              <TableCell className="font-mono text-xs tabular">{one.turns}</TableCell>
+              <TableCell className="font-mono text-xs tabular">{took(one.seconds)}</TableCell>
+              <TableCell className="font-mono text-xs tabular">{one.waited ? took(one.waited) : "no wait"}</TableCell>
+            </TableRow>)}</TableBody>
+          </Table>
+        </div>}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -146,21 +191,23 @@ function Today({ workspaces, turns }: { workspaces: WorkspaceView[]; turns?: Tur
   const every = Math.ceil(48 / (x(start + 3600_000) - x(start)));
   const going = turns?.find((turn) => !turn.to && turn.kind === "turn");
   return (
-    <div class="today">
-      <div class="hd">
-        <h3>Today</h3><span class="sub">turns at heavy work: recordings, renders and local voices, one at a time</span><span class="sp" />
-        {going && <span class="faint mono">now: {going.run} {going.phase === "record" ? "records" : going.phase === "render" ? "renders" : "voices"}</span>}
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 className="text-sm font-medium">Today</h3>
+        <span className="text-xs text-muted-foreground">Turns at heavy work: recordings, renders and local voices, one at a time</span>
+        {going && <span className="ml-auto font-mono text-xs text-now">now: {going.run} {going.phase === "record" ? "records" : going.phase === "render" ? "renders" : "voices"}</span>}
       </div>
-      <div class="scrollx" ref={box}>
-        {turns && !turns.length ? <p class="faint small">No heavy work today yet.</p> :
-          <svg width={width} height={top + rows.length * height + 4} role="img" aria-label="Today's turns at heavy work">
+      <div className="overflow-x-auto" ref={box}>
+        {turns && !turns.length ? <p className="py-4 text-sm text-muted-foreground">No heavy work today yet.</p> :
+          <svg width={width} height={top + rows.length * height + 4} role="img" aria-label="Today's turns at heavy work" className="font-mono">
             {hours.map((t) => <g key={t}>
               <line x1={x(t)} x2={x(t)} y1={top - 4} y2={top + rows.length * height} stroke="var(--rule-2)" />
-              {t < end && (t - start) / 3600_000 % every === 0 && <text x={x(t) + 3} y="12" class="tick">{new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</text>}
+              {t < end && (t - start) / 3600_000 % every === 0 && <text x={x(t) + 3} y="12" className="fill-ink-3 text-[10px]">
+                {new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</text>}
             </g>)}
-            <line x1={x(now)} x2={x(now)} y1={top - 6} y2={top + rows.length * height} stroke="var(--now)" stroke-width="1.5" />
+            <line x1={x(now)} x2={x(now)} y1={top - 6} y2={top + rows.length * height} stroke="var(--now)" strokeWidth="1.5" />
             {rows.map((row, i) => <g key={row.id}>
-              <text x="0" y={top + i * height + 19} class={i ? "lane" : "lane first"}>{row.title}</text>
+              <text x="0" y={top + i * height + 19} className={cn("font-sans text-xs", i ? "fill-ink-2" : "fill-ink font-medium")}>{row.title}</text>
               <line x1={left} x2={width - right} y1={top + (i + 1) * height} y2={top + (i + 1) * height} stroke="var(--rule-2)" />
             </g>)}
             {(turns ?? []).flatMap((turn) => [0, rows.findIndex(({ id }) => id === turn.workspace)].filter((row) => row >= 0)
@@ -168,7 +215,8 @@ function Today({ workspaces, turns }: { workspaces: WorkspaceView[]; turns?: Tur
                 const a = x(Date.parse(turn.from)), b = x(turn.to ? Date.parse(turn.to) : now);
                 const live = !turn.to;
                 return <rect key={`${turn.run}${turn.phase}${turn.kind}${turn.from}${row}`} x={a} y={top + row * height + 8} width={Math.max(4, b - a)} height="14" rx="3"
-                  class={`bar ${turn.kind} ${live ? "live" : ""} ${turn.state === "failed" ? "failed" : ""}`}>
+                  className={cn(turn.kind === "wait" ? "fill-transparent stroke-ink-3 [stroke-dasharray:3_2]" : turn.state === "failed" ? "fill-fail" : "fill-ink-2",
+                    live && turn.kind !== "wait" && "fill-you animate-pulse-soft")}>
                   <title>{`${turn.run}: ${turn.kind === "wait" ? `waited to ${turn.phase}` : turn.phase}, ${when(turn.from)}${turn.to ? ` to ${when(turn.to)}` : ", going on"}`}</title>
                 </rect>;
               }))}

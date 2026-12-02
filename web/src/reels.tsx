@@ -1,7 +1,19 @@
 // The Reels page (GH-154): the reels that need you first, then the others, then the scripts without a reel yet; each with
 // one action, and several recomposed at once.
-import { useState } from "preact/hooks";
+import { type FormEvent, type ReactNode, useState } from "react";
+import { Clapperboard, Copy, FilePlus2, Film, RefreshCw, ShieldCheck, X } from "lucide-react";
 import type { OpenedScript, ScriptsView, StartedRun } from "../../src/studio/api.ts";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Notice, PageHeader, Screen, Section, StateBadge } from "@/components/studio";
+import { cn } from "@/lib/utils";
 import { isGoing, send, usePolled, when } from "./data.ts";
 import { useProject } from "./project.ts";
 import { navigate } from "./route.ts";
@@ -41,43 +53,55 @@ function List({ toast }: { toast: (text: string) => void }) {
     if (!next.delete(key(item))) next.add(key(item));
     return next;
   });
-  const card = (item: ReelItem) => <Card key={key(item)} item={item} many={many} picked={picked.has(key(item))} pick={() => pick(item)}
+  const card = (item: ReelItem) => <ReelCard key={key(item)} item={item} many={many} picked={picked.has(key(item))} pick={() => pick(item)}
     busy={busy} compose={() => compose([item])} />;
+  const made = others.length + needYou.filter(({ script }) => script.reel).length;
   return (
-    <section class="screen" aria-labelledby="screen-title">
-      <div class="hd">
-        <h1 id="screen-title">Reels</h1>
-        {view.data && <span class="sub">{others.length + needYou.filter(({ script }) => script.reel).length} made · {needYou.length} need you</span>}
-        <span class="sp" />
-        <OpenScript toast={toast} />
-        {view.data && view.data.length > 0 && <button class="btn" aria-expanded={making ? "true" : "false"} onClick={() => setMaking(!making)}>New script</button>}
-        {picked.size === 0 && all.some(({ script }) => script.reel) &&
-          <button class="btn" disabled={busy} title="Each reel's steps in the app, with no voice or video, one at a time"
-            onClick={() => compose(all.filter(({ script }) => script.reel), "check")}>Check all now</button>}
-        {picked.size > 0 && <>
-          <button class="btn" onClick={() => setPicked(new Set())}>Clear</button>
-          <button class="btn primary" disabled={busy} onClick={() => compose(all.filter((item) => picked.has(key(item))))}>
-            Recompose {picked.size === 1 ? "1 reel" : `${picked.size} reels`}</button>
-        </>}
-      </div>
-      {making && view.data && <NewScript workspaces={view.data.map(({ workspace }) => workspace)} toast={toast} close={() => setMaking(false)} />}
-      {view.error && !view.data && <div class="problem" role="alert">{view.error}</div>}
-      {view.data && !all.length && <div class="empty">No scripts yet: add a project from the switcher at the top, then ask your agent for a reel.</div>}
+    <Screen>
+      <PageHeader title="Reels"
+        description={view.data ? `${made} made · ${needYou.length} need you · ${noReel.length} without a reel` : " "}
+        actions={<>
+          <OpenScript toast={toast} />
+          {view.data && view.data.length > 0 && <Button variant="outline" onClick={() => setMaking(true)}><FilePlus2 />New script</Button>}
+          {all.some(({ script }) => script.reel) &&
+            <Button variant="outline" disabled={busy || picked.size > 0} title="Each reel's steps in the app, with no voice or video, one at a time"
+              onClick={() => compose(all.filter(({ script }) => script.reel), "check")}><ShieldCheck />Check all now</Button>}
+        </>} />
+      {view.data && view.data.length > 0 && <NewScript open={making} workspaces={view.data.map(({ workspace }) => workspace)} toast={toast} close={() => setMaking(false)} />}
+      {view.error && !view.data && <Notice>{view.error}</Notice>}
+      {!view.data && !view.error && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="aspect-[16/12] rounded-xl" />)}
+      </div>}
+      {view.data && !all.length && <Empty className="border border-dashed border-border">
+        <EmptyHeader>
+          <EmptyMedia variant="icon"><Clapperboard /></EmptyMedia>
+          <EmptyTitle>No scripts yet</EmptyTitle>
+          <EmptyDescription>Add a workspace from the switcher, then ask your agent for a reel.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>}
       {needYou.length > 0 && <Group title="Need you" count={needYou.length}>{needYou.map(card)}</Group>}
       {others.length > 0 && <Group title={needYou.length ? "The others" : "Reels"} count={others.length}>{others.map(card)}</Group>}
       {noReel.length > 0 && <NoReel items={noReel} many={many} busy={busy} compose={compose} toast={toast}
         root={view.data?.length === 1 ? view.data[0]!.workspace.root : undefined} />}
-    </section>
+      {picked.size > 0 && <div role="toolbar" aria-label="The picked reels"
+        className="sticky bottom-4 z-10 mx-auto flex items-center gap-3 rounded-xl border border-border bg-popover py-2 pr-2 pl-4 shadow-xl shadow-black/30">
+        <span className="text-sm"><b className="font-mono tabular">{picked.size}</b> picked</span>
+        <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())}><X />Clear</Button>
+        <Button variant="brand" size="sm" disabled={busy} onClick={() => compose(all.filter((item) => picked.has(key(item))))}>
+          <RefreshCw />Recompose {picked.size === 1 ? "1 reel" : `${picked.size} reels`}
+        </Button>
+      </div>}
+    </Screen>
   );
 }
 
 /** A new script from the starter, in one of the shown workspaces, then opened in the editor (GH-260). */
-function NewScript({ workspaces, toast, close }: { workspaces: ScriptsView["workspace"][]; toast: (text: string) => void; close: () => void }) {
+function NewScript({ open, workspaces, toast, close }: { open: boolean; workspaces: ScriptsView["workspace"][]; toast: (text: string) => void; close: () => void }) {
   const [workspace, setWorkspace] = useState(workspaces[0]!.id);
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
-  const make = async (event: Event) => {
+  const make = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     try {
@@ -89,27 +113,51 @@ function NewScript({ workspaces, toast, close }: { workspaces: ScriptsView["work
   };
   const chosen = workspaces.find((one) => one.id === workspace);
   return (
-    <form class="card newscript" onSubmit={make}>
-      {workspaces.length > 1 && <label>Project<select class="field" value={workspace} onChange={(event) => setWorkspace((event.target as HTMLSelectElement).value)}>
-        {workspaces.map((one) => <option key={one.id} value={one.id}>{one.title}</option>)}</select></label>}
-      <label>Name<input class="field mono" placeholder="saved-views" value={name} required autoFocus
-        onInput={(event) => setName((event.target as HTMLInputElement).value)} /></label>
-      <label>The app's address<input class="field mono" placeholder="http://localhost:3000/" value={url} required
-        onInput={(event) => setUrl((event.target as HTMLInputElement).value)} /></label>
-      <span class="faint small">{chosen ? `${chosen.scripts.replace(/\/?$/, "/")}${name.trim() || "<name>"}.reel.ts` : ""}</span>
-      <span class="sp" />
-      <button type="button" class="btn" onClick={close}>Cancel</button>
-      <button class="btn primary" disabled={busy || !name.trim() || !url.trim()}>Create and open</button>
-    </form>
+    <Dialog open={open} onOpenChange={(next) => { if (!next) close(); }}>
+      <DialogContent className="sm:max-w-md">
+        <form onSubmit={make} className="flex flex-col gap-5">
+          <DialogHeader>
+            <DialogTitle>New script</DialogTitle>
+            <DialogDescription>A script from the starter, opened in the editor.</DialogDescription>
+          </DialogHeader>
+          <FieldGroup>
+            {workspaces.length > 1 && <Field>
+              <FieldLabel htmlFor="ns-workspace">Workspace</FieldLabel>
+              <Select value={workspace} onValueChange={setWorkspace}>
+                <SelectTrigger id="ns-workspace" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>{workspaces.map((one) => <SelectItem key={one.id} value={one.id}>{one.title}</SelectItem>)}</SelectContent>
+              </Select>
+            </Field>}
+            <Field>
+              <FieldLabel htmlFor="ns-name">Name</FieldLabel>
+              <Input id="ns-name" className="font-mono" placeholder="saved-views" value={name} required autoFocus onChange={(event) => setName(event.target.value)} />
+              <FieldDescription className="font-mono text-xs">{chosen ? `${chosen.scripts.replace(/\/?$/, "/")}${name.trim() || "<name>"}.reel.ts` : ""}</FieldDescription>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="ns-url">The app's address</FieldLabel>
+              <Input id="ns-url" className="font-mono" placeholder="http://localhost:3000/" value={url} required onChange={(event) => setUrl(event.target.value)} />
+            </Field>
+          </FieldGroup>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={close}>Cancel</Button>
+            <Button type="submit" variant="brand" disabled={busy || !name.trim() || !url.trim()}>Create and open</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-function Group({ title, count, children }: { title: string; count: number; children: preact.ComponentChildren }) {
-  return <div class="group"><h2>{title} <span class="faint">{count}</span></h2><div class="reel-grid">{children}</div></div>;
+function Group({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+  return (
+    <Section title={title} count={count}>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">{children}</div>
+    </Section>
+  );
 }
 
 /** A reel as a card; without `pick`, it can't be selected (Home, GH-156). */
-export function Card({ item: { workspace, script, why }, many, picked = false, pick, busy, compose }: {
+export function ReelCard({ item: { workspace, script, why }, many, picked = false, pick, busy, compose }: {
   item: ReelItem; many: boolean; picked?: boolean; pick?: () => void; busy: boolean; compose: () => void;
 }) {
   const reel = script.reel;
@@ -118,30 +166,44 @@ export function Card({ item: { workspace, script, why }, many, picked = false, p
   const going = last && isGoing(last) ? last : undefined;
   const checking = script.check && isGoing(script.check) ? script.check : undefined;
   const checked = checkedAt(script);
-  const action = going ? <a class="btn sm" href={`/run/${going.id}`}>Watch the run</a>
-    : checking ? <a class="btn sm" href={`/run/${checking.id}`}>Watch the check</a>
-    : typeof why === "object" ? <a class="btn sm primary" href={`/run/${"app" in why ? why.check.id : last!.id}`}>See why</a>
-    : why === "changed" ? <button class="btn sm primary" disabled={busy} onClick={compose}>Recompose</button>
-    : <a class="btn sm" href={page}>Watch</a>;
+  const action = going ? <Button size="sm" variant="outline" asChild><a href={`/run/${going.id}`}>Watch the run</a></Button>
+    : checking ? <Button size="sm" variant="outline" asChild><a href={`/run/${checking.id}`}>Watch the check</a></Button>
+    : typeof why === "object" ? <Button size="sm" variant="brand" asChild><a href={`/run/${"app" in why ? why.check.id : last!.id}`}>See why</a></Button>
+    : why === "changed" ? <Button size="sm" variant="brand" disabled={busy} onClick={compose}><RefreshCw />Recompose</Button>
+    : <Button size="sm" variant="outline" asChild><a href={page}>Watch</a></Button>;
+  const state = going ? <StateBadge tone={going.waiting ? "wait" : "live"}>{going.waiting ? "Waiting its turn" : `Composing · ${going.phase ?? "starting"}`}</StateBadge>
+    : checking ? <StateBadge tone="live">Checking against the app</StateBadge>
+    : typeof why === "object" && "app" in why ? <StateBadge tone="now" title={why.app}>App changed: {why.app}</StateBadge>
+    : typeof why === "object" ? <StateBadge tone="fail" title={why.failed}>Last run failed: {why.failed}</StateBadge>
+    : why === "changed" ? <StateBadge tone="now">Script changed since this reel</StateBadge>
+    : why === "unchecked" ? <StateBadge tone="muted">Not checked since {checked ? when(checked) : "it was made"}</StateBadge>
+    : reel ? <span className="truncate text-xs text-muted-foreground">{why === "current" ? "Current · " : ""}{checked && checked !== reel.at ? `checked ${when(checked)}` : `made ${when(reel.at)}`}</span>
+    : null;
   return (
-    <div class={`card reelcard ${picked ? "picked" : ""}`}>
-      <div class="still">
-        {reel && <video src={`${reelUrl(workspace.id, script.name, "video.mp4")}#t=0.5`} preload="metadata" muted playsInline aria-hidden="true" />}
-        {reel && <span class="len mono">{length(reel.ms)}</span>}
-        {pick && <label class="tick" title="Select to recompose"><input type="checkbox" checked={picked} onChange={pick} aria-label={`Select ${script.name}`} /></label>}
+    <Card className={cn("group/reel gap-0 overflow-hidden py-0 transition-colors hover:border-ink-3", picked && "border-now ring-1 ring-now")}>
+      <div className="relative aspect-video bg-[#0d0e11]">
+        {reel ? <video src={`${reelUrl(workspace.id, script.name, "video.mp4")}#t=0.5`} preload="metadata" muted playsInline aria-hidden="true"
+          className="absolute inset-0 size-full object-cover" />
+          : <Film className="absolute inset-0 m-auto size-8 text-white/20" aria-hidden />}
+        <a href={page} className="absolute inset-0" aria-label={`Open ${script.name}`} />
+        {reel && <span className="frame-chip absolute right-2 bottom-2 pointer-events-none">{length(reel.ms)}</span>}
+        {pick && <label title="Select to recompose"
+          className={cn("absolute top-2 left-2 grid size-7 place-items-center rounded-md bg-black/60 backdrop-blur transition-opacity",
+            !picked && "opacity-0 group-hover/reel:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100")}>
+          <Checkbox checked={picked} onCheckedChange={pick} aria-label={`Select ${script.name}`} className="border-white/60" />
+        </label>}
       </div>
-      <div class="body">
-        <div class="row"><h3><a href={page}>{script.name}</a></h3>{many && <span class="faint small">{workspace.title}</span>}</div>
-        {going ? <span class={`st ${going.waiting ? "waiting" : "running"}`}>{going.waiting ? "waiting its turn" : `composing · ${going.phase ?? "starting"}`}</span>
-          : checking ? <span class="st running">checking against the app</span>
-          : typeof why === "object" && "app" in why ? <span class="st changed clip" title={why.app}>App changed: {why.app}</span>
-          : typeof why === "object" ? <span class="st failed clip" title={why.failed}>Last run failed: {why.failed}</span>
-          : why === "changed" ? <span class="st changed">Script changed since this reel</span>
-          : why === "unchecked" ? <span class="st stopped">Not checked since {checked ? when(checked) : "it was made"}</span>
-          : <span class="faint small">{reel ? `${why === "current" ? "Current · " : ""}${checked && checked !== reel.at ? `checked ${when(checked)}` : `made ${when(reel.at)}`}` : ""}</span>}
-        <div class="row">{action}</div>
-      </div>
-    </div>
+      <CardContent className="flex flex-col gap-2.5 p-3.5">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h3 className="truncate font-medium"><a href={page} className="hover:underline">{script.name}</a></h3>
+          {many && <span className="ml-auto shrink-0 truncate text-xs text-muted-foreground">{workspace.title}</span>}
+        </div>
+        <div className="flex min-h-7 items-center justify-between gap-2">
+          <div className="min-w-0">{state}</div>
+          <div className="shrink-0">{action}</div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -154,17 +216,21 @@ function NoReel({ items, many, busy, compose, toast, root }: {
     catch { toast(text); }
   };
   return (
-    <div class="group">
-      <div class="hd"><h2>No reel yet <span class="faint">{items.length}</span></h2><span class="sp" />
-        <button class="btn sm" onClick={copy}>Copy a request for your agent</button></div>
-      <div class="card norel">
-        {items.map((item) => (
-          <div class="row" key={key(item)}>
-            <span><a href={`/reels/${item.workspace.slug}/${item.script.name}`}><b>{item.script.name}</b></a> <span class="faint mono xs">{item.script.path}</span>{many && <span class="faint small"> · {item.workspace.title}</span>}</span>
-            <button class="btn sm" disabled={busy} onClick={() => compose([item])}>Make the reel</button>
-          </div>
-        ))}
-      </div>
-    </div>
+    <Section title="No reel yet" count={items.length}
+      actions={<Button size="sm" variant="ghost" onClick={copy}><Copy />Copy a request for your agent</Button>}>
+      <Card className="gap-0 py-0">
+        <ul className="divide-y divide-border">
+          {items.map((item) => (
+            <li key={key(item)} className="flex items-center gap-3 px-4 py-2.5">
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-3">
+                <a href={`/reels/${item.workspace.slug}/${item.script.name}`} className="truncate font-medium hover:underline">{item.script.name}</a>
+                <span className="truncate font-mono text-2xs text-muted-foreground">{item.script.path}{many && ` · ${item.workspace.title}`}</span>
+              </span>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => compose([item])}>Make the reel</Button>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </Section>
   );
 }

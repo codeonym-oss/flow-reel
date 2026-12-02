@@ -1,8 +1,8 @@
 // What the Workspaces screen reads and changes (GH-135): the workspaces on this computer, their runs, today's turns at
 // heavy work, adding one, and cleaning, read and done as the commands do.
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import { type KnownWorkspace, SlugTakenError, knownWorkspaces, localSlug, rememberWorkspace, slugOwner } from "../host/data.ts";
 import { readJournal } from "../host/journal.ts";
 import { isHeavy } from "../host/queue.ts";
@@ -15,7 +15,7 @@ import type { Phase } from "../run/phases.ts";
 import { readConfig } from "../workspace/config.ts";
 import { initialize, proposedScripts, slugify, survey } from "../workspace/init.ts";
 import { listScripts, workspaceAt } from "../workspace/workspace.ts";
-import type { AddWorkspace, AddedWorkspace, CleanPreview, Cleaned, RunView, TurnView, WorkspaceView } from "./api.ts";
+import type { AddWorkspace, AddedWorkspace, CleanPreview, Cleaned, Folders, RunView, TurnView, WorkspaceView } from "./api.ts";
 
 /** A request the person can fix: the server answers it with 400 or 409 and this message. */
 import { isAppBug } from "../host/fix.ts";
@@ -89,11 +89,32 @@ export function today(data: string, since: number): TurnView[] {
   return turns.filter(({ to }) => to === undefined || Date.parse(to) >= since);
 }
 
-/** Remembers a project as a workspace, or makes it one with `init`. */
-export function addWorkspace(data: string, { path, init }: AddWorkspace): AddedWorkspace {
+/** A folder the person typed, absolute or from `~/`, that exists. */
+function folderAt(path: string): string {
   const root = path.startsWith("~/") ? join(homedir(), path.slice(2)) : path === "~" ? homedir() : path;
   if (!isAbsolute(root)) throw new Refused(400, `${path} isn't a full path: start it with / or ~/`);
   if (!existsSync(root) || !statSync(root).isDirectory()) throw new Refused(400, `there is no folder at ${root}`);
+  return root;
+}
+
+const isWorkspace = (folder: string) => existsSync(join(folder, "flow-reel.json"));
+
+/** A folder's own folders, hidden ones left out, to choose a project's folder from. */
+export function folders(path?: string): Folders {
+  const at = folderAt(path || homedir());
+  let entries;
+  try { entries = readdirSync(at, { withFileTypes: true }); } catch { throw new Refused(400, `${at} can't be read`); }
+  const inside = entries.filter((entry) => !entry.name.startsWith(".") && (entry.isDirectory()
+    || (entry.isSymbolicLink() && (() => { try { return statSync(join(at, entry.name)).isDirectory(); } catch { return false; } })())))
+    .map(({ name }) => ({ name, workspace: isWorkspace(join(at, name)) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const parent = dirname(at);
+  return { path: at, ...(parent !== at ? { parent } : {}), home: homedir(), workspace: isWorkspace(at), folders: inside };
+}
+
+/** Remembers a project as a workspace, or makes it one with `init`. */
+export function addWorkspace(data: string, { path, init }: AddWorkspace): AddedWorkspace {
+  const root = folderAt(path);
   const remember = (workspace: Parameters<typeof rememberWorkspace>[1]) => {
     try {
       const known = rememberWorkspace(data, workspace);

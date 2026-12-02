@@ -1,5 +1,5 @@
 // The Orbit logo as a component. It turns while `spinning`, unless the person asked for less motion.
-import { useEffect, useId, useState } from "preact/hooks";
+import { useEffect, useId, useState } from "react";
 import { ORBIT_ON, orbit, roundTriangle } from "./orbit.ts";
 
 const PLAY = roundTriangle([[42, 37], [65, 50], [42, 63]], 3.4);
@@ -26,10 +26,10 @@ export function Logo({ size = 34, light, spinning = false }: { size?: number; li
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true">
       <defs>
-        <linearGradient id={`g${id}`} x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color={b} /><stop offset="1" stop-color={a} /></linearGradient>
+        <linearGradient id={`g${id}`} x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor={b} /><stop offset="1" stopColor={a} /></linearGradient>
         <mask id={`k${id}`} maskUnits="userSpaceOnUse" x="-50" y="-50" width="200" height="200">
           <rect x="-50" y="-50" width="200" height="200" fill="#fff" />
-          <path d={o.front} fill="#000" stroke="#000" stroke-width={small ? 5 : 4.4} stroke-linejoin="round" />
+          <path d={o.front} fill="#000" stroke="#000" strokeWidth={small ? 5 : 4.4} strokeLinejoin="round" />
           {o.headFront && <circle cx={o.head.x} cy={o.head.y} r={o.head.r + 2.4} fill="#000" />}
           <path d={PLAY} fill="#000" />
           {!small && <path d={INNER} fill="#fff" />}

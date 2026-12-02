@@ -82,6 +82,11 @@ describe("the locks", () => {
     }
   });
 
+  it("says when the cookie holds a key from before the studio restarted", () => {
+    expect(check({ ...ok, cookie: undefined }, lock)).toMatchObject({ status: 403, title: "Open the studio from your terminal" });
+    expect(check({ ...ok, cookie: `${cookieName(4777)}=old` }, lock)).toMatchObject({ status: 403, title: "This studio was restarted" });
+  });
+
   it("trades the key in the URL for the cookie, and sends the browser to the same page without it", () => {
     expect(check({ ...ok, cookie: undefined, url: "/run/saved-views?key=k3y&x=1" }, lock)).toEqual({ allow: false, status: 303,
       location: "/run/saved-views?x=1", setCookie: `${cookieName(4777)}=k3y; Path=/; HttpOnly; SameSite=Strict` });
@@ -163,6 +168,11 @@ describe("the server", () => {
     expect((await get("/api/hello", { cookie: "" })).status).toBe(403);
     expect((await get("/api/hello", { origin: "https://evil.example" })).status).toBe(403);
     expect((await get("/api/hello", { host: "evil.example" })).status).toBe(421);
+    const page = await get("/", { cookie: `${cookieName(studio.port)}=old`, accept: "text/html,*/*" });
+    expect(page).toMatchObject({ status: 403, headers: { "content-type": "text/html; charset=utf-8" } });
+    expect(page.body).toContain("This studio was restarted");
+    expect(page.body).toContain('<code class="cmd">flow-reel studio</code>');
+    expect((await get("/api/hello", { cookie: "" })).headers["content-type"]).toBe("text/plain; charset=utf-8");
     const traded = await get(`/scripts?key=${key}`, { cookie: "" });
     expect(traded).toMatchObject({ status: 303, headers: { location: "/scripts" } });
     expect(traded.headers["set-cookie"]).toEqual([`${cookieName(studio.port)}=${key}; Path=/; HttpOnly; SameSite=Strict`]);

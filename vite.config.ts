@@ -1,7 +1,8 @@
 // The studio's web app (GH-109 decision 001, GH-134 decision 001): built ahead of time into dist/web/, which the package
 // ships and `flow-reel studio` serves.
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
 
 /** Every `.d.ts` under `dir`, keyed by `at` plus its path from `dir`. */
@@ -51,8 +52,9 @@ function scriptTypes(): Plugin {
 export default defineConfig({
   root: "web",
   base: "/",
-  oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
-  plugins: [scriptTypes()],
+  oxc: { jsx: { runtime: "automatic", importSource: "react" } },
+  resolve: { alias: { "@": resolve("web/src") } },
+  plugins: [tailwindcss(), scriptTypes()],
   worker: { format: "es", plugins: () => [scriptTypes()] },
   build: { outDir: "../dist/web", emptyOutDir: true, assetsInlineLimit: 0, target: "es2023" },
 });

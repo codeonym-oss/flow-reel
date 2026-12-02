@@ -104,6 +104,29 @@ flow-reel versions it supports, and its `preflight.mjs` checks your project's.
 
 → [Make reels with Claude](https://docs.codeonym.work/projects/flow-reel/en/latest/tutorials/with-claude/)
 
+## The studio
+
+```sh
+npx flow-reel studio
+```
+
+The **studio** opens in your browser on this computer, with no account and no internet. From one place you can:
+
+- **Home:** see what needs you (a held or failed run, a reel whose app or script changed), the reels made lately and
+  how they are doing.
+- **Reels:** play a reel beside its transcript and its **score**, the steps, comments, sounds, effects and cards on one
+  timeline. Keep notes at moments, edit the script with completion and type checks, recompose on save, compare
+  versions, and share it as a video, a GIF, a vertical or square reel, or Markdown.
+- **Runs:** watch a run live, with the app on stage and each step as it records. Hold it at its next step, step through,
+  cancel, resume or run it again.
+- **Settings:** the voice, keys, runs, cards and brand of a workspace or of every workspace, with **Try it** to hear the
+  voice. A key's value is never shown.
+
+The sidebar switches between every workspace on this computer, and the studio follows runs started in a terminal or by
+an agent within 2 seconds.
+
+→ [The studio](https://docs.codeonym.work/projects/flow-reel/en/latest/reference/cli/#studio)
+
 ## What a script can do
 
 | | | |
@@ -194,6 +217,9 @@ the image under that tag first: `npm run build && docker build -t
 ghcr.io/codeonym-oss/flow-reel:$(node -p "require('./package.json').version") -f docker/Dockerfile .` (remove it
 afterwards with `docker rmi` to go back to the released one). The local voice's server builds the same way, as
 `ghcr.io/codeonym-oss/flow-reel-voice` from `docker/voice/Dockerfile docker/voice`.
+
+The studio's web app is in [`web/`](web/): React, Vite and shadcn/ui on Tailwind. `npm run build` builds it into
+`dist/web`, which `flow-reel studio` serves.
 
 Docs: `uv run --with-requirements docs/requirements.txt sphinx-build -W -b dirhtml docs docs/_build/html`.
 [`CONTEXT.md`](CONTEXT.md) defines the project's vocabulary. Planning lives in `planning/` (see `groundwork.md`), and

@@ -1,452 +1,169 @@
-/* The studio's theme (GH-109 decision 006): tokens, then the shell. Dark is the default. */
+/* The studio's look (GH-109 decision 006): Tailwind v4 with shadcn/ui, on the brand's tokens. Ink and paper, fine
+   rules, one yellow for what needs a person and for "now". Dark is the default; <html data-theme> switches it. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root, :root[data-theme="dark"] {
-  --paper: #0a0a0a; --sheet: #121212; --raised: #1a1a1a; --ink: #f5f5f0; --ink-2: #a3a39e; --ink-3: #8a8a84;
-  --rule: #2e2e2e; --rule-2: #1f1f1f; --glass: #ffffff0c;
-  --now: #ffd400; --now-soft: rgba(255, 212, 0, .13); --you: #ffd400; --on-you: #0a0a0a;
-  --run: #10b981; --run-ink: #34d399; --run-soft: rgba(16, 185, 129, .16);
-  --fail: #ff6b5c; --fail-soft: rgba(255, 107, 92, .14);
-  --grad: linear-gradient(135deg, #ffd400, #10b981);
-  color-scheme: dark;
-  --ui: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  /* The brand */
+  --paper: #0a0a0a; --sheet: #111111; --raised: #191919;
+  --ink: #f5f5f0; --ink-2: #a3a39e; --ink-3: #85857f;
+  --rule: #262626; --rule-2: #1c1c1c; --glass: #ffffff0a;
+  --now: #ffd400; --now-soft: rgb(255 212 0 / .12); --you: #ffd400; --on-you: #0a0a0a;
+  --run: #10b981; --run-ink: #34d399; --run-soft: rgb(16 185 129 / .14);
+  --fail: #ff6b5c; --fail-soft: rgb(255 107 92 / .12);
+  --ui: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color-scheme: dark;
+
+  /* shadcn/ui's tokens, from the brand */
+  --background: var(--paper); --foreground: var(--ink);
+  --card: var(--sheet); --card-foreground: var(--ink);
+  --popover: #141414; --popover-foreground: var(--ink);
+  --primary: var(--ink); --primary-foreground: var(--paper);
+  --secondary: var(--raised); --secondary-foreground: var(--ink);
+  --muted: #161616; --muted-foreground: var(--ink-2);
+  --accent: #1d1d1d; --accent-foreground: var(--ink);
+  --destructive: var(--fail);
+  --border: var(--rule); --input: #2c2c2c; --ring: var(--ink-3);
+  --radius: 0.5rem;
 }
+
 :root[data-theme="light"] {
-  --paper: #fafaf7; --sheet: #ffffff; --raised: #f2f2ec; --ink: #0a0a0a; --ink-2: #52524d; --ink-3: #6b6b64;
-  --rule: #dcdcd2; --rule-2: #ecece4; --glass: #0a0a0a0a;
-  --now: #8a6d00; --now-soft: rgba(255, 212, 0, .24); --you: #ffd400; --on-you: #0a0a0a;
-  --run: #047857; --run-ink: #047857; --run-soft: rgba(5, 150, 105, .1);
-  --fail: #c62828; --fail-soft: rgba(198, 40, 40, .08);
-  --grad: linear-gradient(135deg, #e8b500, #059669);
+  --paper: #fafaf7; --sheet: #ffffff; --raised: #f2f2ec;
+  --ink: #0a0a0a; --ink-2: #52524d; --ink-3: #6b6b64;
+  --rule: #e2e2da; --rule-2: #efefe8; --glass: #0a0a0a08;
+  --now: #8a6d00; --now-soft: rgb(255 212 0 / .22); --you: #ffd400; --on-you: #0a0a0a;
+  --run: #047857; --run-ink: #047857; --run-soft: rgb(5 150 105 / .1);
+  --fail: #c62828; --fail-soft: rgb(198 40 40 / .08);
   color-scheme: light;
+
+  --popover: #ffffff; --muted: #f4f4ef; --accent: #efefe8; --input: #dcdcd2;
 }
 
-* { box-sizing: border-box }
-html, body, #app { height: 100% }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.5 var(--ui); -webkit-font-smoothing: antialiased }
-button { font: inherit; color: inherit; cursor: pointer }
-:focus-visible { outline: 2px solid var(--now); outline-offset: 2px; border-radius: 4px }
-[hidden] { display: none !important }
-.mono { font-family: var(--mono); font-size: 12.5px; font-variant-numeric: tabular-nums }
-.muted { color: var(--ink-2) } .faint { color: var(--ink-3) }
-.label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 500 }
-
-.shell { height: 100%; display: grid; grid-template-columns: 76px minmax(0, 1fr); grid-template-rows: 54px minmax(0, 1fr) }
-.rail { grid-row: 1 / 3; border-right: 1px solid var(--rule); display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 12px 0 16px max(0px, env(safe-area-inset-left, 0px)) }
-.logo { width: 34px; height: 34px; margin-bottom: 14px; display: grid; place-items: center }
-.rail a { width: 60px; display: grid; justify-items: center; gap: 3px; padding: 8px 0 7px; border-radius: 10px; color: var(--ink-2); text-decoration: none; font-size: 11px; position: relative }
-.rail a:hover { background: var(--glass); color: var(--ink) }
-.rail a[aria-current="page"] { color: var(--ink) }
-.rail a[aria-current="page"]::before { content: ""; position: absolute; left: -8px; top: 12px; bottom: 12px; width: 2px; background: var(--now); border-radius: 2px }
-.rail a[aria-disabled="true"] { opacity: .4; pointer-events: none }
-.rail svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.4 }
-.rail .spacer { flex: 1 }
-
-.top { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--rule); min-width: 0;
-  padding-left: 20px; padding-right: max(16px, env(safe-area-inset-right, 0px)) }
-.crumbs { display: flex; gap: 8px; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap }
-.crumbs b { font-weight: 500 }
-.top .sp { flex: 1 }
-.iconbtn { border: 1px solid var(--rule); background: var(--sheet); border-radius: 8px; height: 32px; min-width: 32px; padding: 0 9px; display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--ink-2) }
-.iconbtn:hover { color: var(--ink) }
-.iconbtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5 }
-.switcher { position: relative; min-width: 0 }
-.iconbtn.project { max-width: 260px; color: var(--ink) } .iconbtn.project b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.switcher .menu { position: absolute; top: 38px; left: 0; z-index: 20; width: min(380px, calc(100vw - 32px)); background: var(--sheet);
-  border: 1px solid var(--rule); border-radius: 12px; padding: 6px; display: grid; gap: 2px; box-shadow: 0 12px 32px rgba(0, 0, 0, .28) }
-.switcher .menu > button { display: grid; gap: 2px; text-align: left; border: 0; background: none; color: var(--ink); padding: 8px 10px; border-radius: 8px; min-width: 0 }
-.switcher .menu > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.switcher .menu > button:hover { background: var(--glass) }
-.switcher .menu > button[aria-pressed="true"] { box-shadow: inset 2px 0 0 var(--now) }
-.switcher .add { margin-top: 6px; border-style: solid; border-width: 1px 0 0; border-radius: 0; padding: 12px 6px 6px }
-.pill { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--rule);
-  background: var(--sheet); color: var(--ink-2); text-decoration: none; font-size: 12.5px; white-space: nowrap; min-width: 0; overflow: hidden }
-.pill:hover { border-color: var(--ink-3) } .pill b { color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis }
-.pill i { width: 8px; height: 8px; border-radius: 50%; flex: none }
-.pill i.on { background: var(--run); box-shadow: 0 0 0 3px var(--run-soft) } .pill i.held { background: var(--you); box-shadow: 0 0 0 3px var(--now-soft) } .pill i.wait { border: 1.5px dashed var(--ink-2) }
-
-main { overflow: auto; min-width: 0 }
-.screen { padding-block: 24px 64px; padding-left: 28px; padding-right: max(20px, env(safe-area-inset-right, 0px)); display: grid; gap: 20px; max-width: 1680px }
-.hd { display: flex; align-items: flex-end; gap: 12px 16px; flex-wrap: wrap }
-.hd h1 { margin: 0; font: 600 28px/1.15 var(--ui); letter-spacing: -.02em }
-.hd .sub { color: var(--ink-2); padding-bottom: 4px }
-.empty { border: 1px dashed var(--rule); border-radius: 12px; padding: 40px 24px; color: var(--ink-2); text-align: center }
-
-.banner { grid-column: 1 / -1; background: var(--fail-soft); color: var(--fail); border-bottom: 1px solid var(--rule); padding: 8px 20px; font-size: 13px }
-
-@media (max-width: 700px) {
-  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: 54px minmax(0, 1fr) 62px }
-  .rail { grid-row: 3; flex-direction: row; justify-content: space-around; border-right: 0; border-top: 1px solid var(--rule);
-    padding: 4px max(8px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)) }
-  .rail .logo, .rail .spacer { display: none }
-  .rail a[aria-current="page"]::before { left: 18px; right: 18px; top: -5px; bottom: auto; width: auto; height: 2px }
-  .top { padding-left: max(16px, env(safe-area-inset-left, 0px)) }
-  .top .crumbs, .iconbtn.project .faint { display: none } .pill .mono, .pill .faint { display: none }
-  .screen { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+@theme inline {
+  --font-sans: var(--ui);
+  --font-mono: var(--mono);
+  --font-heading: var(--ui);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-rule: var(--rule);
+  --color-rule-2: var(--rule-2);
+  --color-glass: var(--glass);
+  --color-now: var(--now);
+  --color-now-soft: var(--now-soft);
+  --color-you: var(--you);
+  --color-on-you: var(--on-you);
+  --color-run: var(--run);
+  --color-run-ink: var(--run-ink);
+  --color-run-soft: var(--run-soft);
+  --color-fail: var(--fail);
+  --color-fail-soft: var(--fail-soft);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --animate-pulse-soft: pulse-soft 1.6s ease-in-out infinite;
+  @keyframes pulse-soft { 50% { opacity: .4 } }
 }
 
-/* Parts every screen uses (the mockup's, GH-109 decision 006) */
-.small { font-size: 12.5px } .xs { font-size: 11.5px }
-.hd h2 { margin: 0; font: 600 18px/1.2 var(--ui); letter-spacing: -.01em }
-.hd .sp { flex: 1 }
-.hd .note { font-size: 12.5px; max-width: 48ch }
-.btn { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--rule); background: var(--sheet); display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; text-decoration: none; color: var(--ink) }
-.btn:hover:not(:disabled) { border-color: var(--ink-3) }
-.btn:disabled { opacity: .5; cursor: default }
-.btn.sm { height: 26px; padding: 0 9px; font-size: 12.5px }
-.btn.primary { background: var(--you); color: var(--on-you); border-color: var(--you); font-weight: 600 }
-.btn.primary:hover:not(:disabled) { filter: brightness(1.06); border-color: var(--you) }
-.btn.danger { color: var(--fail); border-color: color-mix(in srgb, var(--fail) 40%, var(--rule)) }
-.field { height: 32px; border: 1px solid var(--rule); background: var(--sheet); border-radius: 8px; padding: 0 10px; font: 12.5px var(--mono); color: var(--ink); min-width: 0 }
-.field.ui { font: 13px var(--ui) }
-.field:focus { outline: none; border-color: var(--ink-3) }
-.card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; min-width: 0 }
-.problem { color: var(--fail); background: var(--fail-soft); border-radius: 10px; padding: 10px 14px }
-.why { color: var(--fail); font: 11.5px var(--mono) }
-.scrollx { overflow-x: auto; min-width: 0 }
-.st { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap }
-.st::before { content: ""; width: 9px; height: 9px; border-radius: 50%; flex: none; box-sizing: border-box }
-.st.done::before { background: var(--run) }
-.st.running { color: var(--run-ink) } .st.running::before { background: var(--run); box-shadow: 0 0 0 3px var(--run-soft) }
-/* A held run waits for a person: the accent for what needs one (GH-221). */
-.st.held { color: var(--you) } .st.held::before { background: var(--you); box-shadow: 0 0 0 3px var(--now-soft) }
-.st.stopped::before { border: 1.5px solid var(--ink-2) }
-.st.queued::before, .st.waiting::before { border: 1.5px dashed var(--ink-2) }
-.st.failed { color: var(--fail) } .st.failed::before { content: "✕"; width: auto; height: auto; font-size: 11px; line-height: 1; border-radius: 0 }
-.st.cancelled { color: var(--ink-3) } .st.cancelled::before { border: 1.5px solid var(--ink-3); background: linear-gradient(135deg, transparent 42%, var(--ink-3) 42% 58%, transparent 58%) }
-.tbl { width: 100%; border-collapse: collapse; font-size: 13px }
-.tbl th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; padding: 0 12px 8px 0; border-bottom: 1px solid var(--rule) }
-.tbl td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule-2); white-space: nowrap; vertical-align: middle }
-.tbl a { color: inherit; text-decoration: none }
-.tbl tr.click { cursor: pointer } .tbl tr.click:hover td { background: var(--glass) }
-.chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center }
-.fchip { height: 26px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--rule); background: none; font-size: 12.5px; color: var(--ink-2) }
-.fchip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink) }
-.phases { display: inline-flex; gap: 2px } .phases i { width: 14px; height: 4px; border-radius: 2px; background: var(--rule) }
-.phases i.d { background: var(--ink) } .phases i.n { background: var(--run) } .phases i.x { background: var(--fail); opacity: .6 }
-.toasts { position: fixed; left: 92px; bottom: 18px; display: grid; gap: 8px; z-index: 45 }
-.toast { background: var(--ink); color: var(--paper); border-radius: 10px; padding: 10px 14px; box-shadow: 0 18px 40px -16px #0008; font-size: 13px; animation: tin .3s ease-out; max-width: min(460px, calc(100vw - 32px)) }
-@keyframes tin { from { transform: translateY(8px); opacity: 0 } }
-@keyframes pulse { 50% { opacity: .45 } }
-
-/* Adding a project (the switcher) */
-.add { border: 1px dashed var(--rule); border-radius: 14px; padding: 16px; display: grid; gap: 10px; align-content: start; min-width: 0 }
-.add .line { display: flex; gap: 8px } .add .field { flex: 1 }
-.add .offer { display: grid; gap: 8px }
-/* Today's turns at heavy work (Runs, GH-157) */
-.today { padding: 14px 16px 10px; display: grid; gap: 8px }
-.today svg { display: block }
-.today .tick { font: 10px var(--mono); fill: var(--ink-3) }
-.today .lane { font: 13px var(--ui); fill: var(--ink-2) } .today .lane.first { font-weight: 500; fill: var(--ink) }
-.today .bar.turn { fill: var(--ink) } .today .bar.turn.failed { fill: var(--fail) } .today .bar.turn.live { fill: var(--run) }
-.today .bar.wait { fill: none; stroke: var(--ink-3); stroke-dasharray: 3 2 }
-
-@media (prefers-reduced-motion: reduce) { .toast { animation: none } }
-@media (max-width: 700px) {
-  .toasts { left: 16px; bottom: 76px }
+@layer base {
+  * { @apply border-border outline-ring/60; }
+  html, body, #app { height: 100%; overflow: hidden; }
+  body { @apply bg-background text-foreground font-sans text-sm antialiased; }
+  ::selection { background: var(--now-soft); }
+  code, kbd, pre { font-family: var(--mono); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  }
 }
-.clip { max-width: 52ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 
-/* Scripts (GH-136) */
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
-.open { display: flex; gap: 8px; min-width: 0; flex: 0 1 420px }
-.open .field { flex: 1 }
-.newscript { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 20px; padding: 14px 16px }
-.newscript > .faint { padding-bottom: 8px }
-.newscript label { display: grid; gap: 4px; font-size: 12px; color: var(--ink-2) }
-.newscript .field { min-width: 220px } .newscript .sp { flex: 1 }
-.choose { padding: 16px 18px; display: grid; gap: 8px }
-.choose p { margin: 0 }
-.choose ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px }
-.sel { display: grid; gap: 14px; min-width: 0 }
-.actions { padding: 14px 16px; display: grid; gap: 14px }
-.actions p { margin: 0 }
-.actions .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
-.actions .sp { flex: 1 }
-.toggle { display: flex; align-items: flex-start; gap: 10px; font-size: 13px }
-.sw { width: 32px; height: 18px; border-radius: 99px; background: var(--rule); position: relative; flex: none; border: 0; margin-top: 1px; padding: 0; cursor: pointer }
-.sw::after { content: ""; position: absolute; width: 14px; height: 14px; top: 2px; left: 2px; border-radius: 50%; background: var(--sheet); transition: left .15s }
-.sw[aria-checked="true"] { background: var(--run) }
-.sw[aria-checked="true"]::after { left: 16px }
-.sw:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
-.runs { display: grid; gap: 6px }
-.runline { display: flex; justify-content: space-between; gap: 10px; align-items: center; text-decoration: none; color: var(--ink) }
-.src { overflow: hidden; padding: 0 }
-.src-hd { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--rule-2); flex-wrap: wrap }
-.src-hd .sp { flex: 1 }
-.code { margin: 0; padding: 10px 0; font: 12.5px/1.75 var(--mono); overflow-x: auto; max-height: 70vh }
-.code div { display: grid; grid-template-columns: 44px minmax(0, 1fr); white-space: pre; padding-right: 14px }
-.code div:hover { background: var(--glass) }
-.code .ln { color: var(--ink-3); text-align: right; padding-right: 14px; user-select: none }
-.code .chg { box-shadow: inset 3px 0 0 var(--now); background: var(--now-soft) }
-.src .editor { min-height: 120px }
-.src .unsaved { color: var(--now) }
-.src .conflict { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-radius: 0; margin: 0 }
-@media (max-width: 860px) { .open { flex-basis: 100% } }
+@utility tabular { font-variant-numeric: tabular-nums; }
+@utility eyebrow { font-size: 0.6875rem; line-height: 1rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 500; color: var(--ink-3); }
 
-/* Run (GH-137) */
-.meta { display: flex; gap: 8px 18px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2) }
-.meta b { color: var(--ink); font-weight: 500 }
-.confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
-.runline .pair { display: flex; gap: 8px; align-items: center }
-.stage { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: stretch }
-.stage > .panel { display: flex; flex-direction: column }
-.stage > .panel > section:first-child { flex: 1 }
-.under { display: grid; gap: 8px; align-content: start; min-width: 0 }
-.frame { position: relative; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; width: min(100%, calc(62vh * 16 / 9)); justify-self: center; container-type: inline-size; isolation: isolate; background: #15171c }
-.frame.bad { box-shadow: inset 0 -4px 0 var(--fail) }
-.veil { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #fff; padding: 6% }
-.veil h3 { margin: 0 0 .4em; font: 600 max(17px, 2.6cqw)/1.2 var(--ui); letter-spacing: -.01em }
-.veil p { margin: 0; font-size: max(13px, 1.5cqw); color: #c7ccd6; max-width: 52ch; overflow-wrap: anywhere }
-.trans { display: grid; gap: 6px; width: min(100%, calc(62vh * 16 / 9)); justify-self: center }
-.tline { display: flex; height: 10px; gap: 3px }
-.tline div { flex: 1; position: relative; border-radius: 2px; background: var(--rule-2); overflow: hidden }
-.tline div i { position: absolute; inset: 0 auto 0 0; background: var(--ink) }
-.tline div.now i { background: var(--run) }
-.tline div.bad { background: var(--fail-soft) }
-.tline i.pulse { animation: pulse 1.6s ease-in-out infinite }
-.tlab { display: flex; gap: 3px; font-size: 11.5px; color: var(--ink-2) }
-.tlab span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-.tlab span.now { color: var(--run-ink); font-weight: 500 }
-.panel { display: grid; min-width: 0; padding: 0 }
-.panel > section { padding: 14px 16px; display: grid; gap: 10px; align-content: start; border-top: 1px solid var(--rule-2) }
-.panel > section:first-child { border-top: 0 }
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--rule); margin: -14px -16px 0; padding: 0 10px; overflow-x: auto; scrollbar-width: none }
-.tabs button { border: 0; background: none; padding: 10px 8px 9px; color: var(--ink-3); border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 13px; white-space: nowrap; cursor: pointer }
-.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink) }
-.tabs button .cnt { font: 10.5px var(--mono); color: var(--ink-3); margin-left: 4px }
-.steps { display: grid; gap: 2px; max-height: 440px; overflow: auto; margin: 0 -6px }
-.stp { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px; border-radius: 7px; font-size: 13px }
-.stp .n { font: 500 12px/1.6 var(--mono); color: var(--ink-3) }
-.stp.cur { background: var(--now-soft) }
-.stp.cur .n { color: var(--now) }
-.stp.bad { background: var(--fail-soft) }
-.stp.bad .n, .stp.bad .d { color: var(--fail) }
-.stp .d { font: 11.5px var(--mono); color: var(--ink-3); text-align: right }
-.log { font: 11.5px/1.7 var(--mono); color: var(--ink-2); max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; margin: 0 }
-.err { font: 12px/1.55 var(--mono); background: var(--fail-soft); overflow-wrap: anywhere; color: var(--ink); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; margin: 0 }
-.note { font-size: 12.5px; color: var(--ink-2); display: flex; gap: 8px; align-items: flex-start }
-.note svg { width: 14px; height: 14px; flex: none; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 1.5 }
-@media (max-width: 980px) { .stage { grid-template-columns: minmax(0, 1fr) } }
-.runline a { color: var(--ink); text-decoration: none }
-.runline a:hover { text-decoration: underline }
-.choose li.runline { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap }
+/* A video or the live app in a 16:9 frame. Pictures of the app stay on a dark ground in both themes. */
+@layer components {
+  .frame { position: relative; aspect-ratio: 16 / 9; width: 100%; overflow: hidden; border-radius: var(--radius-xl);
+    container-type: inline-size; isolation: isolate; background: #0d0e11; box-shadow: 0 0 0 1px var(--rule); }
+  .frame:fullscreen { aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+  .frame > img, .frame > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+  .frame > video::cue { font: 500 max(14px, 2.2cqw)/1.35 var(--ui); background: #000c; color: #fff; }
+  .frame.yours { cursor: default; box-shadow: 0 0 0 2px var(--you); touch-action: none; }
+  .frame-target { position: absolute; z-index: 4; border: 2px dashed #ffd400; border-radius: 4px; pointer-events: none; transition: all .15s; }
+  .frame-target > span { position: absolute; left: -2px; bottom: 100%; margin-bottom: 3px; font: 500 10px/1.5 var(--mono); background: #ffd400;
+    color: #0a0a0a; padding: 0 5px; border-radius: 3px; white-space: nowrap; max-width: 60cqw; overflow: hidden; text-overflow: ellipsis; }
+  .frame-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 999px; font: 500 11px var(--mono);
+    background: rgb(13 14 17 / .82); color: #f5f5f0; border: 1px solid rgb(255 255 255 / .1); backdrop-filter: blur(8px); white-space: nowrap; }
+  button.frame-chip { cursor: pointer; pointer-events: auto; } button.frame-chip:hover { background: rgb(13 14 17 / .95); }
+  button.frame-chip[aria-pressed="true"] { background: #f5f5f0; color: #0a0a0a; }
+}
 
-/* The live picture (GH-138) */
-.frame.live img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; contain: strict }
-.frame-bar { position: absolute; left: 10px; top: 10px; right: 10px; z-index: 6; display: flex; gap: 6px; justify-content: space-between; pointer-events: none }
-/* No backdrop blur: over a picture that changes 8 times a second, it is repainted each time. */
-.chip { font: 11px var(--mono); padding: 3px 8px; border-radius: 99px; background: #15171ce6; color: #fff; display: inline-flex; align-items: center; gap: 6px; border: 0; white-space: nowrap }
-.chip i.pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--now); animation: pulse 1.6s infinite }
-button.chip { pointer-events: auto; cursor: pointer; min-height: 24px }
-button.chip[aria-pressed="true"] { background: #fff; color: #15171c; box-shadow: 0 0 0 1px #15171c33 }
-.target { position: absolute; z-index: 4; border: 2px dashed #e0a800; border-radius: 4px; pointer-events: none; transition: all .15s }
-.target span { position: absolute; left: -1.5px; bottom: 100%; margin-bottom: 3px; font: 10px var(--mono); background: #ffd400; color: #0a0a0a; font-weight: 500; padding: 1px 5px; border-radius: 3px; white-space: nowrap; max-width: 60cqw; overflow: hidden; text-overflow: ellipsis }
-@media (prefers-reduced-motion: reduce) { .chip i.pulse { animation: none } .target { transition: none } }
-
-/* The score (GH-139) */
-.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: var(--sheet) }
-.seg button { border: 0; background: none; height: 26px; min-width: 28px; padding: 0 9px; font-size: 12.5px; color: var(--ink-2) }
-.seg button + button { border-left: 1px solid var(--rule) }
-.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper) }
-.seg button:hover:not([aria-pressed="true"]) { background: var(--glass); color: var(--ink) }
-.score { overflow: hidden; position: relative }
-.score-bar { display: flex; align-items: center; gap: 8px 10px; padding: 10px 14px; border-bottom: 1px solid var(--rule-2); flex-wrap: wrap }
-.score-bar .title { font-weight: 600; font-size: 15px }
-.score-bar .tempo { font: 12px var(--mono); color: var(--ink-2) }
-.score-bar .sp { flex: 1 }
-.small { font-size: 12.5px }
-.score-body { display: grid; grid-template-columns: 96px minmax(0, 1fr) }
-.lanes-h { border-right: 1px solid var(--rule-2); font-size: 12px; color: var(--ink-2); font-weight: 500 }
-.lanes-h > div { display: flex; align-items: center; padding-left: 14px; border-top: 1px solid var(--rule-2) }
-.lanes-h .h-ruler { height: 24px; border-top: 0 }
-.h-pictures, .l-pictures { height: 58px } .h-steps, .l-steps { height: 40px } .h-comments, .l-comments { height: 46px }
-.h-sounds, .l-sounds { height: 34px } .h-effects, .l-effects { height: 34px } .h-cards, .l-cards { height: 32px }
-.lanes-h > div { box-sizing: border-box } .lane { box-sizing: border-box }
-.score-scroll { overflow-x: auto; overflow-y: hidden; min-width: 0 }
-.score-track { position: relative }
-.ruler { position: relative; height: 24px }
-.tick { position: absolute; bottom: 0; height: 6px; border-left: 1px solid var(--rule); font: 10px var(--mono); color: var(--ink-3); padding-left: 3px; line-height: 1; white-space: nowrap }
-.tick.big { height: 14px }
-.lane { position: relative; border-top: 1px solid var(--rule-2) }
-.lane > button { position: absolute; border: 0; background: none; padding: 0; color: var(--ink); display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; border-radius: 4px }
-.lane > button:hover { background: var(--glass) }
-.lane-empty { position: absolute; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--ink-3); white-space: nowrap }
-.pic { top: 9px; width: 64px; height: 38px; box-shadow: 0 0 0 1px var(--rule); background: #15171c !important; justify-content: center }
-.pic img { width: 100%; height: 100%; object-fit: cover; display: block }
-.pic.bad { box-shadow: 0 0 0 2px var(--fail) }
-.pic .nopic { font: 11px var(--mono); color: #8a8f99 }
-.stepm { top: 0; bottom: 0; height: 40px; padding: 0 0 0 5px !important; border-left: 1px solid var(--rule) !important; border-radius: 0 !important; font-size: 11.5px; white-space: nowrap }
-.stepm b { font: 600 12px var(--mono) }
-.stepm span { overflow: hidden; text-overflow: ellipsis; color: var(--ink-2) }
-.stepm.now { border-left: 2px solid var(--now) !important; background: var(--now-soft) !important }
-.stepm.now b { color: var(--now) }
-.stepm.bad { background: var(--fail-soft) !important } .stepm.bad b { color: var(--fail) }
-.stepm.fold { background: var(--glass) !important; justify-content: center; border-right: 1px solid var(--rule) !important }
-.comm { top: 8px; height: 30px; padding: 0 7px !important; border: 1px dashed var(--ink-3) !important; font-size: 12px; color: var(--ink-2) !important }
-.comm.voiced { border: 0 !important; border-left: 3px solid var(--ink) !important; background: var(--glass) !important; color: var(--ink) !important }
-.comm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.snd { top: 5px; height: 24px; padding-right: 4px !important; font: 10.5px var(--mono); color: var(--ink-2) !important }
-.snd svg { width: 12px; height: 16px; flex: none; fill: var(--ink); stroke: var(--ink); stroke-width: 1.3 }
-.fx { top: 7px; height: 20px; font-size: 11.5px; font-style: italic; color: var(--ink-2) !important; align-items: center }
-.fx i { position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px solid var(--ink-2) }
-.fx span { position: relative; background: var(--sheet); padding: 0 4px; margin-left: 6px; white-space: nowrap }
-.crd { top: 5px; height: 22px; font-size: 11.5px; color: var(--ink-2) !important }
-.crd b { width: 18px; height: 18px; display: grid; place-items: center; border: 1.4px solid var(--ink); font-size: 11px; color: var(--ink) }
-.playhead { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px solid var(--now); pointer-events: none; z-index: 3 }
-.playhead span { position: absolute; top: 2px; left: -24px; width: 48px; text-align: center; font: 10px/15px var(--mono); background: var(--now); color: var(--on-you); border-radius: 3px }
-.tip { position: fixed; z-index: 60; transform: translate(-50%, calc(-100% - 8px)); pointer-events: none; max-width: 320px; background: var(--ink); color: var(--paper); border-radius: 8px; padding: 7px 10px; font-size: 12px; line-height: 1.45 }
-.score-keys { margin: 0; padding: 8px 14px 10px; border-top: 1px solid var(--rule-2) }
-.score-keys kbd { font: 11px var(--mono); border: 1px solid var(--rule); border-radius: 4px; padding: 0 4px }
-@media (max-width: 640px) { .score-body { grid-template-columns: 74px minmax(0, 1fr) } .lanes-h > div { padding-left: 8px; font-size: 11px } }
-
-/* The Reel screen (GH-140) */
-.frame.player video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; background: #000; cursor: pointer }
-.frame.player video::cue { font: 500 max(14px, 2.2cqw)/1.35 var(--ui); background: #000c; color: #fff }
-.frame.player .frame-bar { justify-content: flex-start }
-.transport { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; width: min(100%, calc(62vh * 16 / 9)); justify-self: center }
-.play { width: 42px; height: 42px; border-radius: 50%; background: var(--ink); color: var(--paper); border: 0; display: grid; place-items: center; flex: none }
-.play svg { width: 16px; height: 16px; fill: currentColor }
-.track { position: relative; height: 26px; flex: 1 1 240px; cursor: pointer; touch-action: none; border-radius: 4px }
-.track .rail2 { position: absolute; left: 0; right: 0; top: 11px; height: 4px; border-radius: 2px; background: var(--rule) }
-.track .fill { position: absolute; left: 0; top: 11px; height: 4px; border-radius: 2px; background: var(--now) }
-.track .knob { position: absolute; top: 6px; width: 14px; height: 14px; border-radius: 50%; background: var(--now); transform: translateX(-50%); box-shadow: 0 0 0 3px var(--sheet) }
-.track .tk { position: absolute; top: 8px; width: 1px; height: 10px; background: var(--ink-3) }
-.track .hov { position: absolute; bottom: 28px; transform: translateX(-50%); font: 11px var(--mono); background: var(--ink); color: var(--paper); padding: 2px 7px; border-radius: 4px; white-space: nowrap; pointer-events: none }
-.btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink) }
-.transcript { display: grid; gap: 2px; max-height: 300px; overflow: auto; margin: 0 -6px; position: relative }
-.transcript button { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; text-align: left; border: 0; background: none; padding: 7px 6px; border-radius: 7px; font-size: 14px; line-height: 1.45; color: var(--ink-2) }
-.transcript button span:first-child { font: 11px var(--mono); color: var(--ink-3); padding-top: 3px }
-.transcript button.on { color: var(--ink); background: var(--now-soft) } .transcript button.on span:first-child { color: var(--now) }
-.transcript button:hover { background: var(--glass) }
-.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px } .facts div { display: grid; gap: 2px }
-.facts b { font: 500 15px var(--mono) } .facts span { font-size: 11px; color: var(--ink-3) }
-.level { display: grid; gap: 6px } .level-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: baseline }
-.level-head .mono { font-size: 11px }
-.loud { display: flex; align-items: flex-end; gap: 1px; height: 40px; cursor: pointer }
-.loud i { flex: 1; background: var(--ink-2); border-radius: 1px; opacity: .6; min-width: 1px }
-.loud i.on { background: var(--now); opacity: 1 }
-.files { display: grid; gap: 6px; font: 12px var(--mono) } .files div { display: flex; justify-content: space-between; gap: 10px; color: var(--ink-2) }
-.files a { color: var(--ink); text-decoration: none; overflow-wrap: anywhere } .files a:hover { text-decoration: underline }
-.score-scroll.seeks { cursor: crosshair }
-
-/* Reels (GH-154) */
-.group { display: grid; gap: 12px } .group h2 { margin: 0; font: 600 15px var(--ui) } .group .hd { align-items: center }
-.reel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px }
-.reelcard { overflow: hidden; display: grid }
-.reelcard.picked { border-color: var(--now); box-shadow: 0 0 0 1px var(--now) }
-.reelcard .still { position: relative; aspect-ratio: 16 / 9; background: var(--rule-2); display: grid; place-items: center; border-bottom: 1px solid var(--rule) }
-.reelcard video { width: 100%; height: 100%; object-fit: cover; display: block }
-.reelcard .len { position: absolute; right: 8px; bottom: 8px; background: rgba(0, 0, 0, .7); color: #fff; padding: 1px 6px; border-radius: 5px; font-size: 11.5px }
-.reelcard .tick { position: absolute; left: 6px; top: 6px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: rgba(0, 0, 0, .45); cursor: pointer }
-.reelcard .tick input { width: 16px; height: 16px; margin: 0; accent-color: var(--you); cursor: pointer }
-.reelcard .body { padding: 12px 14px 14px; display: grid; gap: 8px; min-width: 0 }
-.reelcard .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0 }
-.reelcard h3 { margin: 0; font: 500 14px var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.st.changed { color: var(--now) } .st.changed::before { background: var(--now) }
-.st.clip { display: block; max-width: none }
-.norel { padding: 4px 16px } .norel .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rule-2) }
-.norel .row:last-child { border-bottom: 0 }
-
-/* A reel's page (GH-155) */
-.pagetabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); overflow-x: auto; scrollbar-width: none }
-.pagetabs button { border: 0; background: none; padding: 10px 12px 9px; color: var(--ink-3); border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 13.5px; white-space: nowrap; cursor: pointer; min-height: 40px }
-.pagetabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--now) }
-.tabpanel { display: grid; gap: 20px; min-width: 0 }
-details.fold { border: 1px solid var(--rule); border-radius: 14px; background: var(--sheet) }
-details.fold > summary { padding: 12px 16px; cursor: pointer; font-weight: 500; display: flex; gap: 10px; align-items: baseline; list-style-position: inside }
-details.fold[open] > summary { border-bottom: 1px solid var(--rule-2) }
-details.fold > :not(summary) { margin: 12px }
-.filelist { padding: 0 0 6px } .filelist .row { display: flex; gap: 12px; align-items: center; padding: 9px 14px; border-bottom: 1px solid var(--rule-2); flex-wrap: wrap }
-.filelist .row:last-child { border-bottom: 0 } .filelist .sp { flex: 1 }
-.checkline { padding: 10px 14px; border-bottom: 1px solid var(--rule-2) }
-.reelcard h3 a, .norel a, .filelist a { color: inherit; text-decoration: none } .reelcard h3 a:hover, .norel a:hover, .filelist a:hover { text-decoration: underline }
-
-/* Runs (GH-157) */
-.now .hd h2 a { color: inherit; text-decoration: none }
-.now { padding: 14px 16px; display: grid; gap: 14px }
-.now .under { max-width: 860px }
-.waitlist { padding: 12px 0 4px } .waitlist .label { padding: 0 16px }
-.waitlist .row { display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--rule-2); color: var(--ink); text-decoration: none; flex-wrap: wrap }
-.waitlist .row:hover { background: var(--glass) } .waitlist .sp { flex: 1 }
-details.fold .today { min-width: 0 } .spent { max-width: 560px }
-
-/* Home (GH-156) */
-.rail a { position: relative } .rail .count { position: absolute; top: 2px; right: 8px; font: 600 10.5px var(--mono); background: var(--you); color: var(--on-you); border-radius: 999px; padding: 1px 7px }
-.needs { padding: 14px 0 8px } .needs h2 { margin: 0 16px 6px }
-.need { display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--rule-2); flex-wrap: wrap }
-.need .st { min-width: 74px } .need .what { flex: 1; min-width: 0; display: grid; gap: 2px }
-.need .what a { color: inherit; font: 500 14px var(--mono) } .need .pair { display: flex; gap: 6px; align-items: center; flex-wrap: wrap }
-.needs .more { margin: 8px 16px 2px }
-.happened { padding: 14px 0 6px } .happened .hd { padding: 0 16px 6px }
-.happened .row { display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--rule-2); color: var(--ink); text-decoration: none; flex-wrap: wrap }
-.happened .row:hover { background: var(--glass) } .happened .sp { flex: 1 }
-.happened .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--you) }
-.doing { display: grid; gap: 14px } .doing .facts { display: flex; gap: 8px 22px; flex-wrap: wrap; color: var(--ink-2) }
-.doing .facts b { color: var(--ink) }
-.days { display: flex; gap: 4px; align-items: flex-end; height: 64px; max-width: 560px }
-.days i { flex: 1; background: var(--ink-2); border-radius: 2px 2px 0 0; min-height: 2px }
-
-/* A run that failed or stopped (GH-158) */
-.wrong { padding: 16px; display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap }
-.wrong.bad { border-color: var(--fail) }
-.wrong .said { flex: 1 1 320px; display: grid; gap: 6px; min-width: 0 } .wrong .said p { margin: 0 }
-.wrong h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere }
-.wrong .shot { flex: 0 1 420px; max-width: 100%; border: 1px solid var(--rule); border-radius: 8px; display: block }
-
-/* What the app showed as a step failed (GH-170) */
-.showed .page { position: relative; max-width: 720px; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; margin: 8px 0 12px }
-.showed .page img { display: block; width: 100% }
-.showed .page svg { position: absolute; inset: 0; width: 100%; height: 100% }
-.showed .page rect { fill: none; stroke: var(--now); stroke-width: 2; vector-effect: non-scaling-stroke }
-.showed dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0 }
-.showed dt { color: var(--ink-3) } .showed dd { margin: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 6px }
-.showed .name { padding: 1px 6px; border: 1px solid var(--rule); border-radius: 4px }
-
-/* A fix to try (GH-171) */
-.fix .diff { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; overflow-x: auto; display: grid; gap: 2px }
-.fix .diff { font: 12.5px var(--mono) } .fix .del { color: var(--fail) } .fix .ins { color: var(--run-ink) }
-.fix .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
-.checks { padding: 14px 16px } .checks h2 { margin: 0 0 6px } .checks p { margin: 4px 0 }
-.versions { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 16px; align-items: start }
-@media (max-width: 760px) { .versions { grid-template-columns: 1fr } }
-.vlist { padding: 4px 0 } .vlist .row { width: 100%; background: none; border: 0; color: inherit; font: inherit; text-align: left; gap: 4px 10px; flex-wrap: wrap; min-height: 44px; padding: 8px 14px; cursor: pointer } .vlist .meta { flex-basis: 100% }
-.vlist .row.on { background: var(--raised) } .vlist .row:disabled { cursor: default; opacity: .6 }
-.vcompare { padding: 14px 16px } .vcompare h2 { margin: 0 0 10px }
-.vcompare .diff { font: 12.5px var(--mono); white-space: pre-wrap; margin: 0 0 8px } .vcompare .ins { color: var(--run-ink) } .vcompare .del { color: var(--fail) }
-.side-by-side { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px } .side-by-side figure { margin: 0 } .side-by-side video { width: 100%; border-radius: 8px; background: #000 }
-@media (max-width: 760px) { .side-by-side { grid-template-columns: 1fr } }
-.notes { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 16px; align-items: start }
-@media (max-width: 900px) { .notes { grid-template-columns: 1fr } }
-.notes-player { padding: 12px } .notes-player video { width: 100%; border-radius: 8px; background: #000; display: block }
-.note-rail { position: relative; height: 18px; margin: 10px 6px; border-top: 2px solid var(--rule) }
-.note-rail .head { position: absolute; top: -6px; width: 2px; height: 12px; padding: 0; background: var(--now); margin-left: -1px }
-.note-rail .mark { position: absolute; top: -7px; width: 12px; height: 12px; margin-left: -6px; padding: 0; border: 0; border-radius: 2px; background: var(--fail); transform: rotate(45deg); cursor: pointer }
-.add-note { display: grid; gap: 8px } .add-note textarea { resize: vertical; font: inherit }
-.notes-list { padding: 14px 16px } .notes-list .hd { display: flex; align-items: center; gap: 8px } .notes-list h2 { margin: 0 }
-.note { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--rule) } .note .what { display: grid; gap: 2px; flex: 1; min-width: 0 }
-.note.done .what { opacity: .65 } .notes-list summary { cursor: pointer; padding: 8px 0 }
-.share { padding: 4px 16px; max-width: 860px }
-.share-row { display: flex; gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid var(--rule); flex-wrap: wrap } .share-row:first-child { border-top: 0 }
-.share-row .what { display: grid; gap: 2px; flex: 1; min-width: 0 } .share-row .mono { overflow-wrap: anywhere }
-.share-row .older { color: var(--fail) }
-
-/* Settings (GH-209) */
-.card.settings { padding: 16px 18px; display: grid; gap: 12px }
-.card.settings p { margin: 0 }
-.card.settings .value { white-space: normal; word-break: break-all; max-width: 48ch }
-.card.settings .lvl-default { color: var(--ink-3) } .card.settings .lvl-local { color: var(--ink) }
-.card.settings .do { text-align: right } .card.settings .do .btn + .btn { margin-left: 6px }
-.card.settings .line { display: flex; gap: 8px; flex-wrap: wrap } .card.settings .line .grow { flex: 1 1 220px }
-
-/* A held run's bar (GH-221): where it waits, who holds it, Step and Release. */
-.held-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 20px 12px; padding: 10px 14px;
-  border: 1px solid var(--you); border-radius: 10px; background: var(--now-soft) }
-.held-bar .what { flex: 1; min-width: 240px; font-size: 14px }
-.held-bar .answer { min-width: 200px; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 8px; font: inherit; background: var(--sheet); color: var(--ink) }
-/* A held run the tab holds takes the person's pointer and keys (GH-223). */
-.frame.live.yours { cursor: default; outline: 2px solid var(--you); outline-offset: -2px; touch-action: none }
-.frame.live.yours:focus-visible { outline-width: 3px }
-
-.share-row.chapters pre { margin: 6px 0 0; white-space: pre-wrap; color: var(--ink) }
-.share-row.poster video { width: 100%; max-width: 480px; margin-top: 8px; border-radius: 6px; background: #000 }
+/* The score (GH-139): one line per kind of word on the recording's clock, drawn at absolute places. */
+@layer components {
+  .score-lanes-h > div { display: flex; align-items: center; padding-left: 14px; border-top: 1px solid var(--rule-2); }
+  .score-lanes-h > div:first-child { border-top: 0; }
+  .h-ruler { height: 24px } .h-pictures, .l-pictures { height: 58px } .h-steps, .l-steps { height: 40px } .h-comments, .l-comments { height: 46px }
+  .h-sounds, .l-sounds { height: 34px } .h-effects, .l-effects { height: 34px } .h-cards, .l-cards { height: 34px }
+  .score-ruler { position: relative; height: 24px; }
+  .score-tick { position: absolute; bottom: 0; height: 6px; border-left: 1px solid var(--rule); font: 10px var(--mono); color: var(--ink-3);
+    padding-left: 3px; line-height: 1; white-space: nowrap; }
+  .score-tick.big { height: 14px; }
+  .lane { position: relative; border-top: 1px solid var(--rule-2); }
+  .lane > button { position: absolute; border: 0; background: none; padding: 0; color: var(--ink); display: flex; align-items: center; gap: 5px;
+    min-width: 0; overflow: hidden; border-radius: 4px; cursor: pointer; }
+  .lane > button:hover { background: var(--glass); }
+  .lane-empty { position: absolute; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+  .pic { top: 9px; width: 64px; height: 38px; box-shadow: 0 0 0 1px var(--rule); background: #0d0e11 !important; justify-content: center; }
+  .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pic.bad { box-shadow: 0 0 0 2px var(--fail); }
+  .pic .nopic { font: 11px var(--mono); color: #8a8f99; }
+  .stepm { top: 0; bottom: 0; height: 40px; padding: 0 0 0 5px !important; border-left: 1px solid var(--rule) !important; border-radius: 0 !important;
+    font-size: 11.5px; white-space: nowrap; }
+  .stepm b { font: 600 12px var(--mono); }
+  .stepm span { overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+  .stepm.now { border-left: 2px solid var(--now) !important; background: var(--now-soft) !important; } .stepm.now b { color: var(--now); }
+  .stepm.bad { background: var(--fail-soft) !important; } .stepm.bad b { color: var(--fail); }
+  .stepm.fold { background: var(--glass) !important; justify-content: center; border-right: 1px solid var(--rule) !important; }
+  .comm { top: 8px; height: 30px; padding: 0 7px !important; border: 1px dashed var(--ink-3) !important; font-size: 12px; color: var(--ink-2) !important; }
+  .comm.voiced { border: 1px solid var(--rule) !important; background: var(--glass) !important; color: var(--ink) !important; }
+  .comm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .snd { top: 5px; height: 24px; padding-right: 4px !important; font: 10.5px var(--mono); color: var(--ink-2) !important; }
+  .snd svg { width: 12px; height: 16px; flex: none; fill: var(--ink); stroke: var(--ink); stroke-width: 1.3; }
+  .fx { top: 7px; height: 20px; font-size: 11.5px; font-style: italic; color: var(--ink-2) !important; }
+  .fx i { position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px solid var(--ink-2); }
+  .fx span { position: relative; background: var(--card); padding: 0 4px; margin-left: 6px; white-space: nowrap; }
+  .crd { top: 5px; height: 22px; font-size: 11.5px; color: var(--ink-2) !important; }
+  .crd span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crd b { flex: none; }
+  .crd b { width: 18px; height: 18px; display: grid; place-items: center; border: 1.4px solid var(--ink); font-size: 11px; color: var(--ink); }
+  .playhead { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px solid var(--now); pointer-events: none; z-index: 3; }
+  .playhead span { position: absolute; top: 2px; left: -24px; width: 48px; text-align: center; font: 10px/15px var(--mono); background: var(--you);
+    color: var(--on-you); border-radius: 3px; }
+}

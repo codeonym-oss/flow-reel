@@ -1,6 +1,6 @@
 // The project the top bar's switcher has chosen (GH-153 decision 001): a workspace's id, or "" for all projects, kept in
 // this browser. Every component that reads it is told when it changes.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 
 const KEY = "flow-reel-studio-project";
 const CHANGED = "flow-reel-project";

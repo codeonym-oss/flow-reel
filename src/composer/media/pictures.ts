@@ -53,10 +53,12 @@ export interface Pictures { stop(): void }
 /** Grabs the virtual screen until stopped; `ended` is called when ffmpeg exits by itself, as when there's no screen yet.
  * `held`: the run is held, and the person uses the screen. */
 export function startPictures(picture: (jpeg: Buffer) => void, ended: () => void, held = false): Pictures {
-  // One thread and the cheapest smooth scaler: about a sixth of a core, where ffmpeg's defaults take half of one.
+  // One thread and the cheapest smooth scaler: about a sixth of a core, where ffmpeg's defaults take half of one. Held,
+  // the recording waits and the person reads the screen, so it comes whole and sharp.
   const ffmpeg = spawn("nice", ["-n", "19", "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostats", "-threads", "1",
     "-f", "x11grab", "-draw_mouse", held ? "1" : "0", "-framerate", String(held ? HELD_PICTURES_PER_SECOND : PICTURES_PER_SECOND), "-i", DISPLAY, "-filter_threads", "1",
-    "-vf", `scale=${PICTURE_WIDTH}:-2:flags=fast_bilinear`, "-threads", "1", "-c:v", "mjpeg", "-q:v", "7", "-f", "image2pipe", "-"], { stdio: ["ignore", "pipe", "ignore"] });
+    ...(held ? [] : ["-vf", `scale=${PICTURE_WIDTH}:-2:flags=fast_bilinear`]), "-threads", "1", "-c:v", "mjpeg", "-q:v", held ? "3" : "7",
+    "-f", "image2pipe", "-"], { stdio: ["ignore", "pipe", "ignore"] });
   let stopped = false;
   ffmpeg.stdout.on("data", jpegCutter(picture));
   ffmpeg.on("error", () => {}).on("exit", () => { if (!stopped) ended(); });
