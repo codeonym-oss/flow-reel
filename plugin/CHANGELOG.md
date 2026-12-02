@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.9.0](https://github.com/codeonym-oss/flow-reel/compare/flow-reel-plugin-v0.8.0...flow-reel-plugin-v0.9.0) (2026-12-02)
+
+
+### Features
+
+* teach workspaces and runs in the plugin ([#121](https://github.com/codeonym-oss/flow-reel/issues/121)) ([#131](https://github.com/codeonym-oss/flow-reel/issues/131)) ([7d1c721](https://github.com/codeonym-oss/flow-reel/commit/7d1c721c77e0ccfd2a42dd77b798de7ebd37260f))
+* the flow-reel studio, workspaces and runs, interrupts, and the new cards ([b977363](https://github.com/codeonym-oss/flow-reel/commit/b9773638c7b4aed471229680225d1b01d8afd2de))
+* the plugin asks for a voice when none is set, and names one composer image and the voice server ([#203](https://github.com/codeonym-oss/flow-reel/issues/203)) ([#204](https://github.com/codeonym-oss/flow-reel/issues/204)) ([5813f2a](https://github.com/codeonym-oss/flow-reel/commit/5813f2a6758130371363236d2dcb16c9e6d923fd))
+* the plugin knows the studio and every command ([#315](https://github.com/codeonym-oss/flow-reel/issues/315)) ([500fdd8](https://github.com/codeonym-oss/flow-reel/commit/500fdd8257ae24577d516ff2b7f2cf21412370f0))
+* the plugin teaches interrupt and redact, and the clock that runs ([#226](https://github.com/codeonym-oss/flow-reel/issues/226)) ([#234](https://github.com/codeonym-oss/flow-reel/issues/234)) ([5757cac](https://github.com/codeonym-oss/flow-reel/commit/5757cac38f80c5ee8a917b50dd48c6fa68229bbc))
+* the plugin teaches that a press shows its keys ([#286](https://github.com/codeonym-oss/flow-reel/issues/286)) ([#287](https://github.com/codeonym-oss/flow-reel/issues/287)) ([76c9225](https://github.com/codeonym-oss/flow-reel/commit/76c92257b3a3052cc38cbd0ef074ebe416d88c06))
+* the plugin teaches the code, diagram, chart and terminal cards ([#250](https://github.com/codeonym-oss/flow-reel/issues/250)) ([#256](https://github.com/codeonym-oss/flow-reel/issues/256)) ([a3d0c87](https://github.com/codeonym-oss/flow-reel/commit/a3d0c872797c84704498f09c4a67c212e4afafd0))
+* the plugin teaches the formula card and a script's music ([#270](https://github.com/codeonym-oss/flow-reel/issues/270)) ([#271](https://github.com/codeonym-oss/flow-reel/issues/271)) ([af13bc2](https://github.com/codeonym-oss/flow-reel/commit/af13bc2fa90032006e7c65eaadcb91c70e4fb7c9))
+* the plugin teaches the quote and steps cards, focus.json and the exports ([#301](https://github.com/codeonym-oss/flow-reel/issues/301)) ([#307](https://github.com/codeonym-oss/flow-reel/issues/307)) ([4fb5954](https://github.com/codeonym-oss/flow-reel/commit/4fb59548265faa72d1921bb60ba07abdd90ded81))
+* the plugin teaches the table card ([#280](https://github.com/codeonym-oss/flow-reel/issues/280)) ([#281](https://github.com/codeonym-oss/flow-reel/issues/281)) ([c49ab9f](https://github.com/codeonym-oss/flow-reel/commit/c49ab9f44a0ecf9fe8f80107f5e1b71a9e565567))
+* the plugin's preflight checks that a voice's key is saved, for its server ([#210](https://github.com/codeonym-oss/flow-reel/issues/210)) ([#214](https://github.com/codeonym-oss/flow-reel/issues/214)) ([f0f81e1](https://github.com/codeonym-oss/flow-reel/commit/f0f81e19af8e88200e22aef0fd0e495eb16aea64))
+
+
+### Bug Fixes
+
+* the plugin says a cover follows text changes, and which covers make a clock flicker ([#225](https://github.com/codeonym-oss/flow-reel/issues/225)) ([#243](https://github.com/codeonym-oss/flow-reel/issues/243)) ([2a8a105](https://github.com/codeonym-oss/flow-reel/commit/2a8a10559c39e8c3f9a355882bcc296326798b18))
+* the plugin's preflight finds interrupts in a script's code, not in its comments or strings ([#226](https://github.com/codeonym-oss/flow-reel/issues/226)) ([#238](https://github.com/codeonym-oss/flow-reel/issues/238)) ([dab2876](https://github.com/codeonym-oss/flow-reel/commit/dab28764e1dbef07467b2c1b0d98b8efe743255c))
+
 ## [0.8.0](https://github.com/codeonym-oss/flow-reel/compare/flow-reel-plugin-v0.7.0...flow-reel-plugin-v0.8.0) (2026-11-24)
 
 
