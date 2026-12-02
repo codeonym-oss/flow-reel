@@ -134,7 +134,8 @@ adds later is covered from its first frame: while a script has covers, what the 
 element already there whose text changes so that the locator matches it now is covered from its first frame too: while
 a cover finds its elements by text or name (`getByText`, `getByRole` with a name, `getByLabel`, `hasText`), what
 changes its text shows about a frame late, so a clock or a counter can flicker. Covers found by `getByTestId`, a role
-without a name or CSS leave what changes alone.
+without a name or CSS leave what changes alone. Inside an editable element, such as a code editor, only the text waits
+that frame, and the editor's own page is left as it is, so typing there comes out as typed.
 
 **Redact at the top of the script.** What the script does before its first action is done before the reel starts, so
 those elements are covered from the reel's first frame.

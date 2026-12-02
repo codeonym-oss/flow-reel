@@ -52,15 +52,32 @@ function watchDocument([attribute, binding, hidden, byText, naming]: [string, st
   const sheet = document.createElement("style");
   // A block is black over the element and all inside it; a blur leaves its shape.
   const pending = `${attribute}-pending`;
+  // An editable element (a code editor) reads its own DOM back, and takes a change to it for an edit (GH-308): what waits
+  // inside one is hidden by a highlight, which changes nothing in the DOM, instead of an attribute.
+  const waiting = typeof Highlight === "function" && CSS.highlights ? new Highlight() : undefined;
+  if (waiting) CSS.highlights.set(pending, waiting);
   sheet.textContent = `[${attribute}="block"]{filter:brightness(0)!important;background:#000!important;caret-color:transparent!important}`
-    + `[${attribute}="blur"]{filter:blur(14px)!important}[${pending}]{visibility:hidden!important}`;
+    + `[${attribute}="blur"]{filter:blur(14px)!important}[${pending}]{visibility:hidden!important}`
+    + `::highlight(${pending}){color:transparent!important;text-shadow:none!important;text-decoration:none!important}`;
   const cloak = document.createElement("style");
   cloak.textContent = "html{visibility:hidden!important}";
   root.append(sheet, ...(hidden ? [cloak] : []));
   let asking = false;
   let again = false;
-  // Elements added since the last marking: hidden until the marking that follows them is done.
-  let added: Element[] = [];
+  // Elements added or changed since the last marking: hidden until the marking that follows them is done. Each entry
+  // shows its element again.
+  let added: (() => void)[] = [];
+  const hide = (element: Element) => {
+    if (waiting && element instanceof HTMLElement && element.isContentEditable) {
+      const range = new Range();
+      range.selectNodeContents(element);
+      waiting.add(range);
+      added.push(() => waiting.delete(range));
+    } else {
+      element.setAttribute(pending, "");
+      added.push(() => element.removeAttribute(pending));
+    }
+  };
   const ask = async () => {
     if (asking) { again = true; return; }
     asking = true;
@@ -68,7 +85,7 @@ function watchDocument([attribute, binding, hidden, byText, naming]: [string, st
     added = [];
     try { win[byText] = await (win[binding] as () => Promise<boolean>)(); } catch { /* the page is going away */ }
     cloak.remove();
-    for (const element of these) element.removeAttribute(pending);
+    for (const show of these) show();
     asking = false;
     if (again) { again = false; void ask(); }
   };
@@ -79,7 +96,7 @@ function watchDocument([attribute, binding, hidden, byText, naming]: [string, st
       if (change.attributeName === attribute || change.attributeName === pending) continue;
       changed = true;
       for (const node of change.addedNodes) {
-        if (node instanceof Element) { node.setAttribute(pending, ""); added.push(node); }
+        if (node instanceof Element) hide(node);
       }
       // An element whose text or name changed, while a cover matches by text, is hidden until marked too.
       if (!win[byText]) continue;
@@ -87,7 +104,7 @@ function watchDocument([attribute, binding, hidden, byText, naming]: [string, st
         || change.type === "childList" && [...change.addedNodes, ...change.removedNodes].some((node) => node.nodeType === Node.TEXT_NODE)
         || change.type === "attributes" && naming.includes(change.attributeName!);
       const element = change.target instanceof Element ? change.target : change.target.parentElement;
-      if (textChanged && element && !element.closest(`[${attribute}],[${pending}]`)) { element.setAttribute(pending, ""); added.push(element); }
+      if (textChanged && element && !element.closest(`[${attribute}],[${pending}]`)) hide(element);
     }
     if (changed) void ask();
   }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });

@@ -48,6 +48,13 @@ const PRIVATE = `<!doctype html><html><body style="font:28px sans-serif;margin:3
 const iban = document.getElementById('iban'); iban.textContent = 'IBAN DE89 3704'; iban.style.background = '#f0f'; }, 300)">Show</button></p>
 <p><label>Code <input></label></p></body></html>`;
 
+/** An editor, as CodeMirror is one: it counts every change to its own DOM that it didn't make (GH-308). */
+const EDITOR = `<!doctype html><html><body style="font:24px monospace;margin:30px">
+<p>IBAN DE89 3704</p><div contenteditable="true" aria-label="Editor" style="min-height:200px;border:1px solid #888"></div>
+<script>window.touched = [];
+new MutationObserver((changes) => { for (const c of changes) if (c.type === "attributes") window.touched.push(c.attributeName); })
+  .observe(document.querySelector("[contenteditable]"), { subtree: true, attributes: true });</script></body></html>`;
+
 /** For each frame of a video, how many of its pixels at 96×54 are magenta, or `colour`; ffmpeg runs in the image. */
 function magenta(video: string, colour = (r: number, g: number, b: number) => r > 170 && g < 100 && b > 170): number[] {
   const raw = execFileSync("docker", ["run", "--rm", "-u", `${process.getuid!()}:${process.getgid!()}`, "-v", `${resolve(video, "..")}:/r:ro`,
@@ -78,6 +85,7 @@ beforeAll(async () => {
     }
     if (req.url === "/form") return void res.writeHead(200, { "content-type": "text/html" }).end(FORM);
     if (req.url === "/private") return void res.writeHead(200, { "content-type": "text/html" }).end(PRIVATE);
+    if (req.url === "/editor") return void res.writeHead(200, { "content-type": "text/html" }).end(EDITOR);
     if (req.url === "/") visits++;
     res.writeHead(200, { "content-type": "text/html" }).end(html);
   });
@@ -364,6 +372,23 @@ export default script({ url: "http://localhost:PORT/form", viewport: [960, 540] 
   const failed = await cli(fails, "check", join(fails.scripts, "demo.reel.ts"), "--unattended");
   expect(failed.status).toBe(1);
   expect(failed.stderr).toContain('interrupt("Log in") needs a person, and nobody answers an unattended run');
+}, 300_000);
+
+it("leaves an editor's own DOM alone while it covers by text, so typing there comes out as typed (GH-308)", async () => {
+  const project = workspace("redact-editor", `import { script } from "flow-reel";
+export default script({ url: "http://localhost:PORT/editor", viewport: [960, 540] }, async ({ page }) => {
+  await page.getByText(/IBAN/).redact();
+  const editor = page.locator("[contenteditable]");
+  await editor.click();
+  await editor.pressSequentially("def chatbot(state):\\nreturn state");
+  const touched = await page.evaluate(() => (window as unknown as { touched: string[] }).touched);
+  if (touched.length) throw new Error("the editor's DOM was changed: " + touched.join(", "));
+  const text = await editor.innerText();
+  if (text !== "def chatbot(state):\\nreturn state") throw new Error("typed " + JSON.stringify(text));
+});
+`);
+  const checked = await cli(project, "check", join(project.scripts, "demo.reel.ts"));
+  expect(checked.status, checked.stderr + logOf(project)).toBe(0);
 }, 300_000);
 
 it("covers what it redacts in every frame of the reel, in a frame and once it appears, and keeps what is typed there as a mask (GH-225)", async () => {
