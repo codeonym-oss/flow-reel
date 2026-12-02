@@ -356,6 +356,8 @@ A project is a **workspace** once it has a `flow-reel.json` at its root. `npx fl
 ```sh
 npx flow-reel init --title "Shop"                      # scripts in reels/, reels in reels/out/
 npx flow-reel init --title "Shop" --scripts demos      # scripts in demos/, reels in demos/out/
+npx flow-reel init --title "Shop" --description "The storefront" --slug shop --output videos   # reels in videos/
+npx flow-reel init --alias shop-2                     # this workspace's name on this computer, when its slug is taken
 ```
 
 - One per project, and committed with the scripts. Without a terminal to ask in, `init` needs `--title`.
@@ -376,14 +378,36 @@ npx flow-reel compare reels/out/a.reel reels/out/b.reel
 ```
 
 - `compose` flags: `--detach`, `--no-sound`, `--unattended`, `--out <dir>`, `--integration <name>`, `--voice <name>`,
-  `--speaker <name>`, `--language <name>`, `--model <id>`, `--api-key-env <variable>`, `--base-url <url>`,
-  `--save-config`. Nothing else: no duration, camera or export flags. Music is the script's `music` option.
+  `--speaker <name>`, `--language <name>`, `--model <id>`, `--base-url <url>`, `--save-config` (not with
+  `--detach`). Nothing else: no duration, camera or export flags. Music is the script's `music` option.
 - Every command takes `--json` and then prints JSON lines.
 - Exit codes: 0 done, 1 failed, 2 wrong arguments, 3 the run stopped, 4 it was cancelled.
 - `verify`: 0 when the reel matches its manifest, 1 naming each missing, extra or changed file, 2 when it isn't a
   reel. No Docker needed.
 - `compare`: 0 match, 1 different, 2 invalid. It compares steps, comments, the voice, audio hashes, step starts
   (±150 ms) and effects; not pixels, sounds or MP4 bytes.
+
+### More commands
+
+```sh
+npx flow-reel check reels/settings.reel.ts      # replays the steps in the app: no voice, no video; fails on a missing target
+npx flow-reel clean                             # removes finished runs' recordings and videos, after asking; --yes, --all
+npx flow-reel config list                       # every setting that applies here, and its level: local, global or default
+npx flow-reel config get voice.speaker
+npx flow-reel config set voice.speaker nova     # this workspace's flow-reel.json (--local, the default inside one); --global for every workspace
+npx flow-reel config unset voice.speaker
+npx flow-reel key set OPENAI_API_KEY --global   # typed hidden by the person, or --stdin; never an argument
+npx flow-reel key list                          # names, scopes and servers only, never a value
+npx flow-reel key remove OPENAI_API_KEY --global
+npx flow-reel notes settings                    # the reel's open notes from the studio, as one request
+npx flow-reel studio                            # the studio in the browser; --port, --no-open
+npx flow-reel voice start|stop|status           # the built-in local voice's server
+```
+
+- `check` takes `--detach`, `--unattended` and `--integration`. It is the quick test after an app change: a failed
+  check names the step whose target is gone and keeps a picture of the page. Then fix the script and compose.
+- Never run `key set` for the person: they type the key themselves (`! npx flow-reel key set <NAME>` in the session).
+- `clean` asks before it removes anything; don't pass `--yes` without the person's say-so.
 
 ## Runs
 

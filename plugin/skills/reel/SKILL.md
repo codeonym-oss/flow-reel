@@ -46,7 +46,8 @@ Read `<skill-dir>/../../references/language.md` (the only source for words, opti
 - Let polish handle buttons and forms; direct the camera only where the story needs it.
 - A wait longer than a few seconds goes inside `speedUp` (progress worth seeing) or `skip` (only the result
   matters), with a `timeout` that covers it.
-- What only a person can do is an `interrupt`; tell the person they will answer it in the studio while it composes.
+- What only a person can do is an `interrupt`; tell the person they will answer it in the studio while it composes
+  (`<skill-dir>/../../references/studio.md`).
 - Redact what the reel mustn't show at the top of the script, before its first action.
 - No word, option or flag that `language.md` doesn't list.
 
@@ -56,8 +57,9 @@ Read `<skill-dir>/../../references/language.md` (the only source for words, opti
 
 `npx flow-reel compose <script>`. With no voice set, the reel is silent, with captions: ask the person which voice
 they want first (`<skill-dir>/../../references/comments.md`, "The voice"). The local voice is slow on a CPU (about a
-minute a comment); say so before starting, or offer a cloud voice. For a long compose,
-add `--detach` and `npx flow-reel wait <script>`. If it fails, read `<skill-dir>/../../references/troubleshooting.md` and find the cause before composing again; the old
+minute a comment); say so before starting, or offer a cloud voice. Before a long compose, `npx flow-reel check <script>` replays the steps
+without voice or video and finds a broken locator fast. For a long compose, add `--detach` and
+`npx flow-reel wait <script>`, and tell the person they can watch it in the studio. If it fails, read `<skill-dir>/../../references/troubleshooting.md` and find the cause before composing again; the old
 reel stays as it was.
 
 ## 6. Screen
