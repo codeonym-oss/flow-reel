@@ -1,0 +1,30 @@
+WEBVTT
+
+1
+00:00:00.601 --> 00:00:10.000
+Sometimes the best way to explain a feature is the code behind it. The code card shows it, highlighted.
+
+2
+00:00:10.072 --> 00:00:14.533
+Point it at a file, choose the lines to show, and the lines to pick out.
+
+3
+00:00:14.609 --> 00:00:22.700
+Or write the code inline. It appears line by line, typed, or all at once.
+
+4
+00:00:22.779 --> 00:00:28.833
+Here is how a Beacon release rolls out: one region at a time, rolled back if its health check fails.
+
+5
+00:00:28.912 --> 00:00:32.033
+To try it, install the command line tool.
+
+6
+00:00:32.115 --> 00:00:34.867
+Then ship, from the app or the terminal.
+
+7
+00:00:34.964 --> 00:00:38.467
+Any language Shiki knows works, and it runs offline.
+

@@ -1,0 +1,38 @@
+WEBVTT
+
+1
+00:00:00.635 --> 00:00:10.333
+Every setting has a level: the workspace's flow reel dot json, your global configuration, or the default.
+
+2
+00:00:10.407 --> 00:00:15.833
+Config list shows what applies here, and where each value comes from. Get prints one.
+
+3
+00:00:15.907 --> 00:00:21.967
+Set and unset change the workspace's file, or with global, every workspace on this computer.
+
+4
+00:00:22.047 --> 00:00:29.067
+Keys live in your system keychain, never in a file. Key list shows their names only, and remove forgets one.
+
+5
+00:00:29.157 --> 00:00:37.133
+Compose takes flags for one run: another voice or speaker, no sound, another output folder. Save config keeps them.
+
+6
+00:00:37.225 --> 00:00:48.233
+And the housekeeping: init with an alias gives a workspace another name, clean frees old runs, notes prints a reel's open notes.
+
+7
+00:00:48.299 --> 00:00:53.633
+A settings page, like Beacon's: one place, each value with where it comes from.
+
+8
+00:00:53.719 --> 00:00:57.133
+And a secret is typed unseen, just like a key.
+
+9
+00:00:57.223 --> 00:01:02.333
+The studio's Settings page shows the same settings and keys, with a reset for each.
+

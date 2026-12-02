@@ -1,0 +1,22 @@
+WEBVTT
+
+1
+00:00:00.635 --> 00:00:09.700
+For command line tools, the terminal card plays a session: each command typed, then what it printed.
+
+2
+00:00:09.779 --> 00:00:18.833
+Give it lines, in order. A command is typed after the prompt. An output appears at once.
+
+3
+00:00:18.915 --> 00:00:23.367
+From the terminal, one command ships a release. Another checks on it.
+
+4
+00:00:23.453 --> 00:00:32.467
+The same release, from the app.
+
+5
+00:00:32.545 --> 00:00:37.000
+Change the prompt, the tab's name, or show the whole session at once.
+

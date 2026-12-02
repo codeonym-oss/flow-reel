@@ -97,6 +97,7 @@ speaks a whole script in seconds. The built-in local voice runs on your CPU and 
 getting-started/installation
 getting-started/quickstart
 demos
+features
 use-cases
 ```
 

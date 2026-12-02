@@ -1,0 +1,26 @@
+WEBVTT
+
+1
+00:00:00.635 --> 00:00:10.033
+When a feature rests on a formula, show the formula. The formula card draws TeX, offline.
+
+2
+00:00:10.106 --> 00:00:19.533
+Write the TeX inline, or keep it in a file. A blank line starts the next formula, up to six.
+
+3
+00:00:19.630 --> 00:00:25.100
+Beacon's alerts start from two numbers: the ninety-ninth percentile, and the error budget.
+
+4
+00:00:25.170 --> 00:00:28.367
+And uptime is the share of minutes the service answered.
+
+5
+00:00:28.444 --> 00:00:30.900
+Which is the number on Beacon's overview.
+
+6
+00:00:30.995 --> 00:00:35.767
+TeX that KaTeX can't read fails right where you wrote it, with its message.
+

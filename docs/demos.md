@@ -1,5 +1,7 @@
 # Demos
 
+Each feature also has its own reel of 30 to 60 seconds, with its script: [Every feature](features.md).
+
 ## Orbit: saved views
 
 ```{raw} html

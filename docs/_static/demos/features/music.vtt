@@ -1,0 +1,26 @@
+WEBVTT
+
+1
+00:00:00.602 --> 00:00:08.700
+A quiet track under a reel makes it feel finished. You are hearing one now.
+
+2
+00:00:08.772 --> 00:00:14.200
+Name an audio file in your scripts folder. Volume is optional, from zero to one.
+
+3
+00:00:14.274 --> 00:00:23.333
+It loops or is cut to the reel's length, fades in and out, and drops lower whenever the voice speaks.
+
+4
+00:00:23.417 --> 00:00:26.367
+Listen to it under this line.
+
+5
+00:00:26.437 --> 00:00:29.200
+And how it comes up a little between lines.
+
+6
+00:00:29.300 --> 00:00:34.733
+Bring a track you may use. flow-reel ships none, and the no-sound flag mutes it.
+
