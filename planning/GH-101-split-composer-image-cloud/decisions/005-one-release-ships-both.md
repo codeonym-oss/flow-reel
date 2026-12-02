@@ -1,5 +1,7 @@
 # 005: One release ships the runtime and the plugin
 
+**Superseded by GH-112 decision 004** (2026-11-29).
+
 **Date:** 2026-11-24 (while building; agreed: "yes to both")
 
 **Question:** does the plugin change wait for the runtime release?

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Checks what `flow-reel compose` needs, and changes nothing (GH-6 decision 009): Node, an engine whose daemon
-// answers, a runtime the plugin supports, the composer image, the voice and its key, the script, and the app's URL.
+// answers, a runtime the plugin supports, the workspace, the composer image, the voice and its key, the script and
+// whether it asks a person (GH-226), and the app's URL.
 // Exit 0: every check passes. 1: a check failed. 2: bad arguments.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -50,40 +51,154 @@ function installedVersion(from) {
   }
 }
 
-/** Each cloud voice's default key variable; `openai-compatible` has none. */
-const CLOUD_KEYS = { openai: "OPENAI_API_KEY", gemini: "GEMINI_API_KEY", openrouter: "OPENROUTER_API_KEY",
-  together: "TOGETHER_API_KEY", groq: "GROQ_API_KEY", elevenlabs: "ELEVENLABS_API_KEY", "openai-compatible": undefined };
+/** Each cloud voice's usual key, saved global, and its provider's server; `openai-compatible` has neither. */
+const CLOUD = {
+  openai: ["OPENAI_API_KEY", "https://api.openai.com"],
+  gemini: ["GEMINI_API_KEY", "https://generativelanguage.googleapis.com"],
+  openrouter: ["OPENROUTER_API_KEY", "https://openrouter.ai"],
+  together: ["TOGETHER_API_KEY", "https://api.together.ai"],
+  groq: ["GROQ_API_KEY", "https://api.groq.com"],
+  elevenlabs: ["ELEVENLABS_API_KEY", "https://api.elevenlabs.io"],
+  "openai-compatible": [],
+};
 
-/** The voice in the folder's flow-reel.json, and whether its key is set; never reads or prints the key's value. */
-function checkVoice(dir) {
-  let config;
-  try { config = JSON.parse(readFileSync(join(dir, "flow-reel.json"), "utf8")); }
-  catch (error) {
-    if (error.code === "ENOENT") return { status: "ok", detail: "no flow-reel.json: the local voice (CPU, about a minute per comment)" };
-    return { status: "fail", detail: `flow-reel.json can't be read: ${error.message}` };
-  }
-  const voice = config?.voice ?? {};
-  const adapter = voice.adapter ?? "qwen3-tts-0.6b";
-  if (!(adapter in CLOUD_KEYS)) return { status: "ok", detail: `${adapter}: a local voice (CPU, about a minute per comment)` };
-  if ("apiKey" in voice) {
-    return { status: "fail", detail: "flow-reel.json holds a key (voice.apiKey), which flow-reel refuses",
-      fix: "remove it, put the key in an environment variable, and name the variable in voice.apiKeyEnv" };
-  }
-  const variable = voice.apiKeyEnv ?? CLOUD_KEYS[adapter];
-  if (!variable) return { status: "ok", detail: `${adapter} at ${voice.baseUrl ?? "(no baseUrl)"}, with no key` };
-  return process.env[variable]
-    ? { status: "ok", detail: `${adapter}, key in ${variable}` }
-    : { status: "fail", detail: `${adapter} needs ${variable}, which isn't set here`,
-      fix: `the person sets it in the shell that composes (export ${variable}=...); never in flow-reel.json` };
+/** The keys `flow-reel key list --json` reports: names, scopes and servers, never a value; undefined when it can't run. */
+function savedKeys(workspaceDir) {
+  const installed = installedVersion(workspaceDir);
+  if (!installed) return undefined;
+  const cli = join(dirname(installed.where), "dist/cli.js");
+  const result = spawnSync(process.execPath, [cli, "key", "list", "--json"], { cwd: workspaceDir, encoding: "utf8", timeout: 15_000 });
+  try { return result.status === 0 ? JSON.parse(result.stdout) : undefined; } catch { return undefined; }
 }
 
-/** Whether the folder's flow-reel.json names a cloud voice; an unreadable file is reported by checkVoice. */
-function hasCloudVoice(dir) {
-  try { return JSON.parse(readFileSync(join(dir, "flow-reel.json"), "utf8"))?.voice?.adapter in CLOUD_KEYS; }
-  catch { return false; }
+/** The workspace's flow-reel.json: the nearest one upward, as flow-reel itself looks for it. */
+function findWorkspace(from) {
+  for (let dir = resolve(from); ; dir = dirname(dir)) {
+    const file = join(dir, "flow-reel.json");
+    if (existsSync(file)) {
+      try { return { file, config: JSON.parse(readFileSync(file, "utf8")) }; }
+      catch (error) { return { file, error: error.message }; }
+    }
+    if (dirname(dir) === dir) return undefined;
+  }
+}
+
+function checkWorkspace(found) {
+  if (!found) return { status: "fail", detail: "no flow-reel.json here or above: not a workspace", fix: "npx flow-reel init --title <title>, at the project's root" };
+  if (found.error) return { status: "fail", detail: `${found.file} can't be read: ${found.error}` };
+  if (found.config?.version === 1) {
+    return { status: "fail", detail: `${found.file} is from before flow-reel 0.8`,
+      fix: "npx flow-reel init, at the project's root, takes it over and prints the git mv lines for its scripts" };
+  }
+  return { status: "ok", detail: `${found.config?.workspace?.title} (${found.file}); scripts in ${found.config?.scripts}, reels in ${found.config?.output}` };
+}
+
+/** The workspace's voice, and whether its key is saved for its server; never reads or prints the key's value. */
+function checkVoice(config, readKeys) {
+  const voice = config?.voice ?? {};
+  const adapter = voice.adapter;
+  if (!adapter) {
+    return { status: "note", detail: "no voice is set: the reel will be silent, with captions",
+      fix: "ask the person which voice they want, and set voice.adapter in flow-reel.json (references/comments.md, \"The voice\")" };
+  }
+  if (!(adapter in CLOUD)) return { status: "ok", detail: `${adapter}: a local voice (CPU, about a minute per comment)` };
+  if ("apiKey" in voice) {
+    return { status: "fail", detail: "flow-reel.json holds a key (voice.apiKey), which flow-reel refuses",
+      fix: "remove it; the person saves the key with `npx flow-reel key set <NAME>` in their own terminal, and voice.key names it" };
+  }
+  const [usual, provider] = CLOUD[adapter];
+  const key = voice.key ?? (usual ? { name: usual, scope: "global" } : undefined);
+  if (!key) return { status: "ok", detail: `${adapter} at ${voice.baseUrl ?? "(no baseUrl)"}, with no key` };
+  const named = `${key.name} (${key.scope})`;
+  const keys = readKeys();
+  const set = `the person runs \`npx flow-reel key set ${key.name} --${key.scope}\` in their own terminal${key.scope === "local" ? ", in the workspace" : ""}; it asks for the key without showing it. Never ask for the key`;
+  if (!keys) return { status: "note", detail: `${adapter} sends ${named}; whether it is saved can't be checked without flow-reel installed here`, fix: set };
+  const saved = keys.find((k) => k.name === key.name && k.scope === key.scope && (key.scope === "global" || k.workspace === config.workspace?.id));
+  if (!saved) return { status: "fail", detail: `${adapter} needs ${named}, which isn't saved`, fix: set };
+  let server = provider;
+  try { if (voice.baseUrl) server = new URL(voice.baseUrl).origin; } catch { /* flow-reel itself says what is wrong */ }
+  if (server && server !== saved.server) {
+    return { status: "fail", detail: `${adapter} would send ${named} to ${server}, but it is saved for ${saved.server} only`,
+      fix: "ask the person whether to trust that server; they fix voice.baseUrl, or save a key for it with `flow-reel key set <NAME> --server <url>`" };
+  }
+  return { status: "ok", detail: `${adapter}, key ${named} saved for ${saved.server}` };
 }
 
 const probe = (cmd, args) => spawnSync(cmd, args, { encoding: "utf8", timeout: 15_000 });
+
+/** `source` with its comments and the text of its strings and regular expressions blanked, lines kept: what is left is
+ * code. A template's `${…}` stays code. */
+export function codeOf(source) {
+  let out = "";
+  const blank = (text) => text.replace(/[^\n]/g, " ");
+  // The closing quote of each template whose `${…}` is open, by brace depth.
+  const templates = [];
+  let depth = 0;
+  let i = 0;
+  const string = (quote) => {
+    let j = i + 1;
+    while (j < source.length && source[j] !== quote && source[j] !== "\n") j += source[j] === "\\" ? 2 : 1;
+    out += quote + blank(source.slice(i + 1, j)) + (source[j] === quote ? quote : "");
+    i = source[j] === quote ? j + 1 : j;
+  };
+  // Template text from i (just after "`" or "}"), up to its end or its next "${".
+  const template = () => {
+    let j = i;
+    while (j < source.length && source[j] !== "`" && !(source[j] === "$" && source[j + 1] === "{")) j += source[j] === "\\" ? 2 : 1;
+    out += blank(source.slice(i, j));
+    if (source[j] === "`") { out += "`"; i = j + 1; return; }
+    out += "${";
+    i = j + 2;
+    templates.push(depth);
+  };
+  while (i < source.length) {
+    const c = source[i];
+    const next = source[i + 1];
+    if (c === "/" && next === "/") {
+      const end = source.indexOf("\n", i);
+      const j = end === -1 ? source.length : end;
+      out += blank(source.slice(i, j));
+      i = j;
+    } else if (c === "/" && next === "*") {
+      const end = source.indexOf("*/", i + 2);
+      const j = end === -1 ? source.length : end + 2;
+      out += blank(source.slice(i, j));
+      i = j;
+    } else if (c === "/" && /(^|[(,=:[!&|?{};])\s*$/.test(out.slice(-40))) {
+      // A regular expression: where a value starts, a "/" can't be a division.
+      let j = i + 1;
+      let inClass = false;
+      while (j < source.length && source[j] !== "\n" && (inClass || source[j] !== "/")) {
+        if (source[j] === "\\") j++;
+        else if (source[j] === "[") inClass = true;
+        else if (source[j] === "]") inClass = false;
+        j++;
+      }
+      out += "/" + blank(source.slice(i + 1, j)) + (source[j] === "/" ? "/" : "");
+      i = source[j] === "/" ? j + 1 : j;
+    } else if (c === '"' || c === "'") string(c);
+    else if (c === "`") { out += "`"; i++; template(); }
+    else if (c === "{") { depth++; out += c; i++; }
+    else if (c === "}" && templates.at(-1) === depth) { templates.pop(); out += "}"; i++; template(); }
+    else { if (c === "}") depth--; out += c; i++; }
+  }
+  return out;
+}
+
+/** The script's `interrupt` calls that need a person: those without `autoResolve: true`. Read from its code, without
+ * comments or strings, up to each call's closing parenthesis. */
+export function askedInterrupts(text) {
+  const source = codeOf(text);
+  const asked = [];
+  for (const match of source.matchAll(/\binterrupt\s*\(/g)) {
+    let depth = 1;
+    let end = match.index + match[0].length;
+    while (end < source.length && depth) depth += { "(": 1, ")": -1 }[source[end++]] ?? 0;
+    const call = source.slice(match.index, end);
+    if (!/autoResolve\s*:\s*true/.test(call)) asked.push(source.slice(0, match.index).split("\n").length);
+  }
+  return asked;
+}
 
 async function checkUrl(url) {
   let parsed;
@@ -130,22 +245,32 @@ export async function preflight(args) {
     add("runtime", { status: "fail", detail: `flow-reel ${found.version} (${found.where}); this plugin supports ${range}`, fix: "npm install --save-dev flow-reel, or update the plugin" });
   } else add("runtime", { status: "ok", detail: `flow-reel ${found.version}, within ${range}` });
 
-  const dir = args.script ? dirname(args.script) : process.cwd();
+  const workspace = findWorkspace(args.script ? dirname(args.script) : process.cwd());
+  add("workspace", checkWorkspace(workspace));
   if (engine && found) {
-    // From 0.7.0, a cloud voice composes in a smaller image of its own.
-    const suffix = hasCloudVoice(dir) && satisfies(found.version, ">=0.7.0") ? "-cloud" : "";
-    const image = `ghcr.io/codeonym-oss/flow-reel:${found.version}${suffix}`;
-    add("image", probe(engine, ["image", "inspect", image]).status === 0
+    // One composer image composes with every voice; the local voice is its own server (runtime 0.8).
+    const present = (name, image, what) => add(name, probe(engine, ["image", "inspect", image]).status === 0
       ? { status: "ok", detail: `${image} is present` }
-      : { status: "note", detail: `${image} isn't present; the first compose pulls it (several GB), or builds it if it can't`, fix: `${engine} pull ${image}` });
+      : { status: "note", detail: `${image} isn't present; ${what}`, fix: `${engine} pull ${image}` });
+    present("image", `ghcr.io/codeonym-oss/flow-reel:${found.version}`, "the first compose pulls it (several GB), or builds it if it can't");
+    if (workspace?.config?.voice?.adapter === "qwen3-tts-0.6b") {
+      present("voice-image", `ghcr.io/codeonym-oss/flow-reel-voice:${found.version}`, "the first compose that speaks pulls it (about 4.4 GB)");
+    }
   }
 
-  add("voice", checkVoice(dir));
+  add("voice", checkVoice(workspace?.config, () => savedKeys(dirname(workspace.file))));
 
   if (args.script) {
-    add("script", existsSync(args.script)
-      ? { status: "ok", detail: `${args.script} exists` }
-      : { status: "fail", detail: `${args.script} doesn't exist` });
+    add("script", !existsSync(args.script)
+      ? { status: "fail", detail: `${args.script} doesn't exist` }
+      : !args.script.endsWith(".reel.ts")
+        ? { status: "fail", detail: `${args.script} isn't named <name>.reel.ts`, fix: "rename it" }
+        : { status: "ok", detail: `${args.script} exists` });
+    const asked = existsSync(args.script) ? askedInterrupts(readFileSync(args.script, "utf8")) : [];
+    if (asked.length) {
+      add("interrupt", { status: "note", detail: `an interrupt needs a person (line ${asked.join(", ")}): a compose waits for an answer in the studio, and an unattended one (--unattended, CI) fails there`,
+        fix: "tell the person; give it autoResolve and a default only if the reel may go on without them" });
+    }
   }
   if (args.url) add("url", await checkUrl(args.url));
   return checks;

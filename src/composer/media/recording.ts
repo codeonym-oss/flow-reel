@@ -1,7 +1,8 @@
 // ffmpeg captures the virtual display into the 1440p master (GH-2 decisions 001 and 005). The wall-clock time x11grab
 // stamps on its first frame is the origin every step and event is timed on.
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
+import { writeFileSync } from "node:fs";
 import { DISPLAY } from "./display.ts";
 
 export const FPS = 30;
@@ -81,4 +82,20 @@ export function firstFrameOfColour(file: string, rgb: [number, number, number], 
     if (px.every((v, i) => Math.abs(v - rgb[i % 3]) <= 40)) return (f * 1000) / FPS;
   }
   return undefined;
+}
+
+/** Joins captures recorded alike into one, by a stream copy: nothing is encoded again (GH-222 decision 001). */
+export function joinCaptures(parts: readonly string[], into: string, list: string): void {
+  writeFileSync(list, parts.map((part) => `file '${part.replaceAll("'", "'\\''")}'\n`).join(""));
+  const r = spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", into], { encoding: "utf8" });
+  if (r.status !== 0) throw new Error(`joining the capture's parts failed: ${r.error?.message ?? r.stderr}`);
+}
+
+/** The frame count an MP4's header records: ffmpeg writes one entry per frame, so nothing needs decoding. */
+export function videoFrames(file: string): number {
+  const result = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0",
+    "-show_entries", "stream=nb_frames", "-of", "csv=p=0", file], { encoding: "utf8" });
+  const frames = Number(result.trim());
+  if (!Number.isInteger(frames) || frames <= 0) throw new Error(`invalid frame count in ${file}`);
+  return frames;
 }

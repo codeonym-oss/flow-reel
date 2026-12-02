@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { afterAll, describe, expect, it } from "vitest";
+import { COMMANDS } from "../../src/cli/commands.ts";
 
 const root = resolve(import.meta.dirname, "../..");
 const plugin = join(root, "plugin");
@@ -110,7 +111,7 @@ describe("what the plugin teaches", () => {
       const roots = files(plugin).filter(f => f.endsWith(".ts"));
       for (const { file, text } of docs) {
         [...text.matchAll(/```ts\n([\s\S]*?)```/g)].forEach((m, i) => {
-          const path = join(dir, `${file.replace(/[/.]/g, "_")}_${i}.ts`);
+          const path = join(dir, `${file.replace(/[\\/.]/g, "_")}_${i}.ts`);
           writeFileSync(path, m[1]);
           roots.push(path);
         });
@@ -124,16 +125,23 @@ describe("what the plugin teaches", () => {
   }, 60_000);
 
   it("uses only the commands and flags the CLI has", () => {
-    const usage = readFileSync(join(root, "src/cli.ts"), "utf8").match(/const USAGE = ([\s\S]*?);\n/)![1];
-    const flags = new Set(usage.match(/--[a-z-]+/g));
     const wrong: string[] = [];
     for (const { file, text } of docs) {
-      for (const [line] of text.matchAll(/npx flow-reel (\S+)[^\n`]*/g)) {
-        if (!["compose", "verify", "compare"].includes(line.split(" ")[2])) wrong.push(`${file}: ${line}`);
+      for (const [line, command] of text.matchAll(/npx flow-reel ([a-z]+)[^\n`]*/g)) {
+        if (!Object.hasOwn(COMMANDS, command)) { wrong.push(`${file}: ${line}`); continue; }
+        const flags = new Set(COMMANDS[command].usage.match(/--[a-z-]+/g));
         for (const flag of line.match(/--[a-z-]+/g) ?? []) if (!flags.has(flag)) wrong.push(`${file}: ${flag}`);
       }
     }
     expect(wrong).toEqual([]);
+  });
+
+  it("teaches asking a person and redacting, in the language and the reel skill (GH-226)", () => {
+    for (const file of ["references/language.md", "skills/reel/SKILL.md"]) {
+      const { text } = docs.find(d => d.file.split(/[\\/]/).join("/") === file)!;
+      expect(text, file).toContain("`interrupt`");
+      expect(text, file).toContain("`redact`");
+    }
   });
 
   it("doesn't teach the 0.1 words", () => {
@@ -145,8 +153,10 @@ describe("what the plugin teaches", () => {
 describe("the supported runtime (decision 010)", () => {
   const range = supportedRange(readFileSync(join(plugin, "references/language.md"), "utf8"));
 
-  it("includes this package's version", () => {
-    expect(satisfies(json(join(root, "package.json")).version, range)).toBe(true);
+  it("includes this package's version, or its next minor while that is being built (GH-121 decision 001)", () => {
+    const { version } = json(join(root, "package.json"));
+    const [major, minor] = version.split(".").map(Number);
+    expect(satisfies(version, range) || satisfies(`${major}.${minor + 1}.0`, range)).toBe(true);
   });
 
   it("is read as a half-open range", () => {

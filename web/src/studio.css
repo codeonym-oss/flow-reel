@@ -1,0 +1,169 @@
+/* The studio's look (GH-109 decision 006): Tailwind v4 with shadcn/ui, on the brand's tokens. Ink and paper, fine
+   rules, one yellow for what needs a person and for "now". Dark is the default; <html data-theme> switches it. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root, :root[data-theme="dark"] {
+  /* The brand */
+  --paper: #0a0a0a; --sheet: #111111; --raised: #191919;
+  --ink: #f5f5f0; --ink-2: #a3a39e; --ink-3: #85857f;
+  --rule: #262626; --rule-2: #1c1c1c; --glass: #ffffff0a;
+  --now: #ffd400; --now-soft: rgb(255 212 0 / .12); --you: #ffd400; --on-you: #0a0a0a;
+  --run: #10b981; --run-ink: #34d399; --run-soft: rgb(16 185 129 / .14);
+  --fail: #ff6b5c; --fail-soft: rgb(255 107 92 / .12);
+  --ui: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color-scheme: dark;
+
+  /* shadcn/ui's tokens, from the brand */
+  --background: var(--paper); --foreground: var(--ink);
+  --card: var(--sheet); --card-foreground: var(--ink);
+  --popover: #141414; --popover-foreground: var(--ink);
+  --primary: var(--ink); --primary-foreground: var(--paper);
+  --secondary: var(--raised); --secondary-foreground: var(--ink);
+  --muted: #161616; --muted-foreground: var(--ink-2);
+  --accent: #1d1d1d; --accent-foreground: var(--ink);
+  --destructive: var(--fail);
+  --border: var(--rule); --input: #2c2c2c; --ring: var(--ink-3);
+  --radius: 0.5rem;
+}
+
+:root[data-theme="light"] {
+  --paper: #fafaf7; --sheet: #ffffff; --raised: #f2f2ec;
+  --ink: #0a0a0a; --ink-2: #52524d; --ink-3: #6b6b64;
+  --rule: #e2e2da; --rule-2: #efefe8; --glass: #0a0a0a08;
+  --now: #8a6d00; --now-soft: rgb(255 212 0 / .22); --you: #ffd400; --on-you: #0a0a0a;
+  --run: #047857; --run-ink: #047857; --run-soft: rgb(5 150 105 / .1);
+  --fail: #c62828; --fail-soft: rgb(198 40 40 / .08);
+  color-scheme: light;
+
+  --popover: #ffffff; --muted: #f4f4ef; --accent: #efefe8; --input: #dcdcd2;
+}
+
+@theme inline {
+  --font-sans: var(--ui);
+  --font-mono: var(--mono);
+  --font-heading: var(--ui);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-rule: var(--rule);
+  --color-rule-2: var(--rule-2);
+  --color-glass: var(--glass);
+  --color-now: var(--now);
+  --color-now-soft: var(--now-soft);
+  --color-you: var(--you);
+  --color-on-you: var(--on-you);
+  --color-run: var(--run);
+  --color-run-ink: var(--run-ink);
+  --color-run-soft: var(--run-soft);
+  --color-fail: var(--fail);
+  --color-fail-soft: var(--fail-soft);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --animate-pulse-soft: pulse-soft 1.6s ease-in-out infinite;
+  @keyframes pulse-soft { 50% { opacity: .4 } }
+}
+
+@layer base {
+  * { @apply border-border outline-ring/60; }
+  html, body, #app { height: 100%; overflow: hidden; }
+  body { @apply bg-background text-foreground font-sans text-sm antialiased; }
+  ::selection { background: var(--now-soft); }
+  code, kbd, pre { font-family: var(--mono); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  }
+}
+
+@utility tabular { font-variant-numeric: tabular-nums; }
+@utility eyebrow { font-size: 0.6875rem; line-height: 1rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 500; color: var(--ink-3); }
+
+/* A video or the live app in a 16:9 frame. Pictures of the app stay on a dark ground in both themes. */
+@layer components {
+  .frame { position: relative; aspect-ratio: 16 / 9; width: 100%; overflow: hidden; border-radius: var(--radius-xl);
+    container-type: inline-size; isolation: isolate; background: #0d0e11; box-shadow: 0 0 0 1px var(--rule); }
+  .frame:fullscreen { aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+  .frame > img, .frame > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+  .frame > video::cue { font: 500 max(14px, 2.2cqw)/1.35 var(--ui); background: #000c; color: #fff; }
+  .frame.yours { cursor: default; box-shadow: 0 0 0 2px var(--you); touch-action: none; }
+  .frame-target { position: absolute; z-index: 4; border: 2px dashed #ffd400; border-radius: 4px; pointer-events: none; transition: all .15s; }
+  .frame-target > span { position: absolute; left: -2px; bottom: 100%; margin-bottom: 3px; font: 500 10px/1.5 var(--mono); background: #ffd400;
+    color: #0a0a0a; padding: 0 5px; border-radius: 3px; white-space: nowrap; max-width: 60cqw; overflow: hidden; text-overflow: ellipsis; }
+  .frame-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 999px; font: 500 11px var(--mono);
+    background: rgb(13 14 17 / .82); color: #f5f5f0; border: 1px solid rgb(255 255 255 / .1); backdrop-filter: blur(8px); white-space: nowrap; }
+  button.frame-chip { cursor: pointer; pointer-events: auto; } button.frame-chip:hover { background: rgb(13 14 17 / .95); }
+  button.frame-chip[aria-pressed="true"] { background: #f5f5f0; color: #0a0a0a; }
+}
+
+/* The score (GH-139): one line per kind of word on the recording's clock, drawn at absolute places. */
+@layer components {
+  .score-lanes-h > div { display: flex; align-items: center; padding-left: 14px; border-top: 1px solid var(--rule-2); }
+  .score-lanes-h > div:first-child { border-top: 0; }
+  .h-ruler { height: 24px } .h-pictures, .l-pictures { height: 58px } .h-steps, .l-steps { height: 40px } .h-comments, .l-comments { height: 46px }
+  .h-sounds, .l-sounds { height: 34px } .h-effects, .l-effects { height: 34px } .h-cards, .l-cards { height: 34px }
+  .score-ruler { position: relative; height: 24px; }
+  .score-tick { position: absolute; bottom: 0; height: 6px; border-left: 1px solid var(--rule); font: 10px var(--mono); color: var(--ink-3);
+    padding-left: 3px; line-height: 1; white-space: nowrap; }
+  .score-tick.big { height: 14px; }
+  .lane { position: relative; border-top: 1px solid var(--rule-2); }
+  .lane > button { position: absolute; border: 0; background: none; padding: 0; color: var(--ink); display: flex; align-items: center; gap: 5px;
+    min-width: 0; overflow: hidden; border-radius: 4px; cursor: pointer; }
+  .lane > button:hover { background: var(--glass); }
+  .lane-empty { position: absolute; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+  .pic { top: 9px; width: 64px; height: 38px; box-shadow: 0 0 0 1px var(--rule); background: #0d0e11 !important; justify-content: center; }
+  .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pic.bad { box-shadow: 0 0 0 2px var(--fail); }
+  .pic .nopic { font: 11px var(--mono); color: #8a8f99; }
+  .stepm { top: 0; bottom: 0; height: 40px; padding: 0 0 0 5px !important; border-left: 1px solid var(--rule) !important; border-radius: 0 !important;
+    font-size: 11.5px; white-space: nowrap; }
+  .stepm b { font: 600 12px var(--mono); }
+  .stepm span { overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+  .stepm.now { border-left: 2px solid var(--now) !important; background: var(--now-soft) !important; } .stepm.now b { color: var(--now); }
+  .stepm.bad { background: var(--fail-soft) !important; } .stepm.bad b { color: var(--fail); }
+  .stepm.fold { background: var(--glass) !important; justify-content: center; border-right: 1px solid var(--rule) !important; }
+  .comm { top: 8px; height: 30px; padding: 0 7px !important; border: 1px dashed var(--ink-3) !important; font-size: 12px; color: var(--ink-2) !important; }
+  .comm.voiced { border: 1px solid var(--rule) !important; background: var(--glass) !important; color: var(--ink) !important; }
+  .comm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .snd { top: 5px; height: 24px; padding-right: 4px !important; font: 10.5px var(--mono); color: var(--ink-2) !important; }
+  .snd svg { width: 12px; height: 16px; flex: none; fill: var(--ink); stroke: var(--ink); stroke-width: 1.3; }
+  .fx { top: 7px; height: 20px; font-size: 11.5px; font-style: italic; color: var(--ink-2) !important; }
+  .fx i { position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px solid var(--ink-2); }
+  .fx span { position: relative; background: var(--card); padding: 0 4px; margin-left: 6px; white-space: nowrap; }
+  .crd { top: 5px; height: 22px; font-size: 11.5px; color: var(--ink-2) !important; }
+  .crd span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crd b { flex: none; }
+  .crd b { width: 18px; height: 18px; display: grid; place-items: center; border: 1.4px solid var(--ink); font-size: 11px; color: var(--ink); }
+  .playhead { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px solid var(--now); pointer-events: none; z-index: 3; }
+  .playhead span { position: absolute; top: 2px; left: -24px; width: 48px; text-align: center; font: 10px/15px var(--mono); background: var(--you);
+    color: var(--on-you); border-radius: 3px; }
+}

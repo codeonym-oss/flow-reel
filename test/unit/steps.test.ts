@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ComposerEvent } from "../../src/composer/schema/events.ts";
-import { stepTimer } from "../../src/composer/steps.ts";
+import { StepFailed, scriptLine, stepTimer } from "../../src/composer/steps.ts";
 
 // A clock that only moves when something sleeps, so timings are exact.
 const fake = (idle: () => boolean = () => true) => {
@@ -86,9 +86,16 @@ it("names the failing step and keeps its cause", async () => {
   const cause = new Error("no such button");
   timer.comment("Save.");
   const error = await timer.action(async () => { throw cause; }).catch((e: Error) => e);
-  expect(error).toMatchObject({ message: 'step 0 ("Save.") failed: no such button', cause });
+  expect(error).toMatchObject({ message: 'step 1 ("Save.") failed: no such button', cause });
   const plain = await fake().timer.action(async () => { throw cause; }).catch((e: Error) => e);
-  expect(plain).toMatchObject({ message: "step 0 failed: no such button" });
+  expect(plain).toMatchObject({ message: "step 1 failed: no such button" });
+  expect(error).toBeInstanceOf(StepFailed);
+  expect((error as StepFailed).step).toEqual({ index: 0, comment: "Save." });
+});
+
+it("finds the script's line in a stack (GH-170)", () => {
+  expect(scriptLine("Error\n    at action (file:///app/steps.ts:9:3)\n    at body (file:///scripts/admin/refund.reel.ts:12:44)")).toBe(12);
+  expect(scriptLine("Error\n    at action (file:///app/steps.ts:9:3)")).toBeUndefined();
 });
 
 it("warns and goes on when the app is still loading", async () => {
@@ -96,7 +103,7 @@ it("warns and goes on when the app is still loading", async () => {
   timer.comment("Busy.");
   await timer.action(async () => {});
   await timer.finish();
-  expect(warnings).toEqual(Array(2).fill("step 0: the page was still loading after 10 s; going on"));
+  expect(warnings).toEqual(Array(2).fill("step 1: the page was still loading after 10 s; going on"));
   expect(timer.steps).toHaveLength(1);
 });
 
@@ -147,7 +154,7 @@ describe("speedUp (GH-61 decisions 001, 004 and 005)", () => {
     const error = await timer.speedUp(4, async () => {
       await timer.action(async () => { throw new Error("timed out"); });
     }, []).catch((e: Error) => e);
-    expect(error).toMatchObject({ message: 'step 0 ("Wait.") failed: timed out' });
+    expect(error).toMatchObject({ message: 'step 1 ("Wait.") failed: timed out' });
     expect(() => timer.comment("Next.")).not.toThrow();
   });
 });
@@ -204,7 +211,7 @@ describe("skip (GH-62 decisions 002 and 004)", () => {
     const error = await timer.skip(async () => {
       await timer.action(async () => { throw new Error("timed out"); });
     }, undefined, []).catch((e: Error) => e);
-    expect(error).toMatchObject({ message: 'step 0 ("Build.") failed: timed out' });
+    expect(error).toMatchObject({ message: 'step 1 ("Build.") failed: timed out' });
   });
 });
 
@@ -234,4 +241,16 @@ describe("overlays (GH-76 decision 007)", () => {
       .rejects.toThrow("callout() can't be used inside speedUp(); put it before or after");
     void advance;
   });
+});
+
+it("says each step as it opens, with its start on the clock (GH-139 decision 001)", async () => {
+  let now = 0;
+  const opened: unknown[] = [];
+  const timer = stepTimer({ clock: { now: () => now }, sleep: async (ms) => { now += ms; }, idle: async () => true,
+    opened: (step) => opened.push(step) });
+  timer.comment("First.");
+  await timer.action(async () => { now += 40; });
+  await timer.action(async () => { now += 10; });
+  await timer.finish();
+  expect(opened).toEqual([{ index: 0, comment: "First.", startMs: 100 }]);
 });

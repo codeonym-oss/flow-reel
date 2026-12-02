@@ -7,7 +7,7 @@ resolved-by:
 
 # A cloud voice always sends four requests at once, whatever the account allows
 
-`cloudVoice` (`src/adapters/cloud/voice.ts:110`) voices comments through a pool of `concurrency` workers, 4 by
+`voiceClient` (`src/host/voice-client.ts`) voices comments through a pool of `concurrency` workers, 4 by
 default, and nothing sets it: `flow-reel.json` and the CLI have no way to change it. An account with a high rate
 limit voices a long script slower than it could, and an account on a low tier relies on the 429 retries (up to 4
 tries, honouring `Retry-After`, capped at 30 s) to get through.

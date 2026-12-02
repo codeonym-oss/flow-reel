@@ -7,9 +7,13 @@ import { builtInBody } from "../../src/composer/cards/catalog.ts";
 import { customPage, pageHead } from "../../src/composer/cards/page.ts";
 import { cardRequest } from "../../src/composer/cards/words.ts";
 import { fileFor } from "../../src/composer/media/cards.ts";
-import { readConfig, validateConfig, writeConfig, resolveSettings } from "../../src/settings.ts";
+import { resolveSettings } from "../../src/settings.ts";
+import { type Config, readConfig, validateConfig, withSettings, writeConfig } from "../../src/workspace/config.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "flow-reel-cards-"));
+const files = { root: dir, dir };
+const config = (brand: unknown) => ({ version: 2, workspace: { id: "abcdefghijkl", slug: "shop", title: "Shop" }, scripts: "reels",
+  output: "reels/out", brand });
 mkdirSync(join(dir, "cards"));
 writeFileSync(join(dir, "cards/pricing.html"), "<!doctype html><html><head><title>p</title></head><body><b data-prop=\"plan\">Plan</b></body></html>");
 writeFileSync(join(dir, "logo.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
@@ -19,16 +23,21 @@ for (const name of ["app.png", "old.png", "new.webp"]) writeFileSync(join(dir, "
 
 describe("card words (GH-76 decisions 001 and 002)", () => {
   it("checks a built-in card's props and fills in the brand's look", () => {
-    expect(cardRequest("intro", [{ kicker: "Orbit 2.4", title: "Saved views", ms: 4000 }], dir, { theme: "paper", exit: "wipe" })).toEqual({
+    expect(cardRequest("intro", [{ kicker: "Orbit 2.4", title: "Saved views", ms: 4000 }], files, { theme: "paper", exit: "wipe" })).toEqual({
       type: "card", card: "intro", props: { kicker: "Orbit 2.4", title: "Saved views" }, files: [], ms: 4000, enter: "fade", exit: "wipe", theme: "paper",
     });
-    expect(cardRequest("chapter", [{ title: "Save a view", theme: "ember", enter: "cut" }], dir, {}))
+    expect(cardRequest("chapter", [{ title: "Save a view", theme: "ember", enter: "cut" }], files, {}))
       .toMatchObject({ props: { title: "Save a view" }, enter: "cut", exit: "fade", theme: "ember" });
-    expect(cardRequest("outro", [{ title: "Try it", links: ["docs", "blog"] }], dir, {})).toMatchObject({ props: { title: "Try it", links: ["docs", "blog"] } });
+    expect(cardRequest("quote", [{ quote: "Fast.", author: "Ana", image: "shots/app.png" }], files, {}))
+      .toMatchObject({ props: { quote: "Fast.", author: "Ana", image: "shots/app.png" }, files: [{ path: "shots/app.png" }] });
+    expect(() => cardRequest("quote", [{ author: "Ana" }], files, {})).toThrow("card.quote()");
+    expect(cardRequest("steps", [{ steps: ["Merge", "Tag"], reveal: "none" }], files, {})).toMatchObject({ props: { steps: ["Merge", "Tag"], reveal: "none" } });
+    expect(() => cardRequest("steps", [{ steps: ["Only one"] }], files, {})).toThrow("card.steps(): steps must be a list of 2 to 6 non-empty texts");
+    expect(cardRequest("outro", [{ title: "Try it", links: ["docs", "blog"] }], files, {})).toMatchObject({ props: { title: "Try it", links: ["docs", "blog"] } });
   });
 
   it("names the word and the prop when a card is called wrong", () => {
-    const call = (word: "intro" | "chapter" | "outro", ...args: unknown[]) => () => cardRequest(word, args, dir, {});
+    const call = (word: "intro" | "chapter" | "outro", ...args: unknown[]) => () => cardRequest(word, args, files, {});
     expect(call("intro", { subtitle: "x" })).toThrow("card.intro() needs title");
     expect(call("intro", { title: "" })).toThrow('card.intro(): title must be non-empty text, got ""');
     expect(call("intro", { title: "x", tilte: "y" })).toThrow('card.intro(): unknown prop "tilte"; it takes kicker, title, subtitle, layout, ms, enter, exit, theme');
@@ -42,15 +51,15 @@ describe("card words (GH-76 decisions 001 and 002)", () => {
   });
 
   it("checks the feature, image and compare cards, hashing each image they show", () => {
-    const feature = cardRequest("feature", [{ title: "Saved views", points: ["One click", "Shared"], image: "shots/app.png", imageSide: "left" }], dir, {});
+    const feature = cardRequest("feature", [{ title: "Saved views", points: ["One click", "Shared"], image: "shots/app.png", imageSide: "left" }], files, {});
     expect(feature).toMatchObject({ card: "feature", props: { title: "Saved views", points: ["One click", "Shared"], image: "shots/app.png", imageSide: "left" } });
     expect(feature.files).toEqual([{ path: "shots/app.png", sha256: expect.stringMatching(/^[a-f0-9]{64}$/) }]);
-    expect(cardRequest("image", ["./shots/app.png", { title: "On your phone", frame: "phone", ms: 2000 }], dir, {}))
+    expect(cardRequest("image", ["./shots/app.png", { title: "On your phone", frame: "phone", ms: 2000 }], files, {}))
       .toMatchObject({ card: "image", props: { image: "shots/app.png", title: "On your phone", frame: "phone" }, ms: 2000 });
-    expect(cardRequest("image", ["shots/app.png"], dir, {})).toMatchObject({ props: { image: "shots/app.png" } });
-    const compare = cardRequest("compare", [{ before: "shots/old.png", after: "shots/new.webp", labels: ["2.3", "2.4"] }], dir, {});
+    expect(cardRequest("image", ["shots/app.png"], files, {})).toMatchObject({ props: { image: "shots/app.png" } });
+    const compare = cardRequest("compare", [{ before: "shots/old.png", after: "shots/new.webp", labels: ["2.3", "2.4"] }], files, {});
     expect(compare.files.map((f) => f.path)).toEqual(["shots/old.png", "shots/new.webp"]);
-    const call = (word: "feature" | "image" | "compare", ...args: unknown[]) => () => cardRequest(word, args, dir, {});
+    const call = (word: "feature" | "image" | "compare", ...args: unknown[]) => () => cardRequest(word, args, files, {});
     expect(call("feature", { title: "x", points: ["1", "2", "3", "4", "5", "6"] })).toThrow("card.feature(): points must be a list of 1 to 5 non-empty texts");
     expect(call("feature", { title: "x" })).toThrow("card.feature() needs points");
     expect(call("image", { title: "x" })).toThrow('card.image() takes the image\'s path first: card.image("shots/app.png", { title: "…" })');
@@ -61,13 +70,15 @@ describe("card words (GH-76 decisions 001 and 002)", () => {
     expect(call("compare", { before: "shots/old.png" })).toThrow("card.compare() needs after");
   });
 
-  it("takes a custom card's page from the script's folder, with JSON props and options apart", () => {
-    const request = cardRequest("custom", ["cards/pricing.html", { plan: "Team", seats: 5, tags: ["a"] }, { ms: 2500 }], dir, {});
+  it("takes a custom card's page from the scripts folder, with JSON props and options apart", () => {
+    const request = cardRequest("custom", ["cards/pricing.html", { plan: "Team", seats: 5, tags: ["a"] }, { ms: 2500 }], files, {});
     expect(request).toMatchObject({ card: "custom", props: { plan: "Team", seats: 5, tags: ["a"] }, ms: 2500, files: [{ path: "cards/pricing.html" }] });
     expect(request.files[0].sha256).toMatch(/^[a-f0-9]{64}$/);
-    const call = (...args: unknown[]) => () => cardRequest("custom", args, dir, {});
+    const call = (...args: unknown[]) => () => cardRequest("custom", args, files, {});
+    // From a script in a subfolder, paths start there, reach the whole scripts folder, and are logged from it.
+    expect(cardRequest("custom", ["../cards/pricing.html"], { root: dir, dir: join(dir, "admin") }, {})).toMatchObject({ files: [{ path: "cards/pricing.html" }] });
     expect(call("cards/missing.html")).toThrow("card.custom(): cards/missing.html doesn't exist");
-    expect(call("../outside.html")).toThrow("card.custom(): ../outside.html is outside the script's folder");
+    expect(call("../outside.html")).toThrow("card.custom(): ../outside.html is outside the scripts folder");
     expect(call("logo.svg")).toThrow("card.custom(): logo.svg must be a HTML, HTM file");
     expect(call("cards/pricing.html", { when: new Date() })).toThrow("card.custom(): props.when must be text, a number");
     expect(call("cards/pricing.html", {}, { mss: 1 })).toThrow('card.custom(): unknown option "mss"; it takes ms, enter, exit, theme');
@@ -86,10 +97,10 @@ describe("the brand (GH-76 decision 006)", () => {
       'brand.fonts: unknown key "title"; it takes heading, body',
       "brand.fonts.body must be the path of a WOFF2, WOFF, TTF or OTF font",
     ]);
-    expect(validateConfig({ version: 1, brand: [] })).toEqual(["brand must be an object"]);
+    expect(validateConfig(config([]))).toEqual(["brand must be an object"]);
   });
 
-  it("checks the brand's files exist in the script's folder", () => {
+  it("checks the brand's files exist in the scripts folder", () => {
     expect(() => checkBrandFiles(dir, { logo: "logo.svg", fonts: { heading: "Display.woff2" } })).not.toThrow();
     expect(() => checkBrandFiles(dir, { logo: "brand/logo.svg" })).toThrow("brand.logo: brand/logo.svg doesn't exist");
   });
@@ -102,14 +113,14 @@ describe("the brand (GH-76 decision 006)", () => {
 
   it("keeps the brand when the settings are saved", () => {
     const folder = mkdtempSync(join(tmpdir(), "flow-reel-brand-"));
-    writeFileSync(join(folder, "flow-reel.json"), JSON.stringify({ version: 1, brand: { theme: "ember" } }));
-    writeConfig(folder, resolveSettings(readConfig(folder)));
+    writeFileSync(join(folder, "flow-reel.json"), JSON.stringify(config({ theme: "ember" })));
+    writeConfig(folder, withSettings(readConfig(folder)!.config as Config, resolveSettings(undefined)));
     expect(JSON.parse(readFileSync(join(folder, "flow-reel.json"), "utf8")).brand).toEqual({ theme: "ember" });
   });
 });
 
 describe("card pages (GH-76 decision 003)", () => {
-  const context = { theme: themeFor("ink"), props: { plan: "Team", note: "</script><b>" }, durationMs: 3000, fonts: {} };
+  const context = { theme: themeFor("ink"), props: { plan: "Team", note: "</script><b>" }, durationMs: 3000, enterMs: 400, fonts: {} };
 
   it("puts the theme, the atoms and window.flowReel in the head, with the props safe inside a script", () => {
     const head = pageHead(context);
@@ -136,6 +147,18 @@ describe("card pages (GH-76 decision 003)", () => {
     expect(image).toContain('src="/script/shots/my%20app.png"');
     expect(image).toContain('class="phone"');
     expect(builtInBody("compare", { before: "a.png", after: "b.png" }, context)).toMatch(/>Before<.*>After</s);
+    // A quote (GH-299): its author's picture from the script's folder, and smaller words for a long quote.
+    const quote = builtInBody("quote", { quote: "We cut <b>reporting</b> in half.", author: "Ana Ruiz", role: "Ops", image: "shots/app.png" }, context);
+    expect(quote).toContain("We cut &lt;b&gt;reporting&lt;/b&gt; in half.");
+    expect(quote).toMatch(/src="\/script\/shots\/app.png".*<b>Ana Ruiz<\/b><span class="fr-muted">Ops<\/span>/s);
+    expect(quote).toContain("font-size:4.8rem");
+    expect(builtInBody("quote", { quote: "x".repeat(300) }, context)).toContain("font-size:2.4rem");
+    expect(builtInBody("quote", { quote: "Fast." }, context)).not.toContain("figcaption");
+    // Steps (GH-300): each shows as the line reaches it, from the end of the way in to 60% of the card; all at once with reveal none.
+    const steps = builtInBody("steps", { title: "Ship", steps: ["Merge", "Tag", "Publish"] }, { ...context, durationMs: 5000, enterMs: 400 });
+    expect([...steps.matchAll(/--t:(\d+)ms/g)].map((m) => Number(m[1]))).toEqual([550, 1775, 3000]);
+    expect(steps).toContain("animation:fr-grow 2450ms linear 550ms both");
+    expect(builtInBody("steps", { steps: ["A", "B"], reveal: "none" }, context)).not.toContain("animation:");
     const skip = builtInBody("skip", { label: "{duration} skipped", style: "clock" }, { ...context, props: { durationMs: 38_000 } });
     expect(skip).toContain("38 s");
     expect(skip).toContain(">skipped<");
@@ -143,7 +166,7 @@ describe("card pages (GH-76 decision 003)", () => {
 
   it("serves only the backdrop, the bundled fonts and the script's folder", () => {
     expect(fileFor("/fr/backdrop.png", "/w/before.png", dir)).toBe("/w/before.png");
-    expect(fileFor("/fr/fonts/Inter.woff2", "", dir)).toMatch(/docker\/fonts\/Inter\.woff2$/);
+    expect(fileFor("/fr/fonts/Inter.woff2", "", dir)).toMatch(/docker[\\/]fonts[\\/]Inter\.woff2$/);
     expect(fileFor("/fr/fonts/../x.woff2", "", dir)).toBeUndefined();
     expect(fileFor("/script/cards/pricing.html", "", dir)).toBe(join(dir, "cards/pricing.html"));
     expect(fileFor("/script/..%2F..%2Fetc%2Fpasswd", "", dir)).toBeUndefined();

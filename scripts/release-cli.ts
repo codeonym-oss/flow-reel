@@ -10,7 +10,6 @@ const run = (...args: string[]) => execFileSync("docker", args, { encoding: "utf
 const [command, ...args] = process.argv.slice(2);
 const pkg = json("package.json");
 const lock = json("package-lock.json");
-const image = "ghcr.io/codeonym-oss/flow-reel";
 const version = releaseVersion(process.env.RELEASE_TAG ?? "", pkg.version, lock.version);
 assert.equal(lock.packages[""].version, version, "root lockfile version mismatch");
 const commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
@@ -25,6 +24,9 @@ if (command === "version") {
   const bytes = readFileSync(join("release", artifact.file));
   assert.equal(createHash("sha256").update(bytes).digest("hex"), artifact.sha256, "artifact SHA mismatch");
   assert.equal(`sha512-${createHash("sha512").update(bytes).digest("base64")}`, artifact.integrity, "artifact integrity mismatch");
+  assert.equal(artifact.cards?.file, artifact.file.replace(/\.tgz$/, "-cards.tgz"), "cards artifact missing");
+  assert.equal(createHash("sha256").update(readFileSync(join("release", artifact.cards.file))).digest("hex"), artifact.cards.sha256,
+    "cards artifact SHA mismatch");
   const release = { version, commit, integrity: artifact.integrity };
   if (command === "artifact") {
     console.log(artifact.file);
@@ -43,13 +45,13 @@ if (command === "version") {
     assert(["amd64", "arm64"].includes(arch));
     assert(target in IMAGES);
     assert.match(digest, /^sha256:[a-f0-9]{64}$/);
-    const native = run("image", "inspect", `${image}@${digest}`, "--format", "{{.Architecture}}");
+    const native = run("image", "inspect", `${IMAGES[target as Image]}@${digest}`, "--format", "{{.Architecture}}");
     assert.equal(native, arch, "pulled image architecture mismatch");
     writeFileSync(`release/${arch}-${target}.json`, JSON.stringify({ ...release, arch, image: target, digest, verified: verified === "true" }, null, 2) + "\n");
   } else if (command === "publish-image") {
     const candidates: Candidate[] = ["amd64", "arm64"].flatMap(arch => Object.keys(IMAGES).map(target => json(`release/${arch}-${target}.json`)));
-    const tags = (Object.keys(IMAGES) as Image[]).map(target => ({ target, suffix: IMAGES[target],
-      tag: `${image}:${version}${IMAGES[target]}`, digests: verifyCandidates(candidates, release, target) }));
+    const tags = (Object.keys(IMAGES) as Image[]).map(target => ({ target, repository: IMAGES[target],
+      tag: `${IMAGES[target]}:${version}`, digests: verifyCandidates(candidates, release, target) }));
     // Every candidate and every existing tag is checked before any tag is created.
     const missing = tags.filter(({ target, tag }) => {
       const existing = spawnSync("docker", ["buildx", "imagetools", "inspect", tag, "--raw"], { encoding: "utf8" });
@@ -61,17 +63,17 @@ if (command === "version") {
       assert.match(existing.stderr, /manifest unknown|not found|MANIFEST_UNKNOWN/, "cannot establish whether release image exists");
       return true;
     });
-    for (const { tag, digests } of missing) run("buildx", "imagetools", "create", "-t", tag, ...digests.map(d => `${image}@${d}`));
-    for (const { target, suffix, tag } of tags) {
+    for (const { tag, repository, digests } of missing) run("buildx", "imagetools", "create", "-t", tag, ...digests.map(d => `${repository}@${d}`));
+    for (const { target, repository, tag } of tags) {
       const raw = run("buildx", "imagetools", "inspect", tag, "--raw");
       verifyIndex(JSON.parse(raw), candidates, release, target);
-      writeFileSync(`release/image-index${suffix}.json`, raw + "\n");
+      writeFileSync(`release/image-index-${target}.json`, raw + "\n");
       const descriptor = JSON.parse(run("buildx", "imagetools", "inspect", tag, "--format", "{{json .Manifest}}"));
       assert.match(descriptor.digest, /^sha256:[a-f0-9]{64}$/);
       // Validate the immutable reference too, so a concurrent tag change cannot corrupt evidence.
-      verifyIndex(JSON.parse(run("buildx", "imagetools", "inspect", `${image}@${descriptor.digest}`, "--raw")), candidates, release, target);
-      writeFileSync(`release/image${suffix}.json`, JSON.stringify({ ...release, image: `${image}@${descriptor.digest}` }, null, 2) + "\n");
-      console.log(`${image}@${descriptor.digest}`);
+      verifyIndex(JSON.parse(run("buildx", "imagetools", "inspect", `${repository}@${descriptor.digest}`, "--raw")), candidates, release, target);
+      writeFileSync(`release/image-${target}.json`, JSON.stringify({ ...release, image: `${repository}@${descriptor.digest}` }, null, 2) + "\n");
+      console.log(`${repository}@${descriptor.digest}`);
     }
   } else if (command === "npm-status") {
     const response = await fetch(`https://registry.npmjs.org/flow-reel/${version}`);

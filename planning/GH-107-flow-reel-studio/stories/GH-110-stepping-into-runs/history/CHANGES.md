@@ -1,3 +1,6 @@
 - 2026-11-25: drafted with the epic; its tickets come from its own pass.
 - 2026-11-25: issue GH-110 created.
 - 2026-11-25: folder renamed to GH-110-stepping-into-runs.
+- 2026-11-29: story pass, decided alone (the user chose autonomous): decisions 001 to 010; seven tickets drafted; draft.md updated (copy in history/).
+- 2026-11-29: tickets tracked as #220 to #226; issue description updated.
+- 2026-11-29: done: #220 (#228), #221 (#229), #222 (#230), #223 (#231), #224 (#232), #225 (#233), #226 (#234, #235).

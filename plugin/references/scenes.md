@@ -22,8 +22,8 @@ and review a reel; in the script it is a comment followed by the actions it cove
 
 - One comment per scene, at its start. It may cover several actions (open, type, save).
 - Each action is something the viewer should see. Don't click to "trigger" a zoom; use `zoomIn` (`direction.md`).
-- Prefer pointer actions (`click`, `fill`, `check`, `selectOption`) to `press` and `evaluate`, which run without
-  visible motion.
+- Prefer pointer actions (`click`, `fill`, `check`, `selectOption`) to `evaluate`, which runs without visible motion.
+  A shortcut is fine: `press("Control+K")` shows its keys on the screen.
 
 ## After: wait for the result, then let it land
 

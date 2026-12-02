@@ -1,5 +1,7 @@
 # 001: The voice picks the image
 
+**Superseded by GH-112 decision 004** (2026-11-29).
+
 **Date:** 2026-11-23 (grilling, Q1; agreed: "ok")
 
 **Question:** how is the image chosen for a compose?

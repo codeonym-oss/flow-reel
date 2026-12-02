@@ -6,12 +6,12 @@ on a phone, a before-and-after, and a call to action. This tutorial builds one w
 
 ## The folder
 
-The composer mounts only the script's folder, so everything a reel uses lives in it:
+The composer sees only the scripts folder, so everything a reel uses lives in it:
 
 ```text
-demos/launch/
-├── script.ts
-├── flow-reel.json
+flow-reel.json
+reels/
+├── launch.reel.ts
 ├── brand/
 │   ├── logo.svg
 │   └── Display.woff2
@@ -30,8 +30,8 @@ OS's screenshot tool or with Playwright's `page.screenshot()`.
 
 ```json
 {
-  "version": 1,
-  "voice": { "adapter": "elevenlabs", "apiKeyEnv": "ELEVENLABS_API_KEY" },
+  // ...
+  "voice": { "adapter": "elevenlabs" },
   "brand": {
     "theme": "paper",
     "accent": "#D6336C",
@@ -125,9 +125,9 @@ It's drawn frame by frame on a frozen clock, so the animation plays the same way
 ## Compose and share
 
 ```sh
-export ELEVENLABS_API_KEY=...
-npx flow-reel compose demos/launch/script.ts
-npx flow-reel verify demos/launch/script.reel
+npx flow-reel key set ELEVENLABS_API_KEY   # once; asks for the key
+npx flow-reel compose reels/launch.reel.ts
+npx flow-reel verify reels/out/launch.reel
 ```
 
 `video.mp4` is ready for a release post, and `captions.vtt` goes with it on a web page (see

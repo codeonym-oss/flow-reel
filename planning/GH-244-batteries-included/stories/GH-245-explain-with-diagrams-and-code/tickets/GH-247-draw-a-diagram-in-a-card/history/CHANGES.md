@@ -1,0 +1,2 @@
+- 2026-11-30: implemented on feat/247-diagram-card; decision 001 decided alone; draft says reading order.
+- 2026-11-30: decision 002, the person chose to check the diagram where the script calls it.

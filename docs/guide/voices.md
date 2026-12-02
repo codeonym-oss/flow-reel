@@ -1,7 +1,7 @@
 # Voices
 
 The **voice** is the speech model that speaks a script's comments. flow-reel has one built-in local voice and seven
-cloud voices.
+cloud voices. A workspace has none until you set one: without a voice, [a reel is silent](#no-voice), with captions.
 
 :::{tip}
 **Prefer a cloud voice.** It speaks a whole script in seconds, sends four comments at a time, and needs only an
@@ -12,33 +12,45 @@ more than 5 GiB of memory.
 | | Cloud voice | Built-in local voice |
 |---|---|---|
 | Speed | seconds for a whole script | about a minute a comment on a laptop CPU |
-| Needs | an API key in an environment variable, and a network | more than 5 GiB of memory, about 2.5 free cores |
-| Image | about 2.6 GB | about 7 GB |
+| Needs | an API key saved with `flow-reel key set`, and a network | more than 5 GiB of memory, about 2.5 free cores |
+| Image | the composer, about 2.6 GB | the composer, and the voice server, about 4.4 GB |
 | Models | any of the provider's | **Qwen3-TTS 0.6B only** |
 | Cost | the provider's price, for new or changed comments only | free |
 | Offline | no | yes |
 | Same audio on every compose | through the [reel cache](#the-reel-cache) | yes, on the same CPU and image |
 
-The voice also picks the composer image: a cloud or self-hosted voice uses the smaller `-cloud` image, and the built-in
-local voice uses the full one. Changing between them pulls the other image once.
+Every voice composes with the same composer image. The built-in local voice adds its own image, the
+[voice server](#the-voice-server), pulled the first time a compose needs it.
+
+## No voice
+
+With no `voice.adapter` in `flow-reel.json` and no `--voice`, a compose speaks nothing. The reel has the same video,
+sounds and captions, and no `audio/` folder. Each comment stays on screen long enough to read its caption: 15
+characters a second, and at least 1.5 seconds. The compose says so first:
+
+```text
+no voice is set: the reel is silent, with captions. To give it one, set voice.adapter in flow-reel.json, …
+```
+
+`--speaker`, `--language`, `--model`, `--base-url` and `voice.key` need a voice: on their own, they're refused.
 
 ## Cloud voices
 
-Pick one with `voice.adapter` in `flow-reel.json` (or `--voice`), set its key in your shell, and compose as usual:
+Pick one with `voice.adapter` in `flow-reel.json` (or `--voice`), save its key once, and compose as usual:
 
 ```json
 {
-  "version": 1,
-  "voice": { "adapter": "openai", "model": "gpt-4o-mini-tts", "speaker": "coral", "apiKeyEnv": "OPENAI_API_KEY" }
+  // ...
+  "voice": { "adapter": "openai", "model": "gpt-4o-mini-tts", "speaker": "coral" }
 }
 ```
 
 ```sh
-export OPENAI_API_KEY=...
-npx flow-reel compose demos/settings.ts
+npx flow-reel key set OPENAI_API_KEY      # asks for the key, without showing it
+npx flow-reel compose reels/settings.reel.ts
 ```
 
-| `voice.adapter` | Default model | Default speaker | Key variable |
+| `voice.adapter` | Default model | Default speaker | Usual key |
 |---|---|---|---|
 | `openai` | `gpt-4o-mini-tts` | `coral` | `OPENAI_API_KEY` |
 | `gemini` | `gemini-3.8-flash-tts` | `Kore` | `GEMINI_API_KEY` |
@@ -46,13 +58,13 @@ npx flow-reel compose demos/settings.ts
 | `together` | `canopylabs/orpheus-3b-0.1-ft` | `tara` | `TOGETHER_API_KEY` |
 | `groq` | `canopylabs/orpheus-v1-english` | `troy` | `GROQ_API_KEY` |
 | `elevenlabs` | `eleven_multilingual_v2` | `JBFqnCBsd6RMkjVDRZzb` (a voice ID) | `ELEVENLABS_API_KEY` |
-| `openai-compatible` | none: set `model` | `alloy` | none: set `apiKeyEnv` if the server needs a key |
+| `openai-compatible` | none: set `model` | `alloy` | none: set `voice.key` if the server needs one |
 
 Every setting can also be a flag:
 
 ```sh
-npx flow-reel compose demos/settings.ts --voice gemini --speaker Puck
-npx flow-reel compose demos/settings.ts --voice openai --model gpt-4o-mini-tts --api-key-env MY_OPENAI_KEY
+npx flow-reel compose reels/settings.reel.ts --voice gemini --speaker Puck
+npx flow-reel compose reels/settings.reel.ts --voice openai --model gpt-4o-mini-tts
 ```
 
 **Model and speaker**
@@ -67,11 +79,11 @@ npx flow-reel compose demos/settings.ts --voice openai --model gpt-4o-mini-tts -
 
 **Server**
 : `baseUrl` points a voice at another endpoint: a proxy, a regional host, or any OpenAI-compatible server. From
-  inside the container, `localhost` is the machine running the compose.
+  flow-reel itself calls the voice, outside the container, so `localhost` is your own computer.
 
 **Retries**
 : Rate limits (HTTP 429) and server errors are retried with backoff, honouring `Retry-After`. A rejected key fails
-  at once and names the variable to check.
+  at once and names the key to check.
 
 **Repeatability**
 : A cloud voice may not say a line the same way twice. The [reel cache](#the-reel-cache) keeps that from mattering:
@@ -80,11 +92,26 @@ npx flow-reel compose demos/settings.ts --voice openai --model gpt-4o-mini-tts -
 
 Claude isn't a voice: Anthropic has no speech API.
 
-### Keys stay in the environment
+### Keys
 
-A cloud voice reads its key from an environment variable. The host checks it is set and passes it into the container
-by name, so its value is never written to the reel, the manifest, `flow-reel.json` or the command line.
-`flow-reel.json` names the variable (`apiKeyEnv`), never the key: a file with `apiKey` in it is refused.
+A cloud voice sends a key saved with [`flow-reel key set`](../reference/cli.md#key), in the system keychain or a file
+only you can read. `flow-reel.json` names it, never holds it:
+
+```json
+"voice": { "adapter": "openai", "key": { "name": "OPENAI_API_KEY", "scope": "global" } }
+```
+
+- **Scope:** `global` is the key saved for every workspace on this computer (`key set --global`); `local` is this
+  workspace's own (`key set` inside it). Two workspaces can send two values of `OPENAI_API_KEY`.
+- **A known provider's voice with no `key`** sends its usual key, global: `OPENAI_API_KEY` for `openai`.
+- **A key goes to one server.** It is saved with its server: the provider's, for its usual key, or the one `--server`
+  names. A voice whose `baseUrl` points elsewhere is refused before the run starts, naming both, so a cloned project
+  can't send your key to its own server.
+- **The environment doesn't count:** an exported `OPENAI_API_KEY` is never read.
+
+The run's own process reads the key when it voices, and keeps each answer in the run's folder; the composer turns them
+into clips in a container that has no network and no key. A script never runs beside a key, and the key is never
+written to the reel, the manifest, a settings file or a command line: a file with `apiKey` in it is refused.
 
 ## Self-hosted voices
 
@@ -100,7 +127,15 @@ Kokoro, or another local server. Set `baseUrl` to the server's API root (flow-re
 ```
 
 The model and speaker names above are examples, so check your server's own docs for its names. flow-reel asks for
-WAV audio. Add `apiKeyEnv` only if the server needs a key.
+WAV audio. If the server needs a key, save it for that server and name it:
+
+```sh
+npx flow-reel key set KOKORO_KEY --server http://localhost:8880
+```
+
+```json
+"voice": { "adapter": "openai-compatible", "baseUrl": "http://localhost:8880/v1", "model": "kokoro", "key": { "name": "KOKORO_KEY", "scope": "local" } }
+```
 
 ## The built-in local voice
 
@@ -109,8 +144,8 @@ WAV audio. Add `apiKeyEnv` only if the server needs a key.
 no voice is set. For any other model running on your own machine, use a [self-hosted voice](#self-hosted-voices).
 :::
 
-It runs inside the full composer image, on the CPU, through the official Python runtime. Its model and tokenizer are
-pinned and downloaded when the image is built, so it works offline without a key.
+It runs in the [voice server](#the-voice-server), on the CPU, through the official Python runtime. Its model and
+tokenizer are pinned and downloaded when the image is built, so it works offline without a key.
 
 | Setting | Values | Default |
 |---|---|---|
@@ -118,19 +153,35 @@ pinned and downloaded when the image is built, so it works offline without a key
 | `language` | `chinese`, `english`, `french`, `german`, `italian`, `japanese`, `korean`, `portuguese`, `russian`, `spanish` | `english` |
 
 ```sh
-npx flow-reel compose demos/settings.ts --speaker Serena --language english
+npx flow-reel compose reels/settings.reel.ts --speaker Serena --language english
 ```
 
 What to expect:
 
-- Speech is generated after capture finishes, using four CPU threads and more than 5 GiB of process memory.
+- Speech is generated after capture finishes, one comment at a time, using four CPU threads and more than 5 GiB of
+  memory, which the server holds until it stops.
 - On the tested Ryzen 5 3500U, one process generated three short clips (6.4 s of speech) in 147 s, at about 5.4 GiB
   peak memory. Runtime varies with load.
-- A synthesis job times out after 15 minutes, and a step fails rather than return truncated speech.
-- Each clip resets seed 0 with pinned settings. Matching hashes are checked on the tested CPU and image. Byte
-  equality across hardware or architectures isn't guaranteed.
+- A comment times out after 15 minutes, and a step fails rather than return truncated speech.
+- Each clip resets seed 0 with pinned settings, so the same comment gives the same clip on the same CPU, as 0.7's
+  image did. Byte equality across hardware or architectures isn't guaranteed.
 - Speakers differ in how natural they sound in each language. Before a long reel, compose a one-comment script with
   two speakers and listen to both.
+
+### The voice server
+
+The local voice is a server in its own image, `ghcr.io/codeonym-oss/flow-reel-voice:<version>`. It loads its model once
+and answers OpenAI's speech API on `127.0.0.1`, at a port Docker or Podman picks. A compose that needs it starts it,
+and waits about half a minute for the model the first time; the next composes start speaking at once. It stops by
+itself after 30 minutes without a request, and gives its memory back.
+
+```sh
+npx flow-reel voice status   # whether it runs, and where
+npx flow-reel voice start    # start it before composing
+npx flow-reel voice stop     # stop it now
+```
+
+A server of another flow-reel version is stopped and replaced.
 
 ## The reel cache
 

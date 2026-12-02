@@ -1,8 +1,7 @@
 // The composer's ports (GH-27 decision 007; the card painter, GH-76 decision 003). The core depends on these interfaces; the adapters in
 // src/adapters implement them, and src/cli.ts chooses which.
-import type { Bounds, ComposerEvent, EventLog, OverlayKind, Sound } from "./schema/events.ts";
+import type { Bounds, ComposerEvent, OverlayKind, Sound } from "./schema/events.ts";
 import type { cardWords } from "./cards/words.ts";
-import type { ManifestAbout } from "./schema/manifest.ts";
 import type { Transcript } from "./schema/transcript.ts";
 
 export interface ClipRequest { index: number; text: string; file: string }
@@ -38,6 +37,16 @@ export interface Stage {
    * element a callout or a highlight points at.
    */
   overlay(kind: OverlayKind, props: Record<string, unknown>, options: unknown, bounds?: () => Promise<Bounds | undefined>): Promise<void>;
+  /** Runs the press of `combo` (Playwright's key names) as an action of its step, showing its keys (GH-284). */
+  keys<T>(combo: string, run: () => Promise<T>): Promise<T>;
+  /**
+   * Asks a person to do something, as an action of its step (GH-224): holds the run until it is answered, or until
+   * `appeared` finds the `until` element; resolves to the value typed, or the default.
+   */
+  interrupt(message: unknown, options: unknown, appeared?: () => Promise<boolean>): Promise<string | undefined>;
+  /** Whether `text` holds a value typed for a `secret` interrupt: it may be typed only into a password or redacted
+   * field (GH-225 decision 003). */
+  secret(text: string): boolean;
 }
 
 /** One script, open in its E2E tool and ready to replay. */
@@ -49,7 +58,17 @@ export interface Session {
   hideMarker(): Promise<void>;
   /** Runs the script from start to end. */
   run(stage: Stage): Promise<void>;
+  /** What the app shows now, and what the script's last action looked for (GH-170). */
+  showing(): Promise<Showing>;
   close(): Promise<void>;
+}
+
+/** The page as a step failed: a picture, the target looked for, and the elements of its role with their boxes. */
+export interface Showing {
+  picture: Buffer;
+  target?: string;
+  /** The elements of the target's role, when it was looked for by role: at most 30. */
+  elements: { name: string; box: Bounds }[];
 }
 
 export interface LoadedScript {
@@ -57,6 +76,8 @@ export interface LoadedScript {
   viewport: [width: number, height: number];
   /** False when the script turned automatic zoom off. */
   autoZoom: boolean;
+  /** The music under the reel (GH-266): its path, relative to the script, and its volume from 0 to 1. */
+  music?: { file: string; volume: number };
   /** Opens the app on the composer's display, which must already be running. */
   open(): Promise<Session>;
 }
@@ -68,33 +89,10 @@ export interface Integration {
   load(scriptPath: string): Promise<LoadedScript>;
 }
 
-export interface ReelResult {
-  transcript: Transcript;
-  events: EventLog;
-  captions: { srt: string; vtt: string };
-  /** What the manifest says about how the reel was composed; the store adds the file list. */
-  about: ManifestAbout;
-}
-
-/** Where one script's reel is built: its work files, its audio, and the step that publishes it. */
-export interface Reel {
-  /** Intermediate files; the composer writes them, nothing reads them afterwards except to debug. */
-  work: { capture: string; masterInfo: string; stagedVideo: string; voiceBus: string };
-  /** Where the voice's clips go. */
-  audioDir: string;
-  /** The folder a clip's transcript path (`audio/000.wav`) is relative to. */
-  audioRoot: string;
-  /** The reel already on disk for this script, if any: its clips are the reel cache (GH-33 decision 002). */
-  previous?: string;
-  /** The finished video's file name, as the transcript records it. */
-  videoFile: string;
-  /** Writes the transcript, captions, event log and manifest, and replaces the previous reel with this one. */
-  commit(result: ReelResult): void;
-}
-
+/** Where finished reels are kept. */
 export interface ReelStore {
-  /** Starts a new reel for `scriptPath`, beside it or inside `outDir`. */
-  open(scriptPath: string, outDir?: string): Reel;
+  /** Puts a finished reel, the folder `built`, at `reel`, replacing the one there only once the new one is complete. */
+  publish(built: string, reel: string): Promise<void>;
 }
 
 /** One card page to draw, frame by frame. */

@@ -1,0 +1,3 @@
+- 2026-11-29: drafted in the story pass; issue #209 created.
+- 2026-11-29: ticket pass, decided alone: decision 001; impl.md; status planned.
+- 2026-11-29: done in #216.

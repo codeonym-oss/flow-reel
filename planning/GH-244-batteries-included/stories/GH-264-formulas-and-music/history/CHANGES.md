@@ -1,0 +1,2 @@
+- 2026-11-30: drafted and tracked, decided alone under the epic's autonomy.
+- 2026-11-30: done: every ticket merged into studio.

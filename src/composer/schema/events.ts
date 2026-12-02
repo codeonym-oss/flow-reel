@@ -44,7 +44,7 @@ export type SkipStyle = "clock" | "bar";
 export const SKIP_STYLES: readonly SkipStyle[] = ["clock", "bar"];
 
 /** The overlays (GH-76 decision 007). */
-export const OVERLAY_KINDS = ["callout", "highlight", "lowerThird"] as const;
+export const OVERLAY_KINDS = ["callout", "highlight", "lowerThird", "keys"] as const;
 export type OverlayKind = typeof OVERLAY_KINDS[number];
 /**
  * An overlay over the app: its kind and words, the element it points at, the least time the script showed it (`ms`),
@@ -56,7 +56,7 @@ export interface OverlayEvent {
 }
 
 /** The cards a script's `card` words insert (GH-76 decision 001). */
-export const CARD_WORDS = ["intro", "chapter", "feature", "image", "compare", "outro", "custom"] as const;
+export const CARD_WORDS = ["intro", "chapter", "feature", "image", "compare", "code", "diagram", "formula", "chart", "table", "terminal", "quote", "steps", "outro", "custom"] as const;
 export type CardWord = typeof CARD_WORDS[number];
 /**
  * A card inserted into the video (GH-76 decision 002): its kind and checked props, the files it uses by their path in

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A failed run</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.app{--paper:#0a0a0a;--sheet:#121212;--raised:#1a1a1a;--ink:#f5f5f0;--ink2:#b3b3ad;--ink3:#8f8f89;--rule:#2e2e2e;--rule2:#1f1f1f;--now:#ffd400;--nowsoft:rgba(255,212,0,.13);--you:#ffd400;--onyou:#0a0a0a;--fail:#ff7a6b;--failsoft:rgba(255,107,92,.14);--ok:#6fdc9c;--oksoft:rgba(95,211,141,.12);--stale:#8cbcff;--stalesoft:rgba(124,180,255,.13);--bar2:#55554f;background:var(--paper);color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:14px;line-height:1.45}
+.app.light{--paper:#fafaf7;--sheet:#ffffff;--raised:#f2f2ec;--ink:#0a0a0a;--ink2:#4a4a45;--ink3:#64645d;--rule:#dcdcd2;--rule2:#ecece4;--now:#7a6000;--nowsoft:rgba(255,212,0,.24);--fail:#b42318;--failsoft:rgba(198,40,40,.08);--ok:#17703d;--oksoft:rgba(27,122,67,.1);--stale:#1d57b0;--stalesoft:rgba(31,95,191,.1);--bar2:#b9b9b0}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.faint{color:var(--ink3)}.dim{color:var(--ink2)}
+.shell{display:flex;flex-wrap:wrap;align-items:stretch}
+.side{flex:1 1 220px;box-sizing:border-box;padding:20px 14px;border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:4px;background:var(--paper)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px;padding:4px 10px 18px}
+.side a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:9px;text-decoration:none;color:var(--ink2);font-weight:500}
+.side a:hover{background:var(--raised);color:var(--ink)}
+.side a.on{background:var(--raised);color:var(--ink)}
+.side a svg{width:18px;height:18px;flex:none}
+.side .n{margin-left:auto;font:500 12px "JetBrains Mono",monospace;color:var(--ink3)}
+.side .n.hot{background:var(--fail);color:#0a0a0a;border-radius:999px;padding:1px 8px}
+.side .n.live{color:var(--now)}
+.side .sp{flex:1;min-height:24px}
+.engine{margin-top:8px;padding:12px;border:1px solid var(--rule);border-radius:10px;font-size:12px;display:grid;gap:4px}
+.main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 32px;border-bottom:1px solid var(--rule)}
+.search{flex:1 1 260px;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border:1px solid var(--rule);border-radius:9px;background:var(--sheet);color:var(--ink3)}
+.search input{flex:1;background:none;border:0;color:var(--ink);font:inherit;outline:none;min-width:0}
+.kbd{font:500 11px "JetBrains Mono",monospace;border:1px solid var(--rule);border-radius:5px;padding:1px 6px;color:var(--ink3)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 14px;border-radius:9px;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);font:500 13px "IBM Plex Sans",sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--ink3)}
+.btn.pri{background:var(--you);color:var(--onyou);border-color:var(--you)}
+.btn.ghost{background:none;border-color:transparent;color:var(--ink2)}
+.btn.sm{min-height:32px;padding:0 10px;font-size:12px}
+.btn svg{width:16px;height:16px}
+.iconbtn{position:relative;width:40px;height:40px;padding:0}
+.iconbtn .dot{position:absolute;top:6px;right:6px;min-width:16px;height:16px;border-radius:999px;background:var(--fail);color:#0a0a0a;font:600 10px/16px "JetBrains Mono",monospace;text-align:center}
+.page{padding:28px 32px 48px;display:flex;flex-direction:column;gap:24px;max-width:1240px;width:100%;box-sizing:border-box}
+h1{font-size:28px;line-height:1.2;margin:0;font-weight:600;letter-spacing:-.015em}
+h2{font-size:16px;margin:0;font-weight:600}
+.label{font:500 11px/1.2 "JetBrains Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.card{background:var(--sheet);border:1px solid var(--rule);border-radius:14px;padding:20px;box-sizing:border-box;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.b-ok{background:var(--oksoft);color:var(--ok)}.b-stale{background:var(--stalesoft);color:var(--stale)}.b-fail{background:var(--failsoft);color:var(--fail)}.b-now{background:var(--nowsoft);color:var(--now)}.b-mute{background:var(--raised);color:var(--ink2)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.kpi b{display:block;font:500 30px/1.1 "JetBrains Mono",monospace;letter-spacing:-.02em;margin:10px 0 6px}
+.att{display:grid;gap:0}
+.att-item{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;padding:16px 0;border-top:1px solid var(--rule2)}
+.att-item:first-of-type{border-top:0}
+.sev{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:none}
+.sev svg{width:17px;height:17px}
+.att-body{flex:1 1 320px;min-width:0;display:grid;gap:4px}
+.att-body b{font-weight:600}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:150px;padding-top:8px;border-bottom:1px solid var(--rule)}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;min-width:0}
+.bar i{display:block;border-radius:3px 3px 0 0}
+.axis{display:flex;gap:6px;margin-top:6px}.axis span{flex:1;text-align:center;font:10px "JetBrains Mono",monospace;color:var(--ink3)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.hbar{display:grid;grid-template-columns:90px 1fr 70px;gap:10px;align-items:center;font-size:13px;padding:5px 0}
+.track{height:10px;border-radius:5px;background:var(--raised);overflow:hidden}
+.track i{display:block;height:100%;border-radius:5px}
+.stack{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px}
+.thumb{aspect-ratio:16/9;border-radius:10px;background:var(--raised);border:1px solid var(--rule);position:relative;overflow:hidden}
+.thumb .win{position:absolute;inset:12% 8% 14% 8%;background:#f6f6f3;border-radius:5px;display:grid;grid-template-columns:22% 1fr;gap:6%;padding:5%}
+.thumb .win span{display:block;background:#dcdce4;border-radius:3px}
+.thumb .win .c{display:grid;gap:8%;align-content:start}
+.thumb .win .acc{background:#4a63ff;height:100%}
+.thumb .len{position:absolute;right:8px;bottom:8px;font:500 11px "JetBrains Mono",monospace;background:rgba(0,0,0,.75);color:#fff;padding:2px 6px;border-radius:5px}
+.reels{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.reel{display:grid;gap:8px;text-decoration:none}
+.prog{height:6px;border-radius:3px;background:var(--raised);overflow:hidden}.prog i{display:block;height:100%;background:var(--now)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px}
+.livepill{display:inline-flex;align-items:center;gap:10px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--now);background:var(--nowsoft);text-decoration:none;font-size:13px;white-space:nowrap}
+.livepill b{font-weight:600}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--now);box-shadow:0 0 0 4px var(--nowsoft)}
+.more{min-height:32px}
+details.fold{border:1px solid var(--rule);border-radius:14px;background:var(--sheet);padding:0}
+details.fold>summary{list-style:none;cursor:pointer;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;font-weight:600}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary .faint{font-weight:400;font-size:13px}
+details.fold[open]>summary{border-bottom:1px solid var(--rule2)}
+details.fold>.in{padding:20px}
+.phases{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.ph{display:grid;gap:6px;font-size:12px;color:var(--ink3)}
+.ph i{display:block;height:6px;border-radius:3px;background:var(--rule)}
+.ph.done i{background:var(--ok)}.ph.bad i{background:var(--fail)}.ph.bad{color:var(--fail)}
+.verdict{border-color:var(--fail);background:var(--failsoft)}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.shot{display:grid;gap:8px}
+.screen{aspect-ratio:16/10;border-radius:10px;background:#f6f6f3;border:1px solid var(--rule);position:relative;overflow:hidden}
+.screen .bar{position:absolute;left:0;right:0;top:0;height:12%;background:#eaeaef}
+.screen .side2{position:absolute;left:0;top:12%;bottom:0;width:20%;background:#efeff3}
+.screen .b{position:absolute;right:6%;top:3%;height:6%;border-radius:4px;background:#4a63ff;color:#fff;font:600 10px/1 "IBM Plex Sans",sans-serif;display:flex;align-items:center;padding:0 8px}
+.screen .ring{position:absolute;border:2px dashed #e5484d;border-radius:6px}
+.screen .ringok{position:absolute;border:2px solid #ffd400;border-radius:6px}
+.code{font:13px/1.7 "JetBrains Mono",monospace;background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:12px 14px;overflow-x:auto;white-space:pre}
+.code .del{color:var(--fail)}.code .add{color:var(--ok)}.code .ln{color:var(--ink3)}
+.steps{display:grid;gap:0}
+.st{display:grid;grid-template-columns:30px 1fr 70px;gap:10px;padding:10px 0;border-top:1px solid var(--rule2);font-size:13px;align-items:center}
+.st:first-child{border-top:0}
+.st .k{font:500 11px "JetBrains Mono",monospace;color:var(--ink3)}
+.st.bad{color:var(--fail)}.st.bad .k{color:var(--fail)}
+.st.skip{color:var(--ink3)}
+details{border:1px solid var(--rule);border-radius:12px;padding:14px 16px;background:var(--sheet)}
+summary{cursor:pointer;font-weight:600}
+.layout{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.left{flex:999 1 560px;min-width:0;display:grid;gap:20px}
+.right{flex:1 1 320px;min-width:0;display:grid;gap:16px}
+</style>
+</helmet>
+<div class="app {{modeClass}}" style="width: 100%;">
+<div class="shell">
+<nav class="side" aria-label="Studio">
+  <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="7" fill="none" stroke="currentColor" stroke-width="1.6"></rect><path d="M6 17h4M12 17h8M6 13h10M6 9h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path><circle cx="17" cy="9" r="2" fill="#ffd400"></circle></svg>flow-reel</div>
+  <a href="Main.dc.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9l7-6 7 6v8H3z"></path><path d="M8 17v-5h4v5"></path></svg>Home<span class="n hot" aria-label="4 need you">4</span></a>
+  <a href="Reels.dc.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2"></rect><path d="M8.5 7.5v5l4-2.5z"></path></svg>Reels</a>
+  <a href="Activity.dc.html" class="on" aria-current="page"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 10h4l2-6 4 12 2-6h4"></path></svg>Runs</a>
+  <div class="sp"></div>
+  <a href="Settings.dc.html"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="2.5"></circle><path d="M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8"></path></svg>Settings</a>
+</nav>
+<div class="main">
+  <header class="top">
+    <button class="btn" type="button" aria-label="Project: Orbit web">Orbit web <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+    <label class="search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5L14 14"></path></svg><input type="search" placeholder="Find a reel, or a line someone says in one" aria-label="Search"><span class="kbd">Ctrl K</span></label>
+    <a class="livepill" href="Activity.dc.html" aria-label="Running now: saved-views.reel, recording step 3 of 7, about 1:30 left; 1 more waiting"><span class="pulse" aria-hidden="true"></span><b>saved-views</b><span class="dim">recording 3/7 · 1:30 left</span><span class="faint">+1 waiting</span></a>
+    <a class="btn iconbtn" href="Main.dc.html#activity" aria-label="What happened, 2 new"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 8a5 5 0 0110 0v4l1.5 2.5h-13L5 12z"></path><path d="M8 17a2 2 0 004 0"></path></svg><span class="dot">2</span></a>
+    <a class="btn" href="Reels.dc.html#drafts"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg>New reel</a>
+  </header>
+
+  <div class="page">
+    <nav class="faint" aria-label="Breadcrumb" style="font-size: 13px;"><a href="Activity.dc.html">Runs</a> / Orbit web / run 41</nav>
+    <div class="row" style="justify-content: space-between; align-items: flex-end;">
+      <div style="display: grid; gap: 8px;">
+        <div class="row" style="gap: 10px;"><h1>settings.reel didn't finish</h1><span class="badge b-fail">Failed at step 4 of 7</span></div>
+        <span class="dim">Run 41 · started 12 minutes ago from the studio · stopped after 0:42, while recording</span>
+      </div>
+      <div class="row"><button class="btn" type="button">Run again</button></div>
+    </div>
+
+    <div class="phases" role="img" aria-label="Recording failed; voicing, planning, rendering and publishing didn't start">
+      <div class="ph bad"><i></i>Recording · failed</div><div class="ph"><i></i>Voicing</div><div class="ph"><i></i>Planning</div><div class="ph"><i></i>Rendering</div><div class="ph"><i></i>Publishing</div>
+    </div>
+
+    <div class="layout">
+      <div class="left">
+        <section class="card verdict" aria-labelledby="why-h" style="display: grid; gap: 12px;">
+          <span class="label" style="color: var(--fail);">What went wrong</span>
+          <h2 id="why-h" style="font-size: 20px;">The script waited 10 seconds for the button "Save view", and the page never showed one.</h2>
+          <span class="dim">Most likely its label changed. In the same place the page now has a button called "Save". Your last good run, 9 days ago, clicked "Save view" there.</span>
+          <span class="faint" style="font-size: 13px;">Nothing was published: the reel from 9 days ago is still there. A recording failure can't go on, so the fix needs a new run, about 3 minutes.</span>
+        </section>
+
+        <section class="card" aria-labelledby="fix-h" style="display: grid; gap: 12px;">
+          <div class="row" style="justify-content: space-between;"><h2 id="fix-h">A fix to try</h2><span class="faint" style="font-size: 12px;">reels/settings.reel.ts</span></div>
+          <div class="code"><span class="ln">38 </span><span class="del">-  await page.getByRole("button", { name: "Save view" }).click();</span>
+<span class="ln">38 </span><span class="add">+  await page.getByRole("button", { name: "Save" }).click();</span></div>
+          <div class="row"><button class="btn pri" type="button">Copy the fix for your agent</button><button class="btn" type="button">Open the script at line 38</button><button class="btn ghost" type="button">It's a bug in the app</button></div>
+          <span class="faint" style="font-size: 12px;">The comment of step 4 says "Save the view". If the button is called Save now, it may need rewording too.</span>
+        </section>
+        <section class="card" aria-labelledby="see-h" style="display: grid; gap: 14px;">
+          <h2 id="see-h">What the app showed</h2>
+          <div class="shots">
+            <div class="shot">
+              <div class="screen" role="img" aria-label="Now: the page at the moment it failed, with a Save button at the top right and no Save view button"><div class="bar"></div><div class="side2"></div><span class="b">Save</span><div class="ring" style="right: 4%; top: 1.5%; width: 14%; height: 9%;"></div></div>
+              <span class="dim" style="font-size: 13px;"><b style="color: var(--fail);">Now</b>, at 0:42. The dashed box is where it looked.</span>
+            </div>
+            <div class="shot">
+              <div class="screen" role="img" aria-label="Run 38, 9 days ago: the same page with a Save view button, outlined"><div class="bar"></div><div class="side2"></div><span class="b">Save view</span><div class="ringok" style="right: 4%; top: 1.5%; width: 17%; height: 9%;"></div></div>
+              <span class="dim" style="font-size: 13px;"><b>Run 38</b>, 9 days ago, at the same step.</span>
+            </div>
+          </div>
+        </section>
+
+
+        <details>
+          <summary>What the browser and the script printed (3 lines)</summary>
+          <div class="code" style="margin-top: 12px;">0:31  browser  GET /api/views 200
+0:32  browser  warning: the prop "label" is deprecated, use "children"
+0:42  script   TimeoutError: locator.click: waiting for getByRole('button', { name: 'Save view' })</div>
+        </details>
+      </div>
+
+      <div class="right">
+        <section class="card" aria-labelledby="steps-h">
+          <h2 id="steps-h" style="margin-bottom: 8px;">Steps</h2>
+          <div class="steps">
+            <div class="st"><span class="k">1</span><span>Open Settings</span><span class="mono faint">4.1 s</span></div>
+            <div class="st"><span class="k">2</span><span>"Views keep the filters you use"</span><span class="mono faint">6.8 s</span></div>
+            <div class="st"><span class="k">3</span><span>Pick Active</span><span class="mono faint">5.2 s</span></div>
+            <div class="st bad"><span class="k">4</span><span>"Save the view": button not found</span><span class="mono">10.0 s</span></div>
+            <div class="st skip"><span class="k">5</span><span>Name it</span><span class="mono">·</span></div>
+            <div class="st skip"><span class="k">6</span><span>It's in the sidebar</span><span class="mono">·</span></div>
+            <div class="st skip"><span class="k">7</span><span>Open it again</span><span class="mono">·</span></div>
+          </div>
+        </section>
+        <section class="card" style="display: grid; gap: 8px;">
+          <h2>This script lately</h2>
+          <div class="row" style="gap: 6px;" role="img" aria-label="Last 6 runs: 5 done, then this failure">
+            <span class="badge b-ok">38</span><span class="badge b-ok">36</span><span class="badge b-ok">33</span><span class="badge b-ok">30</span><span class="badge b-ok">27</span><span class="badge b-fail">41</span>
+          </div>
+          <span class="faint" style="font-size: 12px;">It had never failed before. Something in the app changed between run 38 and today.</span>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { modeClass: (this.props.mode ?? 'dark') === 'light' ? 'light' : '' };
+  }
+}
+</script>
+</body>
+</html>

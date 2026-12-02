@@ -42,17 +42,17 @@ If flow-reel isn't installed yet, Claude offers to run `npm install --save-dev f
 
 ## Set up a voice first
 
-Composing speaks every comment, and a cloud voice does that in seconds. **Set its key in your shell before you start
-Claude**, so the composer can read it from the environment:
+Composing speaks every comment, and a cloud voice does that in seconds. **Save its key in your own terminal before you
+start Claude:**
 
 ```sh
-export OPENAI_API_KEY=...      # or GEMINI_API_KEY, ELEVENLABS_API_KEY, ...
+npx flow-reel key set OPENAI_API_KEY      # or GEMINI_API_KEY, ELEVENLABS_API_KEY, ...; asks for the key
 claude
 ```
 
 :::{important}
-Never paste an API key into the conversation. flow-reel reads keys only from environment variables, and the plugin
-tells the agent never to ask for one or print one. `flow-reel.json` names the variable (`apiKeyEnv`), never the key.
+Never paste an API key into the conversation. flow-reel reads keys only from what `flow-reel key set` saved, and the
+plugin tells the agent never to ask for one or print one. `flow-reel.json` names the key (`voice.key`), never holds it.
 :::
 
 Without a key, Claude uses the built-in local voice (Qwen3-TTS 0.6B). It works offline, but takes about a minute a
@@ -111,7 +111,7 @@ with an intro and outro card in our brand (logo in public/logo.svg, accent #D633
 ```
 
 ```text
-Make a French version of demos/onboarding/script.ts, with comments translated
+Make a French version of reels/onboarding.reel.ts, with comments translated
 and the voice set to French.
 ```
 
@@ -120,11 +120,11 @@ The deploy step in the reel takes two minutes of nothing. Skip it and show how l
 ```
 
 ```text
-Screen demos/billing.reel and tell me if it's ready to post. Don't change anything.
+Screen reels/out/billing.reel and tell me if it's ready to post. Don't change anything.
 ```
 
 ```text
-Compare demos/onboarding.reel with the one on main and tell me what changed.
+Compare reels/out/onboarding.reel with the one on main and tell me what changed.
 ```
 
 ## Logins and data

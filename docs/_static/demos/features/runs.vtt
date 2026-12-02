@@ -1,0 +1,30 @@
+WEBVTT
+
+1
+00:00:00.634 --> 00:00:09.067
+Every compose is a run. It keeps going on its own, even if you close the terminal.
+
+2
+00:00:09.139 --> 00:00:15.833
+Detach starts a run and hands the terminal back at once. Watch follows it. Wait returns when it ends.
+
+3
+00:00:15.909 --> 00:00:21.967
+A run that stops goes on from where it was. Recording, voicing and planning are never done twice.
+
+4
+00:00:22.042 --> 00:00:29.500
+Two runs take turns at the heavy work, so your computer stays usable.
+
+5
+00:00:29.581 --> 00:00:33.300
+A run is like this deploy: you start it, and it gets on with it.
+
+6
+00:00:33.390 --> 00:00:36.800
+And every phase is logged, for logs to print later.
+
+7
+00:00:36.877 --> 00:00:41.333
+Cancel ends a run. Clean frees its files and keeps its history.
+

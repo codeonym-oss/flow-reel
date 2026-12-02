@@ -3,23 +3,16 @@ import { rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Timeline } from "../timeline.ts";
 import type { ComposerEvent } from "../schema/events.ts";
-import { assembleSfx } from "./sound-mix.ts";
+import { assembleSfx, type Music } from "./sound-mix.ts";
+import { videoFrames } from "./recording.ts";
 import { polishFilters } from "./polish-render.ts";
+import { focusTrack } from "../focus.ts";
 import type { DrawnOverlay } from "./overlays.ts";
 
 function ffmpeg(args: string[]): string {
   return execFileSync("ffmpeg", ["-hide_banner", "-nostdin", "-y", ...args], {
     encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 4 << 20,
   });
-}
-
-/** The frame count an MP4's header records: ffmpeg writes one entry per frame, so nothing needs decoding. */
-export function videoFrames(file: string): number {
-  const result = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0",
-    "-show_entries", "stream=nb_frames", "-of", "csv=p=0", file], { encoding: "utf8" });
-  const frames = Number(result.trim());
-  if (!Number.isInteger(frames) || frames <= 0) throw new Error(`invalid frame count in ${file}`);
-  return frames;
 }
 
 function audioDurationMs(file: string): number {
@@ -69,23 +62,35 @@ function assembleVoice(voice: string, audioDir: string, timeline: Timeline): boo
   return true;
 }
 
+// A linear gain to -16 LUFS. Where it would lift peaks over the ceiling, a limiter, run at 192 kHz to catch the
+// peaks between samples, holds them at -2.5 dBFS; that moves the loudness a little, so the gain is corrected until
+// the result lands (GH-241). The decoded delivery is measured again after encoding. A cut of more than 3 dB is said.
 function normalizeAudio(bus: string, voice: string, samples: number): void {
-  const m = measureLoudness(bus);
-  // A 0.5 dB pre-encode margin leaves room for AAC true-peak overshoot. Verify the decoded result below.
-  const filter = `loudnorm=I=-16:LRA=11:TP=-2:measured_I=${m.input_i}:measured_TP=${m.input_tp}` +
-    `:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`;
-  ffmpeg(["-v", "error", "-i", bus, "-af", `${filter},aresample=48000,apad=whole_len=${samples},atrim=end_sample=${samples}`,
-    "-ar", "48000", "-ac", "2", "-c:a", "pcm_s24le", voice]);
+  const measured = measureLoudness(bus);
+  let gain = -16 - Number(measured.input_i);
+  for (let pass = 1; ; pass++) {
+    ffmpeg(["-v", "error", "-i", bus, "-af", `volume=${gain.toFixed(2)}dB,aresample=192000,` +
+      `alimiter=limit=0.75:level=false:attack=1:release=50,aresample=48000,apad=whole_len=${samples},atrim=end_sample=${samples}`,
+      "-ar", "48000", "-ac", "2", "-c:a", "pcm_s24le", voice]);
+    const result = measureLoudness(voice);
+    const off = -16 - Number(result.input_i);
+    if (Math.abs(off) <= 0.1 || pass === 4) {
+      const cut = Number(measured.input_tp) + gain - Number(result.input_tp);
+      if (cut > 3) console.warn(`flow-reel: the loudest moments were held down ${cut.toFixed(1)} dB so the speech reaches -16 LUFS; a sharp sound may be quieter than designed`);
+      return;
+    }
+    gain += off;
+  }
 }
 
 /**
  * The filters that make the capture (input 0) into the timeline's frames, labelled [master]: spans of the capture,
  * cloned frames (GH-32 decision 003) and cards, each from its rendered clip (GH-76 decision 003), the clips being
- * inputs `firstClip` on. Without insertions or stretches it is the capture itself.
+ * inputs `firstClip` on. Without insertions, stretches or skips it is the capture itself.
  */
 function masterFilters(timeline: Timeline, clips: Readonly<Record<string, string>>, firstClip: number,
   [width, height]: [number, number]): { inputs: string[]; filters: string } {
-  if (!timeline.insertions.length && !timeline.stretches.length) return { inputs: [], filters: "[0:v]null[master]" };
+  if (!timeline.insertions.length && !timeline.stretches.length && !timeline.skips.length) return { inputs: [], filters: "[0:v]null[master]" };
   const inputs: string[] = [];
   const filters: string[] = [];
   const labels: string[] = [];
@@ -155,11 +160,15 @@ interface RenderOptions {
   sound?: boolean;
   /** False when the script turned automatic zoom off. */
   autoZoom?: boolean;
+  /** The music under the reel, its file's full path (GH-266). */
+  music?: Music;
+  /** Where to write the focus track, the camera's point in the video (GH-293). */
+  focus?: string;
 }
 
-export function renderTimeline({ capture, video, voice, audioDir, viewport: [width, height], timeline, clips = {}, overlays = [], events = [], sound = true, autoZoom = true }: RenderOptions): void {
+export function renderTimeline({ capture, video, voice, audioDir, viewport: [width, height], timeline, clips = {}, overlays = [], events = [], sound = true, autoZoom = true, music, focus }: RenderOptions): void {
   const hasVoice = assembleVoice(voice, audioDir, timeline);
-  const effects = assembleSfx(events, timeline, hasVoice ? voice : undefined, dirname(voice), sound);
+  const effects = assembleSfx(events, timeline, hasVoice ? voice : undefined, dirname(voice), sound, music);
   let audio = hasVoice ? voice : effects;
   if (hasVoice && effects) {
     audio = join(dirname(voice), "mix.wav");
@@ -169,11 +178,12 @@ export function renderTimeline({ capture, video, voice, audioDir, viewport: [wid
     "stream=width,height", "-of", "json", capture], { encoding: "utf8" })).streams[0];
   // The timeline's frames go straight into the one delivery encode: no master file in between.
   const master = masterFilters(timeline, clips, audio ? 2 : 1, [dimensions.width, dimensions.height]);
-  const polish = polishFilters(events, { viewport: [width, height], source: [dimensions.width, dimensions.height],
+  const camera = { viewport: [width, height] as [number, number], source: [dimensions.width, dimensions.height] as [number, number],
     fps: timeline.fps, frames: timeline.frames - timeline.cutFrames, autoZoom, stretches: timeline.stretches,
     // Nothing is drawn over a card either, and the crop is full (GH-62 decision 003).
-    cardSpans: timeline.cards.map(({ startMs, endMs }) => ({ startMs, endMs })), overlays },
-    video, (audio ? 2 : 1) + master.inputs.length / 2);
+    cardSpans: timeline.cards.map(({ startMs, endMs }) => ({ startMs, endMs })) };
+  const polish = polishFilters(events, { ...camera, overlays }, video, (audio ? 2 : 1) + master.inputs.length / 2);
+  if (focus) writeFileSync(focus, `${JSON.stringify(focusTrack(events, camera))}\n`);
   const graph = video + ".filters";
   writeFileSync(graph, `${master.filters};[master]trim=start_frame=${timeline.cutFrames},setpts=PTS-STARTPTS[trimmed];${polish.filters}`);
   // FFmpeg 8+ removed the old script option; the recording image still uses FFmpeg 6.

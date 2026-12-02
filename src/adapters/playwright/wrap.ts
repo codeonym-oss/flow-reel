@@ -4,6 +4,7 @@
 // flash(), zoomIn() and zoomOut() (GH-32 decisions 001 and 006).
 import type { Locator, Page } from "playwright";
 import type { Bounds, Point, ComposerEvent, Sound } from "../../composer/schema/events.ts";
+import { focusedUnseen, redactions, typedUnseen } from "./redact.ts";
 import type { Stage } from "../../composer/ports.ts";
 import { easeInOutCubic, moveDuration, pathPoints } from "../../composer/easing.ts";
 import { checkSound } from "../../composer/sounds.ts";
@@ -19,7 +20,7 @@ export interface WrapOptions {
   /** CSS pixels; defaults to the page's emulated viewport. */
   viewport?: [width: number, height: number];
   /** Steps and sounds; without it, actions just run. */
-  stage?: Pick<Stage, "comment" | "sound" | "action" | "checkEffect" | "overlay">;
+  stage?: Pick<Stage, "comment" | "sound" | "action" | "checkEffect" | "overlay" | "keys" | "secret">;
 }
 
 const CHAR_DELAY_MS = 60;
@@ -34,27 +35,31 @@ const LOCATOR_FACTORIES = new Set([
 ]);
 // page.<action>(selector, ...rest) runs as locator(selector).<action>(...rest), so it is animated the same way.
 const PAGE_SELECTOR_ACTIONS = new Set([
-  "click", "dblclick", "hover", "check", "uncheck", "setChecked", "fill", "type", "selectOption",
+  "click", "dblclick", "hover", "check", "uncheck", "setChecked", "fill", "type", "selectOption", "press",
 ]);
 // Calls that act on the page (or hand out objects that do) but that the wrapper can't animate: they run as is,
 // with a warning. Those that return a promise run as actions of their step.
 const PAGE_UNCOVERED = new Set([
-  "press", "tap", "dragAndDrop", "setInputFiles", "evaluate", "evaluateHandle", "dispatchEvent", "focus",
+  "tap", "dragAndDrop", "setInputFiles", "evaluate", "evaluateHandle", "dispatchEvent", "focus",
   "frame", "frames", "mainFrame",
 ]);
 const PAGE_HANDOUTS = new Set(["frame", "frames", "mainFrame"]);
 // Navigation runs as an action of its step, so a comment before it is spoken with it.
 const PAGE_NAVIGATION = new Set(["goto", "reload", "goBack", "goForward"]);
 const LOCATOR_UNCOVERED = new Set([
-  "tap", "dragTo", "setInputFiles", "dispatchEvent", "evaluate", "evaluateAll", "focus", "press", "clear", "selectText",
+  "tap", "dragTo", "setInputFiles", "dispatchEvent", "evaluate", "evaluateAll", "focus", "clear", "selectText",
 ]);
 const MOUSE_UNCOVERED = new Set(["move", "click", "dblclick", "down", "up"]);
-const KEYBOARD_UNCOVERED = new Set(["press", "down", "up", "insertText"]);
+const KEYBOARD_UNCOVERED = new Set(["down", "up", "insertText"]);
 // Inputs Playwright fills by setting their value: typing into them character by character doesn't work.
 const VALUE_INPUT_TYPES = ["date", "datetime-local", "month", "week", "time", "color", "range"];
 
 type Button = "left" | "right" | "middle";
 interface ActionOptions { button?: Button; position?: { x: number; y: number }; timeout?: number; force?: boolean }
+/** What a password or redacted field's typing logs: each character as `*`, or `•` when Playwright types it another way, so the
+ * typing's sounds and zoom keep their timing (GH-224 decision 004). */
+export const masked = (text: string): string => [...text].map((char) => /^[\x20-\x7e\r\n]$/.test(char) ? "*" : "•").join("");
+
 const optionsOf = (value: unknown): ActionOptions => (value && typeof value === "object" ? value as ActionOptions : {});
 
 /** What a locator carries from its chained words to its next action. */
@@ -72,12 +77,15 @@ export function wrapPage(page: Page, options: WrapOptions): Page {
 /** The wrapped page and the standalone effect words, which share the wrapper's clock and pointer. */
 export function wrapScript(page: Page, options: WrapOptions) {
   const { clock, events, fps = 30 } = options;
-  const stage = options.stage ?? { comment() {}, sound() {}, action: (run) => run(), checkEffect() {}, overlay: async () => {} };
+  const stage = options.stage ?? { comment() {}, sound() {}, action: (run) => run(), checkEffect() {}, overlay: async () => {}, keys: (_, run) => run(), secret: () => false };
+  const covers = redactions(page);
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const warned = new Set<string>();
   const [vw, vh] = options.viewport ?? [page.viewportSize()?.width ?? 1920, page.viewportSize()?.height ?? 1080];
   const viewport = { width: vw, height: vh };
   let pointer: Point = [viewport.width / 2, viewport.height / 2];
+  // What the script's last locator action looked for (GH-170).
+  let looking: string | undefined;
 
   const warnOnce = (name: string) => {
     if (warned.has(name)) return;
@@ -170,9 +178,16 @@ export function wrapScript(page: Page, options: WrapOptions) {
     if (position) events.push({ t: clock.now(), type: "click", ...position, button, target });
   };
 
-  // Logs the typing intent, then types at the fixed readable speed.
-  async function typeText(text: string, target: string, bounds: Bounds | undefined, press: (text: string) => Promise<unknown>) {
-    events.push({ t: clock.now(), type: "type", text, charDelayMs: CHAR_DELAY_MS, target, ...(bounds ? { bounds } : {}) });
+  // Logs the typing intent, then types at the fixed readable speed. Into a password or redacted field, only a mask is
+  // logged (GH-224 decision 004), and only there may a secret be typed (GH-225 decision 003).
+  async function typeText(text: string, target: string, bounds: Bounds | undefined, press: (text: string) => Promise<unknown>,
+    hidden: () => Promise<boolean>) {
+    const unseen = await hidden().catch(() => false);
+    if (!unseen && stage.secret(text)) {
+      throw new Error(`${target === "keyboard" ? "the focused element" : target} isn't a password field or redacted: a secret typed there would show in the reel`);
+    }
+    const logged = unseen ? masked(text) : text;
+    events.push({ t: clock.now(), type: "type", text: logged, charDelayMs: CHAR_DELAY_MS, target, ...(bounds ? { bounds } : {}) });
     await paced(text.length * CHAR_DELAY_MS + BUDGET_MS.typeTail, () => press(text));
   }
 
@@ -187,7 +202,8 @@ export function wrapScript(page: Page, options: WrapOptions) {
       return result;
     };
     const typeInto = (text: string, bounds: Bounds | undefined, timeout?: number) =>
-      typeText(text, target, bounds, (t) => locator.pressSequentially(t, { delay: CHAR_DELAY_MS, timeout }));
+      typeText(text, target, bounds, (t) => locator.pressSequentially(t, { delay: CHAR_DELAY_MS, timeout }),
+        () => locator.evaluate(typedUnseen));
     // Typing sets these inputs' values only through fill(); a click would also open the browser's picker.
     const setsValueDirectly = async () => {
       try {
@@ -249,19 +265,24 @@ export function wrapScript(page: Page, options: WrapOptions) {
         // Overlays on the element, shown until the script's next action (GH-76 decision 007).
         if (prop === "callout") return (text: unknown, o?: unknown) => stage.overlay("callout", { text }, o, () => bring(locator));
         if (prop === "highlight") return (o?: unknown) => stage.overlay("highlight", {}, o, () => bring(locator));
+        // Covered in the page for the rest of the run; not an action (GH-225).
+        if (prop === "redact") return (o?: unknown) => covers.add(locator, o);
         const value = Reflect.get(obj, prop, receiver);
         if (typeof prop !== "string" || typeof value !== "function") return value;
         const original = value.bind(obj);
-        if (prop in actions) return (...args: unknown[]) => stage.action(() => zoomOutAfter(() => actions[prop](original, args)));
+        if (prop in actions) return (...args: unknown[]) => { looking = target; return stage.action(() => zoomOutAfter(() => actions[prop](original, args))); };
         // Each locator all() hands out is wrapped, so looping over matches animates like any other locator.
         if (prop === "all") return async () => ((await original()) as Locator[]).map((l) => wrapLocator(l, chain));
         if (LOCATOR_FACTORIES.has(prop)) return (...args: unknown[]) => wrapLocator(original(...args), chain);
-        if (LOCATOR_UNCOVERED.has(prop)) {
+        if (LOCATOR_UNCOVERED.has(prop) || prop === "press") {
           return (...args: unknown[]) => {
-            warnOnce(`locator.${prop}`);
-            if (!chain.sound && !chain.zoomIn && !chain.flash && !chain.zoomOut) return stage.action(() => original(...args));
+            looking = target;
+            // A press has no pointer move either, but shows its keys on the screen (GH-284).
+            const run = <T>(act: () => Promise<T>) => prop === "press" ? stage.keys(String(args[0]), act) : stage.action(act);
+            if (prop !== "press") warnOnce(`locator.${prop}`);
+            if (!chain.sound && !chain.zoomIn && !chain.flash && !chain.zoomOut) return run(() => original(...args));
             // No pointer move to start a zoom with: it starts with the action, framing the element's box.
-            return stage.action(() => zoomOutAfter(async () => {
+            return run(() => zoomOutAfter(async () => {
               if (chain.zoomIn) {
                 const box = await locator.boundingBox().catch(() => null);
                 const at: Point = box ? [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)] : pointer;
@@ -300,9 +321,11 @@ export function wrapScript(page: Page, options: WrapOptions) {
       const value = Reflect.get(obj, prop, receiver);
       if (typeof prop !== "string" || typeof value !== "function") return value;
       const original = value.bind(obj);
+      if (prop === "press") return (key: string, o?: unknown) => stage.keys(String(key), () => original(key, o));
       if (prop === "type") {
         return (text: string) => stage.action(() =>
-          typeText(String(text), "keyboard", undefined, (t) => original(t, { delay: CHAR_DELAY_MS })));
+          typeText(String(text), "keyboard", undefined, (t) => original(t, { delay: CHAR_DELAY_MS }),
+            () => page.evaluate(focusedUnseen)));
       }
       if (KEYBOARD_UNCOVERED.has(prop)) {
         return (...args: unknown[]) => { warnOnce(`page.keyboard.${prop}`); return stage.action(() => original(...args)); };
@@ -336,6 +359,8 @@ export function wrapScript(page: Page, options: WrapOptions) {
 
   return {
     page: wrapped,
+    /** What the script's last locator action looked for. */
+    looking: () => looking,
     /** Flashes the screen now. */
     flash: (o?: unknown) => { stage.checkEffect("flash"); events.push({ t: clock.now(), type: "flash", ...flashSettings(o) }); },
     /** Zooms in on wherever the pointer is. */

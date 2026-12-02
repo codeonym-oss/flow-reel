@@ -1,0 +1,26 @@
+WEBVTT
+
+1
+00:00:00.599 --> 00:00:08.733
+Dates on screen change every day, so the same script makes a different reel tomorrow.
+
+2
+00:00:08.804 --> 00:00:13.900
+Give the script a date. The page starts on it, and its clock runs on from there.
+
+3
+00:00:13.972 --> 00:00:23.033
+It's useful for screenshots in the docs, for comparing two reels, and for apps that greet you by the day.
+
+4
+00:00:23.111 --> 00:00:27.800
+Whenever this reel is made, Beacon says it is Saturday, the fourteenth of March.
+
+5
+00:00:27.867 --> 00:00:30.300
+Everything else in the app works as usual.
+
+6
+00:00:30.376 --> 00:00:33.500
+One line, and your reels stop drifting.
+

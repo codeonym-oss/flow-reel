@@ -10,16 +10,16 @@ folder; the shared files are two levels up.
 
 ## 1. Understand the feedback
 
-Map each piece of feedback to the steps it concerns: read the script, the brief if there is one, `transcript.json`
+If the person left notes in the studio, start from `npx flow-reel notes <script>`
+(`<skill-dir>/../../references/studio.md`). Map each piece of feedback to the steps it concerns: read the script, the brief if there is one, `transcript.json`
 (each step's comment and times) and `events.json`. If the feedback is vague ("make it better"), screen the reel first
 with the `screening` skill (`<skill-dir>/../screening/SKILL.md`) and propose concrete changes.
 
-If the feedback asks for something flow-reel doesn't have (music, a voice provider not in language.md, a set duration, a new
-effect), check `<skill-dir>/../../references/language.md` and say so; offer what it can do.
+If the feedback asks for something flow-reel doesn't have (a voice provider not in language.md, a set duration, a new effect), check `<skill-dir>/../../references/language.md` and say so; offer what it can do.
 
 ## 2. Keep the reel before
 
-Copy `<name>.reel/` to `<name>.reel.before/` beside it (the whole folder), then
+Copy `<name>.reel/` from the output folder to `<name>.reel.before/` outside it (the whole folder), then
 `npx flow-reel verify <name>.reel.before`. Keep it until the person accepts the new reel.
 
 ## 3. Change only what the feedback points at
@@ -34,7 +34,7 @@ Use the craft references for the kind of change:
 | Sounds | `<skill-dir>/../../references/sound-design.md` |
 | A scene's order, what's on screen | `<skill-dir>/../../references/scenes.md` |
 | A recipe to follow | `<skill-dir>/../../references/shots.md` |
-| The app changed, a locator fails | `<skill-dir>/../../references/exploring.md`, `<skill-dir>/../../references/troubleshooting.md` |
+| The app changed, a locator fails (`npx flow-reel check <script>` finds the step) | `<skill-dir>/../../references/exploring.md`, `<skill-dir>/../../references/troubleshooting.md` |
 
 Leave every other step as it was: unchanged comments then reuse their speech, and the comparison stays meaningful.
 Reset the app's data first if the script creates data.

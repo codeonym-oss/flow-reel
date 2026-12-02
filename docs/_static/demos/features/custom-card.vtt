@@ -1,0 +1,30 @@
+WEBVTT
+
+1
+00:00:00.600 --> 00:00:10.633
+When no built-in card fits, make your own. A custom card is an HTML page in your scripts folder.
+
+2
+00:00:10.706 --> 00:00:18.067
+Mark elements with data prop, and they are filled from the props you pass. Classes like fr enter animate them in.
+
+3
+00:00:18.141 --> 00:00:25.167
+Your script reads its props from window dot flow reel. Animations run on a frozen clock, so every take matches.
+
+4
+00:00:25.242 --> 00:00:34.000
+The script's options set the start page, the size of the screen, and whether clicks zoom on their own.
+
+5
+00:00:34.080 --> 00:00:40.367
+This reel was recorded at sixteen hundred by nine hundred. Here is Beacon's plan, on its own card.
+
+6
+00:00:40.447 --> 00:00:43.867
+And back in the app, the same plan, twelve seats.
+
+7
+00:00:43.946 --> 00:00:49.067
+The network is off for a custom card, so everything it needs lives next to your scripts.
+

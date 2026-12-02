@@ -18,7 +18,9 @@ That suits forms and buttons. It's wrong when:
 | A steady wide shot of a whole page (a dashboard tour) | Zooms in and out at every click: restless | `autoZoom: false` in the script's options |
 | Emphasis on one instant (the save happened, the error appeared) | A ring at the click only | `flash()` after the result's wait, usually with a sound |
 | A title, a part of the story, a closing link | Nothing | `card.intro`, `card.chapter`, `card.outro` |
-| A screenshot, a diagram, a before and after | Nothing | `card.image`, `card.compare` |
+| A screenshot, a before and after | Nothing | `card.image`, `card.compare` |
+| What a user said about it, or a process in a few steps | Nothing | `card.quote`, `card.steps` |
+| How it works: code, a system's parts, a formula, numbers, a comparison, a setup command | Nothing | `card.code`, `card.diagram`, `card.formula`, `card.chart`, `card.table`, `card.terminal` |
 | The viewer's eye on one element while the comment explains it | A zoom at a click only | `await locator.callout("…")` or `.highlight()` |
 | The feature's name on screen while it is shown | Nothing | `await lowerThird({ title: "…" })` |
 | A closer look at small UI | 4/3 at most | `zoomIn({ scale: 1.6 })`, accepting some softness above 4/3 |
@@ -54,8 +56,12 @@ A card stops the app and plays a designed screen; the app resumes exactly where 
 - **An intro** names the feature (and the product, in the `kicker`), with the opening comment spoken over it.
 - **Chapters** split a reel of more than about 40 s into its parts, two to four of them; a short reel needs none.
 - **A feature card** sums up what was just shown, in three short points, beside a screenshot of it.
-- **`card.image`** shows what the app can't show live: the mobile view (`frame: "phone"`), a diagram
+- **`card.image`** shows what the app can't show live: the mobile view (`frame: "phone"`), a picture
   (`frame: "none"`, `fit: "contain"`), another page (`frame: "browser"`, with its `url`).
+- **Explaining cards** show what lies behind the screen, when the story needs it: **`card.code`** for the few lines a
+  developer would copy, **`card.diagram`** for how the parts talk (Mermaid, never a pasted image of one),
+  **`card.chart`** for a gain worth a number ("40% faster"), **`card.terminal`** for the command that sets it up. One
+  idea each; the comment says what to look at.
 - **`card.compare`** contrasts the old screen with the new one; take both screenshots, the same size.
 - **An outro** ends on where to go next: a short `url`, a couple of `links`.
 - **A custom card** for anything else the story needs on screen (pricing, a quote, numbers that count up): an HTML

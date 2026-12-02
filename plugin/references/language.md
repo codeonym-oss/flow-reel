@@ -1,9 +1,8 @@
 # The flow-reel language
 
-**Supported runtime:** `>=0.5.0`
+**Supported runtime:** `>=0.8.0`
 
-Everything a script can say, and every command, for the runtime versions above. Cards, overlays and the brand need
-0.5; on 0.4, use none of them. If a word, option or flag is not
+Everything a script can say, and every command, for the runtime versions above. If a word, option or flag is not
 on this page, flow-reel doesn't have it: say so instead of inventing it. The plugin's `scripts/preflight.mjs`
 reports the project's version and whether it is in this range.
 
@@ -41,10 +40,13 @@ export default script({ url: "http://localhost:4173/" }, async ({ page, comment,
 | `url` | Where the script starts. `localhost` is the machine running the compose. | required |
 | `viewport` | `[width, height]` in whole CSS pixels. | `[1920, 1080]` |
 | `autoZoom` | `false` turns automatic zoom off; the cursor, ripples and `zoomIn` stay. | `true` |
+| `music` | An audio file in the scripts folder (`"sounds/theme.mp3"`), or `{ file, volume }` with `volume` from 0 to 1: under the whole reel, looped or cut, faded, lower while a comment is spoken. Only a track the person may use. | none |
+| `date` | The page's date at the start, `"2026-01-05"` or `"2026-01-05T09:00:00Z"`; its clock runs on from there. | the computer's clock |
 
 Rules:
 - Erasable TypeScript only: no `enum`, `namespace` or parameter properties.
-- Import only from `flow-reel` and from files in the script's own folder. The composer mounts only that folder.
+- A script is a `<name>.reel.ts` file in the workspace's scripts folder (below), or in a folder of it.
+- Import only from `flow-reel` and from files in the scripts folder. The composer sees only that folder.
 - The composer's browser is fresh: no cookies, no login, no storage from exploring.
 
 ## Steps and comments
@@ -67,8 +69,10 @@ character, including `page.keyboard.type`. `page.mouse.wheel` scrolls smoothly. 
 
 - `fill(value)` clicks, clears and types the value visibly, so long values take time on screen.
 - Date, time, month, week, color and range inputs are filled directly after the pointer reaches them.
-- `press`, `page.keyboard.press`, `page.evaluate`, `dispatchEvent` and `page.frame()` run without pointer motion,
-  with a warning. They still count as actions of their step, as do `goto`, `reload`, `goBack`, `goForward`.
+- `press` and `page.keyboard.press` show the keys they press as keycaps at the bottom of the screen for 1.2 s
+  (`Ctrl` + `K`, `Esc`); a single character without a modifier shows nothing, and nothing shows inside `speedUp` or
+  `skip`. A locator's `press` keeps its chained `sound`, `flash` and `zoomIn`.
+- `page.evaluate`, `dispatchEvent` and `page.frame()` run without pointer motion, with a warning. They still count as actions of their step, as do `goto`, `reload`, `goBack`, `goForward`.
 - After a step's last action, the composer waits for network quiet (500 ms, at most 10 s). That is not proof the
   app finished: wait for the visible result yourself (`await locator.waitFor()`, `expect`-style checks).
 
@@ -85,7 +89,7 @@ Clicks and typing sound by themselves. A sound marks a moment that matters; it i
 - `sound(Sounds.feedback.SUCCESS)` plays now and returns at once; it adds no pause and checks nothing.
 - `locator.sound(…)` plays when that locator's next action happens (for a click, with the click). A sound within
   150 ms of a click replaces the click's own sound.
-- A bare string is a type error. There are no other sounds, and no music.
+- A bare string is a type error. There are no other sounds. Music is the script's `music` option, not a sound.
 
 ## Effects
 
@@ -170,6 +174,14 @@ export default script({ url: "http://localhost:4173/" }, async ({ page, comment,
 | `card.feature({ … })` | `title`, `points` (one to five short lines), `kicker?`, `image?` (in a browser window), `imageSide?: "right"` or `"left"` |
 | `card.image(image, { … }?)` | `kicker?`, `title?`, `caption?`, `frame?: "browser"` (default), `"phone"` or `"none"`, `fit?: "cover"` or `"contain"`, `url?` (the browser bar's) |
 | `card.compare({ … })` | `before`, `after`, `kicker?`, `title?`, `labels?` (two; "Before" and "After") |
+| `card.code({ … })` | `code` or `file` (in the scripts folder), `lines?` (one range of the file, `"10-30"`), `language?` (from the file's ending), `label?`, `highlight?` (`"4-6,9"`), `reveal?: "lines"` (default), `"type"` or `"none"`, `kicker?`, `title?` |
+| `card.diagram({ … })` | `diagram` (Mermaid) or `file` (a `.mmd` file), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.formula({ … })` | `formula` (TeX; a blank line starts the next, up to six) or `file` (a `.tex` file), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.chart({ … })` | `kind: "bar"`, `"line"` or `"donut"`, `labels` (up to 24), `series` (up to six `{ name?, values }`; one for a donut), `unit?`, `reveal?: "grow"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.table({ … })` | `columns` (two to six), `rows` (up to ten, a cell for each column: text or a number), `highlight?` (a row's number, from 1), `reveal?: "rows"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.terminal({ … })` | `lines` (`{ command }` typed, `{ output }` shown), `prompt?` (`"$"`), `label?`, `reveal?: "type"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.quote({ … })` | `quote`, `author?`, `role?` (under the author), `image?` (the author's picture, shown round); the longer the quote, the smaller its words |
+| `card.steps({ … })` | `steps` (two to six short texts), `reveal?: "steps"` (default) or `"none"`, `kicker?`, `title?`; a line draws itself across numbered dots, each step showing as it reaches it |
 | `card.outro({ … })` | `title`, `url?` (a button), `links?` (up to four) |
 | `card.custom(page, props?, options?)` | any JSON props, for an HTML page of your own |
 
@@ -182,17 +194,54 @@ Every card also takes these options, in its props object (or as `options` for `c
 | `theme` | `ink`, `paper`, `ocean`, `ember` | the brand's, else `ink` |
 
 - **A comment written before a card is spoken over it**, and the card stays until it ends. That is how to pace one.
-- Images are PNG, JPEG, WebP or SVG files in the script's folder, relative to the script. Take them yourself (a
+- Images are PNG, JPEG, WebP or SVG files in the scripts folder, relative to the script. Take them yourself (a
   screenshot while exploring) or ask the person; never invent one.
 - The camera eases back to the full screen as a card comes. No cursor or zoom is drawn on a card.
 - A wrong prop, option or path throws where the card is written, naming it. Cards can't go inside `speedUp` or `skip`.
 
+### Explaining cards
+
+Code, a diagram, a formula, a chart, a table and a terminal session explain what the app can't show. Each builds while its comment is
+spoken (from the end of the way in to 60% of the card), then holds whole:
+
+```ts
+import { script } from "flow-reel";
+
+export default script({ url: "http://localhost:4173/" }, async ({ comment, card }) => {
+  comment("Install it, and make your project a workspace.");
+  await card.terminal({ label: "zsh", lines: [
+    { command: "npm install orbit-views" }, { output: "added 3 packages in 1s" },
+  ] });
+  comment("A view is saved in one call.");
+  await card.code({ file: "snippets/save-view.ts", lines: "12-24", highlight: "16-18", title: "Saving a view" });
+  comment("The menu asks the API, which writes the view to Postgres.");
+  await card.diagram({ title: "How a view is saved", diagram: `flowchart LR
+  UI[Views menu] --> API[/views API/] --> DB[(Postgres)]` });
+  comment("Opening a filtered list went from 820 to 490 milliseconds.");
+  await card.chart({ kind: "bar", title: "Checkout time", unit: "ms", labels: ["2.3", "2.4"],
+    series: [{ name: "p95", values: [820, 490] }] });
+});
+```
+
+- **`card.code`** shows at most 40 lines: take the part that matters with `lines`, and point at the key lines with
+  `highlight`; the others dim once it is shown. `language` takes Shiki's names (`ts`, `python`, `shell`, `text`).
+- **`card.diagram`** takes any Mermaid diagram (flowchart, sequence, class, state, entity-relationship…). It builds in
+  reading order. A Mermaid syntax error throws where the card is written, naming the line.
+- **`card.formula`** takes TeX as KaTeX reads it; write it in `String.raw\`…\`` so backslashes stay. TeX KaTeX can't
+  read throws where the card is written, with KaTeX's message. One idea per formula, at most six.
+- **`card.chart`**: with several series, each needs a `name`. Read data from a file in the script and pass the values.
+- **`card.table`** compares: plans, a feature against others, numbers before and after. A column of numbers aligns
+  right with thousands grouped; write a number as text (`"$12"`) to show it as written. `highlight` marks the row the
+  comment is about.
+- **`card.terminal`** runs nothing: it plays what the script writes. At most 24 rows.
+- Give each one a comment long enough to read it: the build takes 60% of the card.
+
 ### Custom cards
 
-`card.custom("cards/pricing.html", props)` draws an HTML page from the script's folder: its own CSS, JavaScript,
+`card.custom("cards/pricing.html", props)` draws an HTML page from the scripts folder: its own CSS, JavaScript,
 images and fonts, at the reel's size. It is drawn frame by frame on a frozen clock, so `setTimeout`,
 `requestAnimationFrame`, `performance.now()` and CSS animations play the same way every time. The network is off:
-only the script's folder loads.
+only the scripts folder loads.
 
 - `data-prop="name"` fills an element with `props.name` (its text, an image's `src`, or a list's items).
 - `window.flowReel` holds `props`, `theme` (its colours), `durationMs` and `logo`.
@@ -218,18 +267,73 @@ shown, and it stays until the script's next action, through the hold that lets i
 - Write the comment first and the overlay right after: the comment explains, the overlay points.
 - An overlay stops where a card starts, and can't go inside `speedUp` or `skip`.
 
+## Asking a person
+
+Some steps only a person can do: a login with a second factor, a one-time code, a payment. `interrupt` (from the
+body's context) holds the run there with its message in the studio, and stops the recording until it goes on, so the
+reel leaves that stretch out.
+
+```ts
+import { script } from "flow-reel";
+
+export default script({ url: "http://localhost:4173/login" }, async ({ page, interrupt }) => {
+  await interrupt("Sign in with your test account", { until: page.getByText("Welcome") });
+  const code = await interrupt("Type the code sent to your phone", { input: "secret" });
+  await page.getByLabel("Code").fill(code);
+});
+```
+
+| Option | Meaning |
+|---|---|
+| `until` | A locator: it goes on once that element is visible, while the person uses the app in the studio. |
+| `input` | `"text"` or `"secret"`: it waits for a value and returns it. A secret is never written anywhere. |
+| `timeout` | Milliseconds to wait (default `limits.held`), or `"never"`. Without `autoResolve`, the run stops then. |
+| `autoResolve` | `true`: it goes on by itself at the timeout, returning `default`. Not with `until` or `"never"`. |
+| `default` | What it returns when it goes on by itself; needed with `input` and `autoResolve`. |
+
+- Use it only where a person must act. Never to ask for an API key or a password you could have from the project's
+  test data: ask the person in chat instead.
+- A secret is typed only into a password field or a redacted one; anywhere else the step fails, naming the field.
+- Unattended (`--unattended`, or `FLOW_REEL_UNATTENDED=1` in CI), nobody answers: an `autoResolve` interrupt goes on
+  at once with its `default`, and any other fails its step. A script with such an interrupt can't run in CI.
+
+## Keeping things private
+
+`redact`, chained as `await locator.redact(options?)`, covers every element the locator matches, for the rest of the run, in the page
+itself: the reel, the live picture and the stills never show what is under it.
+
+```ts
+import { script } from "flow-reel";
+
+export default script({ url: "http://localhost:4173/account" }, async ({ page, comment }) => {
+  await page.getByTestId("account-email").redact();
+  await page.frameLocator("#billing").getByText(/IBAN/).redact({ style: "blur" });
+  comment("Your plan and its invoices.");
+  await page.getByRole("link", { name: "Billing" }).click();
+});
+```
+
+- `style`: `"block"` (black, the default) or `"blur"`.
+- Redact at the top of the script, before its first action: the reel then starts with it covered.
+- An element the page adds later, or whose text changes so that it matches, is covered from its first frame.
+- While a cover finds by text or name (`getByText`, `getByRole` with a name, `getByLabel`, `hasText`), what changes
+  its text shows about a frame late, so a clock can flicker. Prefer `getByTestId` or CSS for covers when you can.
+- What is typed into a password field or a redacted one is kept only as a mask.
+- Redact real people's names, emails, balances and keys the app shows; better still, compose with test data.
+
 ## The brand
 
 `brand` in `flow-reel.json` sets how every card, overlay and the skip card look; each key is optional, and a card's
 or overlay's own `theme`, `enter` and `exit` win:
 
 ```json
-{ "version": 1, "brand": { "theme": "paper", "accent": "#D6336C", "logo": "brand/logo.svg", "fonts": { "heading": "brand/Display.woff2" }, "enter": "fade", "exit": "fade" } }
+{ "brand": { "theme": "paper", "accent": "#D6336C", "logo": "brand/logo.svg", "fonts": { "heading": "brand/Display.woff2" }, "enter": "fade", "exit": "fade" } }
 ```
 
 - `theme`: `ink` (dark, the default), `paper` (light), `ocean` (teal), `ember` (warm). `accent` replaces its accent
   colour. `logo` (SVG, PNG, JPEG or WebP) shows on the intro and the outro. `fonts.heading` and `fonts.body` (WOFF2,
-  WOFF, TTF or OTF) replace Inter Tight and Inter. Paths are inside the script's folder.
+  WOFF, TTF or OTF) replace Inter Tight and Inter. Paths are relative to the scripts folder,
+  and inside it.
 - Use the product's own colour and logo when the person has them; ask before guessing a brand.
 
 ## Polish (automatic, no word needed)
@@ -241,53 +345,124 @@ scrolling alone don't zoom. Target bounds are taken before the action. An effect
 
 ## Fixed so every compose is the same
 
-Viewport, device scale, `prefers-reduced-motion`, the page's clock (`2026-01-05T09:00:00Z`) and `Math.random`'s
-seed. Two composes of one script have the same steps, each starting within ±150 ms.
+Viewport, device scale, `prefers-reduced-motion` and `Math.random`'s seed. The page's clock is real time, so logins,
+one-time codes and payments work; a script's `date` fixes where it starts, for apps that show dates. Two composes of
+one script have the same steps, each starting within ±150 ms.
+
+## The workspace
+
+A project is a **workspace** once it has a `flow-reel.json` at its root. `npx flow-reel init` writes it:
+
+```sh
+npx flow-reel init --title "Shop"                      # scripts in reels/, reels in reels/out/
+npx flow-reel init --title "Shop" --scripts demos      # scripts in demos/, reels in demos/out/
+npx flow-reel init --title "Shop" --description "The storefront" --slug shop --output videos   # reels in videos/
+npx flow-reel init --alias shop-2                     # this workspace's name on this computer, when its slug is taken
+```
+
+- One per project, and committed with the scripts. Without a terminal to ask in, `init` needs `--title`.
+- `init` takes over a 0.7 `flow-reel.json` and prints the `git mv` lines that rename its scripts. Ask before running
+  it in a project that has one.
+- `--slug` is the workspace's name in commands; if it is taken on this computer, `flow-reel init --alias <name>`.
 
 ## Commands
 
 ```sh
-npx flow-reel compose demos/settings.ts            # writes demos/settings.reel/
-npx flow-reel compose demos/settings.ts --out reels # writes reels/settings.reel/
-npx flow-reel compose demos/settings.ts --no-sound  # mutes every sound; they stay in the event log
-npx flow-reel compose demos/settings.ts --speaker Serena --language english
-npx flow-reel compose demos/settings.ts --voice openai --speaker nova   # a cloud voice; needs OPENAI_API_KEY set
-npx flow-reel verify demos/settings.reel
-npx flow-reel compare demos/a.reel demos/b.reel
+npx flow-reel compose reels/settings.reel.ts             # writes reels/out/settings.reel/
+npx flow-reel compose reels/settings.reel.ts --detach    # starts it and returns; it goes on by itself
+npx flow-reel compose reels/settings.reel.ts --no-sound  # mutes every sound; they stay in the event log
+npx flow-reel compose reels/settings.reel.ts --speaker Serena --language english
+npx flow-reel compose reels/settings.reel.ts --voice openai --speaker nova   # a cloud voice; needs OPENAI_API_KEY saved
+npx flow-reel verify reels/out/settings.reel
+npx flow-reel compare reels/out/a.reel reels/out/b.reel
 ```
 
-- `compose` flags: `--no-sound`, `--out <dir>`, `--integration <name>`, `--voice <name>`, `--speaker <name>`,
-  `--language <name>`, `--model <id>`, `--api-key-env <variable>`, `--base-url <url>`, `--save-config`. Nothing
-  else: no duration, music, camera or export flags.
-- A failed compose leaves the previous reel untouched and its attempt in `<name>.reel.partial/`.
+- `compose` flags: `--detach`, `--no-sound`, `--unattended`, `--out <dir>`, `--integration <name>`, `--voice <name>`,
+  `--speaker <name>`, `--language <name>`, `--model <id>`, `--base-url <url>`, `--save-config` (not with
+  `--detach`). Nothing else: no duration, camera or export flags. Music is the script's `music` option.
+- Every command takes `--json` and then prints JSON lines.
+- Exit codes: 0 done, 1 failed, 2 wrong arguments, 3 the run stopped, 4 it was cancelled.
 - `verify`: 0 when the reel matches its manifest, 1 naming each missing, extra or changed file, 2 when it isn't a
   reel. No Docker needed.
 - `compare`: 0 match, 1 different, 2 invalid. It compares steps, comments, the voice, audio hashes, step starts
   (±150 ms) and effects; not pixels, sounds or MP4 bytes.
 
-## Settings (`flow-reel.json` beside the scripts)
+### More commands
 
-```json
-{ "version": 1, "integration": "playwright", "voice": { "adapter": "qwen3-tts-0.6b", "speaker": "Ryan", "language": "english" } }
+```sh
+npx flow-reel check reels/settings.reel.ts      # replays the steps in the app: no voice, no video; fails on a missing target
+npx flow-reel clean                             # removes finished runs' recordings and videos, after asking; --yes, --all
+npx flow-reel config list                       # every setting that applies here, and its level: local, global or default
+npx flow-reel config get voice.speaker
+npx flow-reel config set voice.speaker nova     # this workspace's flow-reel.json (--local, the default inside one); --global for every workspace
+npx flow-reel config unset voice.speaker
+npx flow-reel key set OPENAI_API_KEY --global   # typed hidden by the person, or --stdin; never an argument
+npx flow-reel key list                          # names, scopes and servers only, never a value
+npx flow-reel key remove OPENAI_API_KEY --global
+npx flow-reel notes settings                    # the reel's open notes from the studio, as one request
+npx flow-reel studio                            # the studio in the browser; --port, --no-open
+npx flow-reel voice start|stop|status           # the built-in local voice's server
 ```
 
-Flags win over the file, the file over defaults. The first compose in a folder without the file writes it; an
-existing file is rewritten only with `--save-config`, which keeps its `brand` (above).
+- `check` takes `--detach`, `--unattended` and `--integration`. It is the quick test after an app change: a failed
+  check names the step whose target is gone and keeps a picture of the page. Then fix the script and compose.
+- Never run `key set` for the person: they type the key themselves (`! npx flow-reel key set <NAME>` in the session).
+- `clean` asks before it removes anything; don't pass `--yes` without the person's say-so.
+
+## Runs
+
+Each compose is a **run**, with a process of its own: it records, voices, plans, renders and publishes. Name it by its
+script (`settings`, the latest run) or by its number (`12`).
+
+```sh
+npx flow-reel runs                # the workspace's runs, and what can be done with each
+npx flow-reel wait settings       # waits for its end; the exit code says how it ended
+npx flow-reel watch settings      # shows it until its end
+npx flow-reel logs settings       # what its script, browser and renderer printed
+npx flow-reel cancel settings
+npx flow-reel resume settings     # a run that stopped or failed goes on from where it was cut off
+```
+
+- **A run that stopped or failed is resumed, not composed again**, when the script needn't change: what it finished is
+  kept, and the app's data isn't changed a second time. `resume` uses the script the run started with, so a changed
+  script needs a new `compose`.
+- A recording is never repeated by itself. If it is missing, `resume` refuses and says which `compose` to run.
+- Recording, rendering and the local voice wait for other runs' to finish; the waiting run says which.
+- A long compose: start it with `--detach`, then `wait`.
+- A failed, stopped or cancelled run leaves the previous reel as it was, and nothing in the project.
+
+## Settings (`flow-reel.json` at the workspace's root)
+
+```json
+{
+  "version": 2,
+  "workspace": { "id": "k3v9q2m7x5ta", "slug": "shop", "title": "Shop" },
+  "scripts": "reels",
+  "output": "reels/out",
+  "integration": "playwright",
+  "voice": { "adapter": "qwen3-tts-0.6b", "speaker": "Ryan", "language": "english" }
+}
+```
+
+`init` writes it, with the workspace's `id`: never write or copy one by hand. Flags win over the file, the file over
+defaults. `--save-config` writes a successful compose's integration and voice to it. It also takes `brand` (above),
+`limits` (`record`, `voice`, `render`: minutes, 60, 60 and 120) and `keepRuns` (how many finished runs of each script
+keep their large files, 5).
 
 | Setting | Values | Default |
 |---|---|---|
 | integration | `playwright` | `playwright` |
-| voice | `qwen3-tts-0.6b` (local, CPU, no key), or a cloud voice (below) | `qwen3-tts-0.6b` |
+| voice | `qwen3-tts-0.6b` (local, CPU, no key), or a cloud voice (below) | none: a silent reel, with captions |
 | speaker | local: `Aiden`, `Dylan`, `Eric`, `Ono_Anna`, `Ryan`, `Serena`, `Sohee`, `Uncle_Fu`, `Vivian`; cloud: any of the provider's | `Ryan`; cloud: below |
 | language | local: `chinese`, `english`, `french`, `german`, `italian`, `japanese`, `korean`, `portuguese`, `russian`, `spanish`; cloud: `auto` or an ISO 639-1 code | `english`; cloud: `auto` |
 | model | cloud only: any of the provider's | below |
-| apiKeyEnv | cloud only: the environment variable holding the key | below |
+| key | cloud only: `{ "name", "scope" }` of a key saved with `flow-reel key set`, scope `global` or `local` | the usual key below, global |
 | baseUrl | cloud only: the provider's endpoint, a proxy, or an OpenAI-compatible server | the provider's |
 
 The local voice runs on the CPU: expect about a minute per short comment on a laptop, and several GB of memory. A
 cloud voice speaks a whole script in seconds, and needs a key and a network:
 
-| voice | Default model | Default speaker | Key variable |
+| voice | Default model | Default speaker | Usual key |
 |---|---|---|---|
 | `openai` | `gpt-4o-mini-tts` | `coral` | `OPENAI_API_KEY` |
 | `gemini` | `gemini-3.8-flash-tts` | `Kore` | `GEMINI_API_KEY` |
@@ -295,19 +470,23 @@ cloud voice speaks a whole script in seconds, and needs a key and a network:
 | `together` | `canopylabs/orpheus-3b-0.1-ft` | `tara` | `TOGETHER_API_KEY` |
 | `groq` | `canopylabs/orpheus-v1-english` | `troy` | `GROQ_API_KEY` |
 | `elevenlabs` | `eleven_multilingual_v2` | `JBFqnCBsd6RMkjVDRZzb` (a voice ID) | `ELEVENLABS_API_KEY` |
-| `openai-compatible` | none: set `model` and `baseUrl` | `alloy` | none: set `apiKeyEnv` if the server needs a key |
+| `openai-compatible` | none: set `model` and `baseUrl` | `alloy` | none: set `key` if the server needs one |
 
 ```json
-{ "version": 1, "voice": { "adapter": "openai", "model": "gpt-4o-mini-tts", "speaker": "coral", "apiKeyEnv": "OPENAI_API_KEY" } }
+{ "voice": { "adapter": "openai", "model": "gpt-4o-mini-tts", "speaker": "coral", "key": { "name": "OPENAI_API_KEY", "scope": "global" } } }
 ```
 
-- **The key never goes in a file.** `flow-reel.json` names the variable (`apiKeyEnv`); a file with `apiKey` is
-  refused. The person sets the variable in their shell (`export OPENAI_API_KEY=...`); don't ask them to paste the
-  key into the conversation, and don't print it.
+- **The key never goes in a file, and never through you.** `flow-reel.json` names the key (`key`); a file with
+  `apiKey` is refused. The person saves it in their own terminal, `npx flow-reel key set OPENAI_API_KEY`, which asks
+  for it without showing it. Don't ask them to paste the key into the conversation, don't run `key set` with a value,
+  and don't print one. An exported variable isn't read.
+- **A key goes only to the server it was saved for.** A voice whose `baseUrl` points elsewhere is refused before the
+  run starts; a key for another server is the person's choice (`flow-reel key set <NAME> --server <url>`), never
+  yours.
 - flow-reel passes a cloud voice's model, speaker and language on unchecked: a wrong one fails with the provider's
   own message. Only Together AI and ElevenLabs use the language; the others detect it from the text.
 - Comments go four at a time; rate limits and server errors are retried. A rejected key fails at once, naming the
-  variable. Claude isn't a voice: Anthropic has no speech API.
+  key. Claude isn't a voice: Anthropic has no speech API.
 
 An unchanged comment with unchanged voice settings (adapter, model, speaker, language) reuses its clip from the
 previous reel (the reel cache), so recomposing after a small change speaks only the changed lines, and a cloud voice
@@ -315,17 +494,29 @@ bills only those. Deleting the reel deletes its cache.
 
 ## The reel
 
-`<name>.reel/` beside the script:
+`<name>.reel/` in the workspace's output folder, or in `--out`:
 
 | File | What it is |
 |---|---|
 | `video.mp4` | 1920×1080, 30 fps, speech and sounds. |
 | `transcript.json` | Each step's `comment`, `startMs`, `actionEndMs`, `endMs` on the video's timeline. |
 | `events.json` | Pointer moves, clicks, typing, scrolls, sounds, effects, speed-ups, skips, cards and overlays, timed the same way. |
+| `focus.json` | Where the camera looks, every 100 ms, in the video's pixels; `null` over a card. The vertical and square exports follow it. |
 | `captions.srt`, `captions.vtt` | The comments as captions. |
 | `audio/NNN.wav` | Each step's speech clip. |
 | `manifest.json` | Every file with its size and SHA-256, the script, composer version, integration, voice. |
-| `work/` | Intermediate files for debugging; not in the manifest. |
+
+`npx flow-reel export <script> --<format>` writes a file made from the reel beside it, never changing the reel:
+
+| Format | File | For |
+|---|---|---|
+| `--md` | `<name>.md` | Docs: the video and what is said, timed. |
+| `--gif` | `<name>.gif` | A pull request: 800 px wide, at most 10 MB. |
+| `--vertical` | `<name>.vertical.mp4` | Phones and stories: 1080×1920, cropped along `focus.json`, cards shown whole, captions burned in. |
+| `--square` | `<name>.square.mp4` | Feeds: 1080×1080, the same way. |
+
+The GIF, vertical and square exports are runs in the composer image, like a compose: `--detach`, `watch` and `cancel`
+work on them.
 
 ## Platforms
 

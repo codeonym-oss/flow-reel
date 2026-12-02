@@ -1,0 +1,1 @@
+- 2026-11-30: implemented on feat/248-chart-card; decisions 001 and 002 decided alone.

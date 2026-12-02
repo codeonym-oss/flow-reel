@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { Sounds, type ComposerEvent, type Sound } from "../../src/composer/schema/events.ts";
 import { wrapPage, wrapScript } from "../../src/adapters/playwright/wrap.ts";
+import { matchesByText, redactStyle } from "../../src/adapters/playwright/redact.ts";
 
 // A fake of the Playwright surface the wrapper touches: the page, its mouse and locators. Every call lands in `calls`.
 interface Box { x: number; y: number; width: number; height: number }
@@ -29,7 +30,8 @@ function fakePage(boxes: Record<string, Box>, boxLatencyMs = 0, clickLatencyMs =
     pressSequentially: async (v: string, o: { delay: number; timeout?: number }) =>
       void calls.push(`pressSequentially ${name} "${v}" ${o.delay}${describe(o)}`),
     press: async (key: string) => void calls.push(`press ${name} ${key}`),
-    evaluate: async (_fn: unknown, types: string[]) => types.includes(inputTypes[name]),
+    // Asked with the input types that take a value, or alone whether it is a password field.
+    evaluate: async (_fn: unknown, types?: string[]) => types ? types.includes(inputTypes[name]) : inputTypes[name] === "password",
     scrollIntoViewIfNeeded: async () => {
       const b = boxes[name];
       scrollX = b.x + b.width / 2 - 960;
@@ -46,7 +48,8 @@ function fakePage(boxes: Record<string, Box>, boxLatencyMs = 0, clickLatencyMs =
     viewportSize: () => ({ width: 1920, height: 1080 }),
     getByRole: (role: string, o: { name: string }) => locator(`${role} ${o.name}`),
     locator: (selector: string) => locator(selector),
-    evaluate: async () => { calls.push("evaluate"); return 42; },
+    // Whether the focused element is a password field, or what a script evaluates.
+    evaluate: async (fn: unknown) => String(fn).includes("activeElement") ? inputTypes.focused === "password" : (calls.push("evaluate"), 42),
     mouse: {
       move: async (x: number, y: number) => void calls.push(`move ${Math.round(x)},${Math.round(y)}`),
       // `nestedScroller`: the wheel lands on an inner scroll area, so the page itself doesn't move.
@@ -113,6 +116,45 @@ describe("wrapPage", () => {
     ]);
     expect(events.at(-1)).toMatchObject({ type: "type", text: "hello", charDelayMs: 60, target: "textbox Name",
       bounds: { x: 100, y: 100, width: 200, height: 30 } });
+  });
+
+  it("logs only a mask of what it types into a password field, keeping its timing (GH-224)", async () => {
+    const { page } = fakePage({ "textbox Code": { x: 100, y: 100, width: 200, height: 30 } }, 0, 0, false, { "textbox Code": "password", focused: "password" });
+    const p = wrap(page);
+    await p.getByRole("textbox", { name: "Code" }).fill("s3cret-é");
+    await p.keyboard.type("hunter2");
+    expect(events.filter((e) => e.type === "type").map((e) => e.type === "type" && e.text)).toEqual(["*******•", "*******"]);
+  });
+
+  it("types a secret only into a password or redacted field (GH-225)", async () => {
+    const stage = { comment() {}, sound() {}, action: <T>(run: () => Promise<T>) => run(), checkEffect() {}, overlay: async () => {},
+      keys: <T>(_: string, run: () => Promise<T>) => run(), secret: (text: string) => text.includes("s3cret") };
+    const { page, calls } = fakePage({ "textbox Code": { x: 100, y: 100, width: 200, height: 30 }, "textbox Name": { x: 100, y: 200, width: 200, height: 30 } },
+      0, 0, false, { "textbox Code": "password" });
+    const p = wrapScript(page, { clock: { now: () => 0 }, events, sleep: async () => {}, stage }).page;
+    await p.getByRole("textbox", { name: "Code" }).fill("s3cret");
+    await expect(p.getByRole("textbox", { name: "Name" }).fill("my s3cret")).rejects
+      .toThrow("textbox Name isn't a password field or redacted: a secret typed there would show in the reel");
+    await expect(p.keyboard.type("s3cret")).rejects.toThrow("the focused element isn't a password field or redacted");
+    expect(calls.filter((call) => call.includes("s3cret"))).toEqual(['pressSequentially textbox Code "s3cret" 60']);
+  });
+
+  it("reads which covers can come to match by text or name (GH-225)", () => {
+    for (const unchanging of ["getByTestId('email')", "locator('.private')", "getByRole('button')", "locator('#a').first()",
+      "locator('iframe').contentFrame().getByTestId('x')", "frameLocator('iframe').locator('td').nth(2)"]) {
+      expect(matchesByText(unchanging), unchanging).toBe(false);
+    }
+    for (const byText of ["getByText(/IBAN/)", "getByRole('cell', { name: 'IBAN' })", "getByLabel('Code')", "locator('div').filter({ hasText: 'a' })",
+      "locator('text=hi')", "getByPlaceholder('x')", "locator('#a').or(locator('#b'))", "Account email", "getByTestId('a').getByText('b')"]) {
+      expect(matchesByText(byText), byText).toBe(true);
+    }
+  });
+
+  it("refuses a redaction's unknown style (GH-225)", () => {
+    expect(redactStyle(undefined)).toBe("block");
+    expect(redactStyle({ style: "blur" })).toBe("blur");
+    expect(() => redactStyle({ style: "pixelate" })).toThrow('style must be "block" or "blur"');
+    expect(() => redactStyle({ colour: "red" })).toThrow('unknown option "colour"');
   });
 
   it("wraps chained locators too", async () => {
@@ -205,7 +247,7 @@ describe("wrapPage", () => {
     await p.keyboard.press("Enter");
     expect(calls).toEqual(['keyboard.type "Ada" 60', "keyboard.press Enter"]);
     expect(events).toEqual([{ t: 0, type: "type", text: "Ada", charDelayMs: 60, target: "keyboard" }]);
-    expect(warnings).toEqual(["page.keyboard.press() runs without cursor motion"]);
+    expect(warnings).toEqual([]);
   });
 
   it("wraps the locators all() returns", async () => {
@@ -216,11 +258,18 @@ describe("wrapPage", () => {
     expect(events.map((e) => e.type)).toEqual(["move", "click"]);
   });
 
-  it("warns for locator.press like page.press", async () => {
+  it("presses keys through the stage, which shows them, from a locator, the page and the keyboard (GH-284)", async () => {
     const { page, calls } = fakePage({});
-    await wrap(page).getByRole("textbox", { name: "Search" }).press("Enter");
-    expect(calls).toEqual(["press textbox Search Enter"]);
-    expect(warnings).toEqual(["locator.press() runs without cursor motion"]);
+    const pressed: string[] = [];
+    const stage = { comment() {}, sound() {}, action: <T>(run: () => Promise<T>) => run(), checkEffect() {}, overlay: async () => {},
+      keys: <T>(combo: string, run: () => Promise<T>) => { pressed.push(combo); return run(); }, secret: () => false };
+    const p = wrapScript(page, { clock: { now: () => 0 }, events, sleep: async () => {}, warn: (m) => warnings.push(m), stage }).page;
+    await p.getByRole("textbox", { name: "Search" }).press("Enter");
+    await p.press("textbox Search", "Control+K");
+    await p.keyboard.press("Escape");
+    expect(pressed).toEqual(["Enter", "Control+K", "Escape"]);
+    expect(calls).toEqual(["press textbox Search Enter", "press textbox Search Control+K", "keyboard.press Escape"]);
+    expect(warnings).toEqual([]);
   });
 
   it("lets Playwright scroll the target in when the wheel scrolled a nested area instead of the page", async () => {
@@ -269,6 +318,8 @@ describe("wrapPage with a stage", () => {
       async overlay(kind: string, props: Record<string, unknown>, _options: unknown, bounds?: () => Promise<unknown>) {
         log.push(`overlay ${kind} ${JSON.stringify(props)} ${JSON.stringify(await bounds?.())}`);
       },
+      keys<T>(combo: string, run: () => Promise<T>) { log.push(`keys ${combo}`); return run(); },
+      secret: (text: string) => text.includes("s3cret"),
     };
     const script = wrapScript(page, { clock, events, sleep, warn: (m) => warnings.push(m), stage });
     return { log, p: script.page, script };
@@ -324,8 +375,10 @@ describe("wrapPage with a stage", () => {
   it("plays a chained sound on an action it can't animate, when the action happens (GH-34 decision 002)", async () => {
     const { page } = fakePage(boxes());
     const { log, p } = staged(page);
-    await p.getByRole("button", { name: "Save" }).sound(Sounds.feedback.SUCCESS).press("Enter");
+    await p.getByRole("button", { name: "Save" }).sound(Sounds.feedback.SUCCESS).dispatchEvent("click");
     expect(log).toEqual(["action", "sound success", "done"]);
+    await p.getByRole("button", { name: "Save" }).sound(Sounds.feedback.SUCCESS).press("Enter");
+    expect(log.slice(3)).toEqual(["keys Enter", "sound success"]);
   });
 
   it("plays nothing when the chained locator never acts, and keeps the sound on that locator only", async () => {

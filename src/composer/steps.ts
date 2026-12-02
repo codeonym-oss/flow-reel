@@ -11,14 +11,36 @@ import type { TranscriptStep } from "./schema/transcript.ts";
 // A short settle before each step, so its start doesn't depend on how long the idle check took.
 const STEP_SETTLE_MS = 100;
 
+/** A step that failed in the app: which one, and the line of the script whose action failed (GH-170). */
+export class StepFailed extends Error {
+  readonly step: { index: number; comment?: string; line?: number };
+  constructor(message: string, step: StepFailed["step"], options: ErrorOptions) {
+    super(message, options);
+    this.step = step;
+  }
+}
+
+/** The line of the script in a stack: its frame in a `.reel.ts` file. */
+export const scriptLine = (stack: string | undefined): number | undefined => {
+  const line = stack?.match(/\.reel\.ts:(\d+):\d+/)?.[1];
+  return line === undefined ? undefined : Number(line);
+};
+
 export interface StepTimerOptions {
   clock: { now(): number };
   idle(): Promise<boolean>;
   sleep?: (ms: number) => Promise<unknown>;
   warn?: (message: string) => void;
+  /** Called as a step opens, with its start on the clock. */
+  opened?: (step: { index: number; comment?: string; startMs: number }) => void;
+  /** Awaited before each step starts, before it settles: a hold stops there (GH-222). */
+  gate?: (index: number) => Promise<void>;
+  /** Awaited before the first action: the video starts then, and what the script does before it is done first
+   * (GH-225 decision 002). */
+  ready?: Promise<unknown>;
 }
 
-export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.warn }: StepTimerOptions) {
+export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.warn, opened = () => {}, gate, ready }: StepTimerOptions) {
   const steps: TranscriptStep[] = [];
   const queued: string[] = [];
   let open: { comment?: string; startMs: number; actionEndMs: number } | undefined;
@@ -32,15 +54,17 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
   let stretch: string | undefined;
   const until = (ms: number) => wait(Math.max(0, ms - clock.now()));
   const settled = async () => {
-    if (!(await idle())) warn(`step ${steps.length}: the page was still loading after 10 s; going on`);
+    if (!(await idle())) warn(`step ${steps.length + 1}: the page was still loading after 10 s; going on`);
   };
 
   async function start(comment: string | undefined) {
+    await gate?.(steps.length);
     const settle = clock.now() + STEP_SETTLE_MS;
     await settled();
     await until(settle);
     const startMs = Math.round(clock.now());
     open = { ...(comment === undefined ? {} : { comment }), startMs, actionEndMs: startMs };
+    opened({ index: steps.length, ...(comment === undefined ? {} : { comment }), startMs });
   }
 
   async function end() {
@@ -71,6 +95,9 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
   };
 
   const action: Stage["action"] = async (run) => {
+    // Before any wait: the stack still holds the script's call.
+    const line = scriptLine(new Error().stack);
+    await ready;
     if (queued.length) await layDown();
     else if (!open) await start(undefined);
     // After the step before ended, so an overlay lasts through the hold that lets its comment finish.
@@ -83,7 +110,8 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
     } catch (e) {
       if (stretch) throw e;
       const name = text === undefined ? "" : ` ("${text}")`;
-      throw new Error(`step ${index}${name} failed: ${(e as Error).message}`, { cause: e });
+      throw new StepFailed(`step ${index + 1}${name} failed: ${(e as Error).message}`,
+        { index, ...(text === undefined ? {} : { comment: text }), ...(line === undefined ? {} : { line }) }, { cause: e });
     }
     open!.actionEndMs = Math.round(clock.now());
     return result;
@@ -145,6 +173,19 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
     });
   }
 
+  /**
+   * Runs a key press as an action of its step and logs `event`, made at the press, for the keys shown (GH-284); inside
+   * a stretch, nothing is shown.
+   */
+  function keys<T>(run: () => Promise<T>, event: (t: number) => OverlayEvent | undefined, events: ComposerEvent[]): Promise<T> {
+    return action(async () => {
+      const result = await run();
+      const logged = stretch ? undefined : event(clock.now());
+      if (logged) events.push(logged);
+      return result;
+    });
+  }
+
   /** Lays down the comments still queued and ends the last step; call it after the script returns. */
   async function finish() {
     await layDown();
@@ -152,5 +193,5 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
     closeOverlays();
   }
 
-  return { steps, comment, action, speedUp, skip, overlay, outsideStretch, outsideSkip, finish };
+  return { steps, comment, action, speedUp, skip, overlay, keys, outsideStretch, outsideSkip, finish };
 }

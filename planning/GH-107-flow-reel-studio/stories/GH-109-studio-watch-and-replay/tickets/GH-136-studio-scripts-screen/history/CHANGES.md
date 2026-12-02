@@ -1,0 +1,5 @@
+- 2026-11-26: drafted from story GH-109 (decision 011).
+- 2026-11-26: issue #136 created.
+- 2026-11-26: ticket pass: decisions 001–005, impl.md.
+- 2026-11-26: built; PR #144 opened into studio.
+- 2026-11-26: merged as #144; status done.

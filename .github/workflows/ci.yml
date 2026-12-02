@@ -13,8 +13,9 @@ jobs:
   # Which checks a pull request, or a push to main, needs (GH-66, GH-92). The rules list what each check reads, so a new
   # kind of file runs nothing until it's added here:
   # - code: the typecheck, unit tests and pack check read the package, its tests, scripts, plugin and release config.
-  # - runtime: the image and the e2e tests read the package's source, the image, the e2e tests and the plugin's examples.
-  #   A release manifest alone (a plugin release PR) isn't runtime; a runtime release also changes package.json.
+  # - runtime: the image and the e2e tests read the package's source and the studio's web app, the image, the e2e tests
+  #   and the plugin's examples. A release manifest alone (a plugin release PR) isn't runtime; a runtime release also
+  #   changes package.json.
   # Docs, planning and Markdown elsewhere run neither. A manual run, or a push whose previous commit isn't known, runs
   # everything; releases rerun the e2e from the tag anyway (publish.yml).
   changes:
@@ -46,7 +47,7 @@ jobs:
             exit 0
           fi
           echo "$changed"
-          runtime='^(src/|docker/|test/e2e/|plugin/examples/|scripts/(consumer|package)\.ts$|package(-lock)?\.json$|tsconfig(\.build)?\.json$|\.dockerignore$|\.github/workflows/ci\.yml$)'
+          runtime='^(src/|web/|card-runtime/|docker/|test/e2e/|plugin/examples/|scripts/(consumer|package)\.ts$|package(-lock)?\.json$|tsconfig(\.build)?\.json$|vite(\.card-runtime|\.checks)?\.config\.ts$|\.dockerignore$|\.github/workflows/ci\.yml$)'
           code="$runtime|^(test/|plugin/|scripts/|vitest\.config\.ts$|release-please-config\.json$|\.release-please-manifest\.json$|\.github/workflows/)"
           any() { printf '%s\n' "$changed" | grep -qE "$1" && echo true || echo false; }
           echo "code=$(any "$code")" | tee -a "$GITHUB_OUTPUT"
@@ -64,9 +65,10 @@ jobs:
               console.error(`test/e2e/shards.json lists ${listed.join(", ")}\nbut test/e2e has ${files.join(", ")}`);
               process.exit(1);
             }
-            const unbuilt = shards.filter((s) => !s.images?.length || !s.images.every((i) => ["cloud", "full"].includes(i)));
+            // Every shard composes, and its tests run ffmpeg in the composer image.
+            const unbuilt = shards.filter((s) => !s.images?.includes("composer") || !s.images.every((i) => ["composer", "voice"].includes(i)));
             if (unbuilt.length) {
-              console.error(`test/e2e/shards.json: "images" must list cloud, full or both in ${unbuilt.map((s) => s.name).join(", ")}`);
+              console.error(`test/e2e/shards.json: "images" must list composer, and may list voice, in ${unbuilt.map((s) => s.name).join(", ")}`);
               process.exit(1);
             }
             const matrix = shards.map((s) => ({ name: s.name, images: s.images, files: s.files.map((f) => `test/e2e/${f}`).join(" "), consumer: !!s.consumer }));
@@ -108,6 +110,27 @@ jobs:
         run: |
           node dist/cli.js compare 2>&1 | grep -q "usage: flow-reel"
 
+  # The unit tests of what runs on the person's computer, on the other two systems, without Docker (GH-108 decision 012,
+  # GH-121 decision 003).
+  systems:
+    name: systems (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.18.0
+          cache: npm
+      - run: npm ci
+      - run: npm run test:systems
+
   # The images each shard uses, built per architecture, and the e2e tests in parallel shards on each (GH-92, GH-101).
   e2e:
     name: e2e (${{ matrix.arch }}, ${{ matrix.shard.name }})
@@ -134,39 +157,35 @@ jobs:
       - id: package
         run: |
           version=$(node -p "require('./package.json').version")
-          image=ghcr.io/codeonym-oss/flow-reel:$version
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          # Empty when this shard doesn't use the image.
-          echo "full=${{ contains(matrix.shard.images, 'full') && '$image' || '' }}" >> "$GITHUB_OUTPUT"
-          echo "cloud=${{ contains(matrix.shard.images, 'cloud') && '$image-cloud' || '' }}" >> "$GITHUB_OUTPUT"
+          echo "composer=ghcr.io/codeonym-oss/flow-reel:$version" >> "$GITHUB_OUTPUT"
+          # Empty when this shard doesn't use the voice server.
+          echo "voice=${{ contains(matrix.shard.images, 'voice') && 'ghcr.io/codeonym-oss/flow-reel-voice:$version' || '' }}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-      - if: contains(matrix.shard.images, 'cloud')
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: docker/Dockerfile
-          target: cloud
           platforms: linux/${{ matrix.arch }}
           load: true
-          tags: ${{ steps.package.outputs.cloud }}
+          tags: ${{ steps.package.outputs.composer }}
           cache-from: type=gha,scope=flow-reel-${{ matrix.arch }}
-      - if: contains(matrix.shard.images, 'full')
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .
-          file: docker/Dockerfile
-          target: full
-          platforms: linux/${{ matrix.arch }}
-          load: true
-          tags: ${{ steps.package.outputs.full }}
-          cache-from: type=gha,scope=flow-reel-${{ matrix.arch }}
-          # The full image is built from the cloud one, so this cache holds both images' layers. One shard per
-          # architecture writes it, so the shards don't race to export the same layers.
+          # One shard per architecture writes each cache, so the shards don't race to export the same layers.
           cache-to: ${{ matrix.shard.consumer && format('type=gha,mode=max,scope=flow-reel-{0}', matrix.arch) || '' }}
+      - if: contains(matrix.shard.images, 'voice')
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: docker/voice
+          file: docker/voice/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          load: true
+          tags: ${{ steps.package.outputs.voice }}
+          cache-from: type=gha,scope=flow-reel-voice-${{ matrix.arch }}
+          cache-to: ${{ matrix.shard.consumer && format('type=gha,mode=max,scope=flow-reel-voice-{0}', matrix.arch) || '' }}
       # The tests' own ffmpeg and ffprobe run in the image just built, not on the runner: the runner installs no ffmpeg.
       - name: Run ffmpeg in the image
         env:
-          IMAGE: ${{ steps.package.outputs.cloud || steps.package.outputs.full }}
+          IMAGE: ${{ steps.package.outputs.composer }}
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
           for tool in ffmpeg ffprobe; do
@@ -179,11 +198,11 @@ jobs:
       # The same flags as npm run test:e2e, on this shard's files.
       - run: npx vitest run ${{ matrix.shard.files }} --no-file-parallelism --testTimeout=900000 --hookTimeout=900000
         env:
-          FLOW_REEL_TEST_IMAGE: ${{ steps.package.outputs.full }}
-          FLOW_REEL_TEST_IMAGE_CLOUD: ${{ steps.package.outputs.cloud }}
+          FLOW_REEL_TEST_IMAGE: ${{ steps.package.outputs.composer }}
+          FLOW_REEL_TEST_IMAGE_VOICE: ${{ steps.package.outputs.voice }}
       - if: matrix.shard.consumer
         run: npm run pack:check && node scripts/consumer.ts release/flow-reel-${{ steps.package.outputs.version }}.tgz
-      - run: docker image inspect ${{ steps.package.outputs.cloud }} ${{ steps.package.outputs.full }} --format '{{.RepoTags}} {{.Id}} {{.Architecture}} {{.Size}}'
+      - run: docker image inspect ${{ steps.package.outputs.composer }} ${{ steps.package.outputs.voice }} --format '{{.RepoTags}} {{.Id}} {{.Architecture}} {{.Size}}'
       - run: df -h /
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

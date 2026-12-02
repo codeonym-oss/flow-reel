@@ -7,8 +7,10 @@ import type { Theme } from "./brand.ts";
 export const ORIGIN = "http://card.flow-reel";
 export const FONTS_PATH = "/fr/fonts/";
 export const SCRIPT_PATH = "/script/";
+/** Where the card runtime is served from (GH-244 decision 002). */
+export const RUNTIME_PATH = "/fr/runtime/";
 
-/** The URL a card page uses for a file in the script's folder, given relative to that folder. */
+/** The URL a card page uses for a file in the scripts folder, given relative to that folder. */
 export const scriptUrl = (inside: string) => SCRIPT_PATH + inside.split("/").map(encodeURIComponent).join("/");
 
 /** What a card page knows: `window.flowReel` holds the same. */
@@ -17,6 +19,8 @@ export interface PageContext {
   props: Record<string, unknown>;
   /** How long the card shows, transitions included. */
   durationMs: number;
+  /** How long its way in takes, within `durationMs`. */
+  enterMs: number;
   /** The brand's fonts, as URLs on the card origin; the bundled ones otherwise. */
   fonts: { heading?: string; body?: string };
   /** The brand's logo, as a URL on the card origin. */
@@ -70,14 +74,14 @@ body{margin:0;width:100vw;height:100vh;overflow:hidden}
 const escapeScript = (json: string) => json.replace(/</g, "\\u003c");
 
 /** The head every card page starts with. */
-export function pageHead({ theme, props, durationMs, fonts, logo }: PageContext): string {
+export function pageHead({ theme, props, durationMs, enterMs, fonts, logo }: PageContext): string {
   const vars = `:root{--fr-bg:${theme.bg};--fr-surface:${theme.surface};--fr-line:${theme.line};--fr-fg:${theme.fg};` +
     `--fr-muted:${theme.muted};--fr-accent:${theme.accent};--fr-on-accent:${theme.onAccent};` +
     `--fr-font-heading:${fonts.heading ? '"fr-heading",' : ""}"Inter Tight","Inter",sans-serif;` +
     `--fr-font-body:${fonts.body ? '"fr-body",' : ""}"Inter",sans-serif;--fr-font-mono:"JetBrains Mono",monospace;` +
     `--fr-duration:${durationMs}ms}`;
   const brandFaces = (fonts.heading ? face("fr-heading", fonts.heading) : "") + (fonts.body ? face("fr-body", fonts.body) : "");
-  const context = escapeScript(JSON.stringify({ props, theme, durationMs, logo: logo ?? null }));
+  const context = escapeScript(JSON.stringify({ props, theme, durationMs, enterMs, logo: logo ?? null }));
   return `<meta charset="utf-8"><style>${BUNDLED}${brandFaces}${vars}${ATOMS}</style>` +
     `<script>window.flowReel=Object.freeze(${context});` +
     `document.addEventListener("DOMContentLoaded",()=>{for(const el of document.querySelectorAll("[data-prop]")){` +

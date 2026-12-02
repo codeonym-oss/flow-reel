@@ -1,6 +1,6 @@
 [
-  { "name": "local-voice", "images": ["full"], "files": ["record.test.ts", "compare.test.ts"] },
-  { "name": "waits", "images": ["cloud"], "files": ["record-waits.test.ts", "render.test.ts", "polish.test.ts", "sfx.test.ts"] },
-  { "name": "cards", "images": ["cloud"], "files": ["record-cards.test.ts", "record-effects.test.ts", "cards.test.ts"] },
-  { "name": "voices", "images": ["cloud", "full"], "files": ["tts.test.ts", "plugin.test.ts", "cloud-voice.test.ts"], "consumer": true }
+  { "name": "local-voice", "images": ["composer", "voice"], "files": ["record.test.ts", "compare.test.ts"] },
+  { "name": "waits", "images": ["composer"], "files": ["record-waits.test.ts", "render.test.ts", "polish.test.ts", "sfx.test.ts", "runs.test.ts"] },
+  { "name": "cards", "images": ["composer"], "files": ["record-cards.test.ts", "record-effects.test.ts", "cards.test.ts", "silent.test.ts"] },
+  { "name": "voices", "images": ["composer", "voice"], "files": ["voice-server.test.ts", "plugin.test.ts", "cloud-voice.test.ts"], "consumer": true }
 ]

@@ -1,0 +1,5 @@
+- 2026-11-28: drafted.
+- 2026-11-28: issue GH-157 created.
+- 2026-11-28: ticket pass: decisions 001, 002, impl.md.
+- 2026-11-28: built; checked in the studio (history, filters, Trends); the run going on not checked live: the kit app was down.
+- 2026-11-28: merged in #163; done.

@@ -1,0 +1,5 @@
+- 2026-11-29: drafted by the story's global pass.
+- 2026-11-29: tracked as #185.
+- 2026-11-29: ticket pass: decision 001; impl.md.
+- 2026-11-29: built.
+- 2026-11-29: done.

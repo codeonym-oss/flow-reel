@@ -1,0 +1,21 @@
+<!doctype html>
+<html><head><style>
+  .price { font-size: 8rem; font-weight: 700; color: var(--fr-accent); }
+  .per { font-size: 2rem; color: var(--fr-muted); }
+</style></head>
+<body>
+  <div class="fr-card">
+    <span class="fr-kicker fr-enter">Pricing</span>
+    <h1 class="fr-title fr-enter fr-d1" data-prop="plan">Plan</h1>
+    <div class="fr-enter fr-d2"><b class="price">$<span id="price">0</span></b> <span class="per">per seat, per month</span></div>
+  </div>
+  <script>
+    // Counts up to the price over a second, on the card's frozen clock.
+    const { price } = window.flowReel.props, start = performance.now();
+    requestAnimationFrame(function tick(now) {
+      const k = Math.min(1, (now - start) / 1000);
+      document.getElementById("price").textContent = Math.round(price * k);
+      if (k < 1) requestAnimationFrame(tick);
+    });
+  </script>
+</body></html>

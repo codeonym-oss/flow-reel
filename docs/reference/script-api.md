@@ -17,6 +17,8 @@ The default export of every script file.
 | `url` | `string` | required | Where the script starts. `localhost` is the machine running the compose. |
 | `viewport` | `[width, height]` | `[1920, 1080]` | Whole CSS pixels. |
 | `autoZoom` | `boolean` | `true` | `false` turns automatic zoom off. |
+| `music` | `string` or `{ file, volume? }` | none | An audio file in the scripts folder, relative to the script, under the whole reel; `volume` from 0 to 1. See [Sounds](../guide/sounds.md#music). |
+| `date` | `string` | the computer's clock | The page's date at the start, as `"2026-01-05"` or `"2026-01-05T09:00:00Z"`; its clock runs on from there. |
 
 `body` is `async (context) => { … }`, where `context` is a `ScriptContext`:
 
@@ -31,6 +33,7 @@ The default export of every script file.
 | `skip(fn, options?)` | awaited | [Skip a wait](../guide/picture.md#skip-a-wait) |
 | `card.*` | awaited | [Cards](../guide/cards.md) |
 | `lowerThird({ … })` | awaited | [Overlays](../guide/overlays.md) |
+| `interrupt(message, options?)` | awaited; returns the value typed for an `input` | [Asking a person](../guide/scripts.md#asking-a-person) |
 
 ## Chained on a locator
 
@@ -45,6 +48,7 @@ Every Playwright locator (from `getBy*`, `locator()`, chaining, `all()` and fram
 | `.zoomOut(options?)` | the locator | after the action |
 | `.callout(text, options?)` | `Promise<void>` | now, until the next action |
 | `.highlight(options?)` | `Promise<void>` | now, until the next action |
+| `.redact(options?)` | `Promise<void>` | now, for the rest of the run; before the first action, from the first frame |
 
 The chained words that return the locator can be combined in any order before the action:
 
@@ -82,6 +86,14 @@ await page.getByRole("button", { name: "Save" }).comment("Save it.").sound(Sound
 | `card.feature({ … })` | `title`, `points` (1 to 5), `kicker?`, `image?`, `imageSide?: "right" \| "left"` |
 | `card.image(image, { … }?)` | `kicker?`, `title?`, `caption?`, `frame?: "browser" \| "phone" \| "none"`, `fit?: "cover" \| "contain"`, `url?` |
 | `card.compare({ … })` | `before`, `after`, `kicker?`, `title?`, `labels?: [string, string]` |
+| `card.code({ … })` | `code` or `file` (with `lines?`), `language?`, `label?`, `highlight?`, `reveal?: "lines" \| "type" \| "none"`, `kicker?`, `title?` |
+| `card.diagram({ … })` | `diagram` or `file` (Mermaid), `reveal?: "build" \| "none"`, `kicker?`, `title?` |
+| `card.formula({ … })` | `formula` or `file` (TeX), `reveal?: "build" \| "none"`, `kicker?`, `title?` |
+| `card.chart({ … })` | `kind: "bar" \| "line" \| "donut"`, `labels`, `series: { name?, values }[]`, `unit?`, `reveal?: "grow" \| "none"`, `kicker?`, `title?` |
+| `card.table({ … })` | `columns`, `rows`, `highlight?` (a row), `reveal?: "rows" \| "none"`, `kicker?`, `title?` |
+| `card.terminal({ … })` | `lines: ({ command } \| { output })[]`, `prompt?`, `label?`, `reveal?: "type" \| "none"`, `kicker?`, `title?` |
+| `card.quote({ … })` | `quote`, `author?`, `role?`, `image?` |
+| `card.steps({ … })` | `steps`, `reveal?: "steps" \| "none"`, `kicker?`, `title?` |
 | `card.outro({ … })` | `title`, `url?`, `links?` (up to 4) |
 | `card.custom(page, props?, options?)` | any JSON props |
 
@@ -95,6 +107,24 @@ Every card's options: `ms` (500 to 60000), `enter` and `exit` (`fade`, `slide`, 
 | `locator.callout(text, { … }?)` | `detail?`, `ms?` (default 1500), `theme?` |
 | `locator.highlight({ … }?)` | `ms?`, `theme?` |
 | `lowerThird({ title, … })` | `subtitle?`, `ms?`, `theme?` |
+| `locator.redact({ … }?)` | `style?: "block" \| "blur"` (default `"block"`) |
+
+Key presses (`press`, `keyboard.press`) show as keycaps by themselves: there is no word for them. See
+[Keys](../guide/overlays.md#keys).
+
+## Interrupt
+
+`await interrupt(message, options?)` holds the run with `message` in the studio, and the reel leaves the wait out.
+
+| Option | Values | |
+|---|---|---|
+| `until` | a locator | goes on once it is visible |
+| `input` | `"text"`, `"secret"` | asks for a value and returns it; a secret is typed unseen and never written |
+| `default` | text | what an `autoResolve` interrupt with `input` returns |
+| `timeout` | milliseconds, or `"never"` | how long it waits; `limits.held` by default |
+| `autoResolve` | `true` | goes on by itself when the timeout ends, and at once when unattended |
+
+`autoResolve` can't go with `until` or `"never"`, and with `input` it needs a `default`.
 
 ## What can go where
 
@@ -107,7 +137,8 @@ Every card's options: `ms` (500 to 60000), `enter` and `exit` (`fade`, `slide`, 
 
 `Script`, `ScriptOptions`, `ScriptContext`, `ScriptBody`, `Sound`, `FlashOptions`, `ZoomInOptions`,
 `ZoomOutOptions`, `SkipOptions`, `Cards`, `CardOptions`, `CardProps`, `IntroCard`, `ChapterCard`, `FeatureCard`,
-`ImageCard`, `CompareCard`, `OutroCard`, `OverlayOptions`, `CalloutOptions`, `LowerThird`, `Brand`, `BrandFonts`,
+`ImageCard`, `CompareCard`, `CodeCard`, `DiagramCard`, `FormulaCard`, `ChartCard`, `TableCard`, `TerminalCard`,
+`QuoteCard`, `StepsCard`, `OutroCard`, `Interrupt`, `InterruptOptions`, `OverlayOptions`, `CalloutOptions`, `LowerThird`, `Brand`, `BrandFonts`,
 `ThemeName`, `Transition`.
 
 ## Retired

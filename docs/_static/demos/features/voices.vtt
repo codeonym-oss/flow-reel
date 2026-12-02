@@ -1,0 +1,30 @@
+WEBVTT
+
+1
+00:00:00.637 --> 00:00:08.733
+The voice is the speech model that speaks your comments. You pick one per workspace.
+
+2
+00:00:08.818 --> 00:00:14.567
+With no voice set, a reel is silent, with captions. Each one stays long enough to read.
+
+3
+00:00:14.652 --> 00:00:22.633
+Name a cloud voice: OpenAI, Gemini, OpenRouter, ElevenLabs and more. Pick a model, and a speaker.
+
+4
+00:00:22.730 --> 00:00:32.133
+The key never goes in the file. key set asks for it without showing it, and keeps it in your system's keychain.
+
+5
+00:00:32.213 --> 00:00:36.567
+You're hearing one right now: Grok's voice, rex, through OpenRouter.
+
+6
+00:00:36.639 --> 00:00:41.333
+Only new or changed comments are sent again. The rest come from the cache.
+
+7
+00:00:41.425 --> 00:00:45.267
+Pick a voice once, and every reel in the workspace speaks with it.
+

@@ -1,0 +1,5 @@
+- 2026-11-28: drafted.
+- 2026-11-28: issue GH-155 created.
+- 2026-11-28: ticket pass: decisions 001 to 003, impl.md.
+- 2026-11-28: built; checked in the studio (a reel whose run was cleaned plays; Script and Files tabs; the check).
+- 2026-11-28: merged in #162; done.

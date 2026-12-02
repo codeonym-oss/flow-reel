@@ -1,0 +1,1 @@
+- 2026-11-29: implemented on feat/246-code-card; decisions 001 and 002 decided alone.

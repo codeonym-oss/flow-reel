@@ -1,6 +1,6 @@
 // The public API a script imports (GH-27 decisions 001 and 008; GH-30 decisions 001-005; GH-32 decisions 001-006;
 // GH-61; the cards, GH-76 decisions 001-008).
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 import type { Sound } from "./composer/schema/events.ts";
 import type { FlashOptions, SkipOptions, ZoomInOptions, ZoomOutOptions } from "./composer/effects.ts";
 export { Sounds, type Sound } from "./composer/schema/events.ts";
@@ -70,6 +70,119 @@ export interface CompareCard extends CardOptions {
   /** The two images' labels; "Before" and "After" by default. */
   labels?: [before: string, after: string];
 }
+/**
+ * Highlighted code, from the script (`code`) or a file in the scripts folder (`file`), revealed line by line or typed,
+ * then with the `highlight`ed lines picked out. At most 40 lines are shown.
+ */
+export interface CodeCard extends CardOptions {
+  /** The code itself; give this or `file`. */
+  code?: string;
+  /** A file in the scripts folder, relative to the script; its ending gives the language. */
+  file?: string;
+  /** One range of the file to show, such as `"10-30"`, numbered as in the file. */
+  lines?: string | number | number[];
+  /** Shiki's name for it, such as `"ts"`, `"python"`, `"rust"`, `"shell"` or `"text"`. */
+  language?: string;
+  /** The window's tab; the file's name by default. */
+  label?: string;
+  /** The lines to pick out once it is shown: `"4-6,9"`, `5` or `[4, 5]`. */
+  highlight?: string | number | number[];
+  /** `"lines"` one after another (the default), `"type"` as if typed, or `"none"`: all at once. */
+  reveal?: "lines" | "type" | "none";
+  kicker?: string;
+  title?: string;
+}
+/**
+ * A Mermaid diagram, from the script (`diagram`) or a `.mmd` file in the scripts folder (`file`), drawn in the card's
+ * theme and built part by part in reading order. A syntax error throws where it is called, with Mermaid's message.
+ */
+export interface DiagramCard extends CardOptions {
+  /** The diagram's Mermaid source; give this or `file`. */
+  diagram?: string;
+  /** A Mermaid file in the scripts folder, relative to the script. */
+  file?: string;
+  /** `"build"` part by part (the default), or `"none"`: whole from the start. */
+  reveal?: "build" | "none";
+  kicker?: string;
+  title?: string;
+}
+/**
+ * TeX formulas, from the script (`formula`) or a `.tex` file in the scripts folder (`file`), drawn by KaTeX in the card's
+ * theme; a blank line starts the next formula, up to six. TeX KaTeX can't read throws where it is called, with its message.
+ */
+export interface FormulaCard extends CardOptions {
+  /** The TeX, as in `"E = mc^2"`; give this or `file`. */
+  formula?: string;
+  /** A TeX file in the scripts folder, relative to the script. */
+  file?: string;
+  /** `"build"` one formula after another (the default), or `"none"`: all from the start. */
+  reveal?: "build" | "none";
+  kicker?: string;
+  title?: string;
+}
+/**
+ * A bar, line or donut chart from the script's data, in the card's theme, grown as the card plays, its values labelled.
+ * Several series get a legend; a donut takes one series and shows each label's share.
+ */
+export interface ChartCard extends CardOptions {
+  kind: "bar" | "line" | "donut";
+  /** What each value is of: the bars' or points' names, or the donut's slices. Up to 24. */
+  labels: string[];
+  /** Up to six, each with as many values as labels; with several, each needs a name. */
+  series: { name?: string; values: number[] }[];
+  /** Written after each value: `"ms"` gives "490 ms", `"%"` gives "40%". */
+  unit?: string;
+  /** `"grow"` (the default), or `"none"`: whole from the start. */
+  reveal?: "grow" | "none";
+  kicker?: string;
+  title?: string;
+}
+/**
+ * A table: a header and up to ten rows of text or numbers. A column of numbers aligns right; `highlight` marks a row.
+ */
+export interface TableCard extends CardOptions {
+  /** The header: two to six texts. */
+  columns: string[];
+  /** Up to ten, each with a cell for every column: text, or a number (shown as `1,234.5`). */
+  rows: (string | number)[][];
+  /** A row's number, from 1, marked in the accent. */
+  highlight?: number;
+  /** `"rows"` one after another (the default), or `"none"`: all from the start. */
+  reveal?: "rows" | "none";
+  kicker?: string;
+  title?: string;
+}
+/** A terminal session the script writes: each command typed after the prompt, then its output. At most 24 rows. */
+export interface TerminalCard extends CardOptions {
+  /** In order: `{ command: "npm install flow-reel" }` is typed, `{ output: "added 12 packages" }` appears. */
+  lines: ({ command: string } | { output: string })[];
+  /** Before each command; `"$"` by default. */
+  prompt?: string;
+  /** The window's tab, such as `"zsh"`. */
+  label?: string;
+  /** `"type"` (the default), or `"none"`: the whole session from the start. */
+  reveal?: "type" | "none";
+  kicker?: string;
+  title?: string;
+}
+/** What someone said, and who: the longer the quote, the smaller its words. */
+export interface QuoteCard extends CardOptions {
+  quote: string;
+  author?: string;
+  /** Under the author, such as "Head of support, Orbit". */
+  role?: string;
+  /** The author's picture, shown round: a PNG, JPEG, WebP or SVG in the script's folder, relative to the script. */
+  image?: string;
+}
+/** A process, step by step: numbered on a line that draws itself, each step showing as the line reaches it. */
+export interface StepsCard extends CardOptions {
+  /** Two to six short texts, in order. */
+  steps: string[];
+  /** `"steps"` one after another (the default), or `"none"`: all from the start. */
+  reveal?: "steps" | "none";
+  kicker?: string;
+  title?: string;
+}
 /** A card that closes the reel: the title, a link to go to, and a few more links. */
 export interface OutroCard extends CardOptions {
   title: string;
@@ -101,6 +214,22 @@ export interface Cards {
   image(image: string, card?: ImageCard): Promise<void>;
   /** A before and after: `await card.compare({ before: "shots/2.3.png", after: "shots/2.4.png", title: "…" })`. */
   compare(card: CompareCard): Promise<void>;
+  /** Code, highlighted: `await card.code({ file: "snippets/save-view.ts", highlight: "4-6", title: "Saving a view" })`. */
+  code(card: CodeCard): Promise<void>;
+  /** A Mermaid diagram, built part by part: `await card.diagram({ file: "diagrams/checkout.mmd", title: "Checkout" })`. */
+  diagram(card: DiagramCard): Promise<void>;
+  /** TeX formulas, one after another: `await card.formula({ formula: "\\frac{n(n+1)}{2}", title: "The sum" })`. */
+  formula(card: FormulaCard): Promise<void>;
+  /** A chart: `await card.chart({ kind: "bar", labels: ["2.3", "2.4"], series: [{ values: [820, 490] }], unit: "ms" })`. */
+  chart(card: ChartCard): Promise<void>;
+  /** A terminal session: `await card.terminal({ lines: [{ command: "npm install flow-reel" }, { output: "added 12 packages" }] })`. */
+  terminal(card: TerminalCard): Promise<void>;
+  /** A table: `await card.table({ columns: ["Plan", "Seats", "Price"], rows: [["Free", 1, 0], ["Team", 10, 12]] })`. */
+  table(card: TableCard): Promise<void>;
+  /** What someone said: `await card.quote({ quote: "We cut our reporting time in half.", author: "Ana Ruiz", role: "Ops, Orbit" })`. */
+  quote(card: QuoteCard): Promise<void>;
+  /** A process: `await card.steps({ title: "Ship a release", steps: ["Merge", "Tag", "Publish"] })`. */
+  steps(card: StepsCard): Promise<void>;
   /** A closing card: `await card.outro({ title: "Try saved views", url: "orbit.dev/views" })`. */
   outro(card: OutroCard): Promise<void>;
   /**
@@ -132,6 +261,13 @@ declare module "playwright-core" {
     callout(text: string, options?: CalloutOptions): Promise<void>;
     /** Spotlights this element alone, like `callout` without the bubble. */
     highlight(options?: OverlayOptions): Promise<void>;
+    /**
+     * Covers every element this locator matches, in its frame, for the rest of the run: a black block (the default)
+     * or a blur, drawn in the page, so neither the reel, the live picture nor a still shows what is under it. What a
+     * script types into it is kept only as a mask. Redact before the script's first action to cover it from the reel's
+     * first frame: `await page.getByTestId("email").redact()`.
+     */
+    redact(options?: { style?: "block" | "blur" }): Promise<void>;
   }
 }
 
@@ -142,6 +278,17 @@ export interface ScriptOptions {
   viewport?: [width: number, height: number];
   /** False turns automatic zoom off; the cursor, the click ripple and `zoomIn` still work. True by default. */
   autoZoom?: boolean;
+  /**
+   * The page's date when the script starts, as an ISO date (`"2026-01-05"`, midnight UTC) or date and time
+   * (`"2026-01-05T09:00:00Z"`); its clock runs on from there. Without it, the page has the computer's own clock.
+   */
+  date?: string;
+  /**
+   * Music under the whole reel: an audio file in the scripts folder, relative to the script, or `{ file, volume }` with
+   * `volume` from 0 to 1 (1, its usual level, by default). It loops or is cut to the reel's length, fades in and out,
+   * and goes down while a comment is spoken. `--no-sound` mutes it.
+   */
+  music?: string | { file: string; volume?: number };
 }
 
 export interface ScriptContext {
@@ -182,12 +329,34 @@ export interface ScriptContext {
   lowerThird(lowerThird: LowerThird): Promise<void>;
   /** The cards: `await card.intro({ title: "…" })`, `card.chapter`, `card.feature`, `card.image`, `card.compare`, `card.outro`, `card.custom`. */
   card: Cards;
+  /**
+   * Asks a person to do something only a person can, such as a login, a one-time code or a payment: the run holds with
+   * `message` in the studio, and the recording stops until it goes on, so the reel shows none of it. Continue, the
+   * `until` element appearing or the value typed for an `input` ends it; with `input`, it returns that value. It waits
+   * `timeout` milliseconds (`limits.held` by default, or `"never"`): then `autoResolve: true` goes on, with `default`,
+   * and otherwise the run stops. Unattended (`--unattended`), an `autoResolve` interrupt goes on at once and any other
+   * fails.
+   */
+  interrupt: Interrupt;
+}
+
+/** The `interrupt` word's options; the combinations that can't go on by themselves are refused. */
+export type InterruptOptions =
+  | { until?: Locator; input?: undefined; default?: undefined; timeout?: number | "never"; autoResolve?: false }
+  | { until?: undefined; input?: undefined; default?: undefined; timeout?: number; autoResolve: true }
+  | { until?: Locator; input: "text" | "secret"; default?: string; timeout?: number | "never"; autoResolve?: false }
+  | { until?: undefined; input: "text" | "secret"; default: string; timeout?: number; autoResolve: true };
+
+export interface Interrupt {
+  (message: string, options: InterruptOptions & { input: "text" | "secret" }): Promise<string>;
+  (message: string, options?: InterruptOptions): Promise<void>;
 }
 
 export type ScriptBody = (context: ScriptContext) => Promise<void>;
 
 export interface Script {
-  options: Required<ScriptOptions>;
+  /** The options, with their defaults; `date` and `music` stay optional: without a date the page has the real clock. */
+  options: Required<Omit<ScriptOptions, "date" | "music">> & Pick<ScriptOptions, "date" | "music">;
   body: ScriptBody;
 }
 

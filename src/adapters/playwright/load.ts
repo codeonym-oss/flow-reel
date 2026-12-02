@@ -37,5 +37,21 @@ export async function loadScript(path: string): Promise<Script> {
   if (typeof d.options.autoZoom !== "boolean") {
     throw new Error(`${path}: autoZoom must be true or false, got ${JSON.stringify(d.options.autoZoom)}`);
   }
+  const date = d.options.date;
+  if (date !== undefined && (typeof date !== "string" || !ISO.test(date) || Number.isNaN(Date.parse(date)))) {
+    throw new Error(`${path}: date must be an ISO date or date and time, such as "2026-01-05" or "2026-01-05T09:00:00Z", got ${JSON.stringify(date)}`);
+  }
+  const music = d.options.music;
+  if (music !== undefined) {
+    const file = typeof music === "string" ? music : music?.file;
+    const volume = typeof music === "object" && music !== null ? music.volume : undefined;
+    const extra = typeof music === "object" && music !== null ? Object.keys(music).find((key) => key !== "file" && key !== "volume") : undefined;
+    if (typeof file !== "string" || !file || extra || (volume !== undefined && !(typeof volume === "number" && volume >= 0 && volume <= 1))) {
+      throw new Error(`${path}: music must be an audio file's path, or { file, volume } with volume from 0 to 1, got ${JSON.stringify(music)}`);
+    }
+  }
   return d as Script;
 }
+
+/** A date, or a date and time with seconds and a time zone, as `Date.parse` reads them alike everywhere. */
+const ISO = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$/;

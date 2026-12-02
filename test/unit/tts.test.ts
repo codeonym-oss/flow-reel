@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Voice } from "../../src/composer/ports.ts";
-import { voiceSteps } from "../../src/composer/voicing.ts";
+import { voiceSteps } from "../../src/composer/media/voicing.ts";
 
 // Python wave: mono PCM16, 8 kHz, sixteen silent samples (2 ms).
 const WAV = Buffer.from("UklGRkQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YSAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==", "base64");
@@ -80,7 +80,7 @@ it("rejects invalid audio before replacing a previous successful clip set", asyn
   await voiceSteps(steps, dir, adapter);
   await expect(voiceSteps(steps, dir, { voice, async synthesize(jobs) {
     jobs.forEach((job) => writeFileSync(job.file, "not a WAV"));
-  } })).rejects.toThrow(/step 0.*audio/i);
+  } })).rejects.toThrow(/step 1.*audio/i);
   expect(readFileSync(join(dir, "000.wav"))).toEqual(WAV);
   expect(readdirSync(dir)).toEqual(["000.wav"]);
 });

@@ -1,0 +1,5 @@
+- 2026-11-28: drafted by the story's global pass.
+- 2026-11-28: tracked as #172.
+- 2026-11-28: ticket pass: decision 001 (the app answers at its url); impl.md; built.
+- 2026-11-28: the default is never (story decision 006); draft updated.
+- 2026-11-29: merged as #180; done.

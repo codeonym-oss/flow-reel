@@ -1,0 +1,1 @@
+- 2026-11-29: found while building GH-197 (its risk note); issue #203 created; merged in #204; status done.

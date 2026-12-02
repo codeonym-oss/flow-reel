@@ -1,0 +1,1 @@
+- 2026-11-30: implemented on feat/258-edit-a-script; browser check passed.

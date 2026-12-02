@@ -8,7 +8,7 @@
 
 [![A 31-second reel composed by flow-reel: cards, a lower third, a callout, sounds and automatic zoom](docs/_static/demos/orbit-tour.jpg)](https://docs.codeonym.work/projects/flow-reel/en/latest/demos/)
 
-<p align="center"><em>▶ <a href="https://docs.codeonym.work/projects/flow-reel/en/latest/demos/">Watch the demo</a>, a reel composed from <a href="docs/demos/orbit-tour/script.ts">this short script</a>.</em></p>
+<p align="center"><em>▶ <a href="https://docs.codeonym.work/projects/flow-reel/en/latest/demos/">Watch the demo</a>, a reel composed from <a href="docs/demos/reels/orbit-tour.reel.ts">this short script</a>.</em></p>
 
 You write the walkthrough of a feature as an ordinary Playwright **script**, and add a few flow-reel words:
 **comments** to speak, **sounds** to play, **effects**, **cards** and **overlays** for the picture. The **composer**,
@@ -27,10 +27,11 @@ You need **Node.js 22.18+** and **Docker or Podman**.
 
 ```sh
 npm install --save-dev flow-reel
+npx flow-reel init --title "My app"     # makes the project a workspace: flow-reel.json and reels/
 ```
 
 ```ts
-// demos/settings.ts
+// reels/settings.reel.ts
 import { script, Sounds } from "flow-reel";
 
 export default script({ url: "http://localhost:4173" }, async ({ page, comment, card }) => {
@@ -47,14 +48,14 @@ export default script({ url: "http://localhost:4173" }, async ({ page, comment, 
 ```
 
 ```sh
-export OPENAI_API_KEY=...                                  # a cloud voice: fast, and recommended
-npx flow-reel compose demos/settings.ts --voice openai     # writes demos/settings.reel/
-npx flow-reel verify demos/settings.reel                   # every file present and unaltered
+npx flow-reel key set OPENAI_API_KEY                       # a cloud voice: fast, and recommended; asks for the key
+npx flow-reel compose reels/settings.reel.ts --voice openai --save-config   # writes reels/out/settings.reel/
+npx flow-reel verify reels/out/settings.reel               # every file present and unaltered
 ```
 
-`demos/settings.reel/video.mp4` is your video. The first compose pulls the composer image once (about 2.6 GB for a
-cloud voice, 7 GB for the built-in local voice), and writes `flow-reel.json` with the settings it used. Commit that
-file with your scripts.
+`reels/out/settings.reel/video.mp4` is your video. The first compose pulls the composer image once (about 2.6 GB; the
+built-in local voice adds its server, 4.4 GB more). `--save-config` keeps the voice in `flow-reel.json`. Commit that file
+with your scripts.
 
 → [Quickstart](https://docs.codeonym.work/projects/flow-reel/en/latest/getting-started/quickstart/) ·
 [Your first reel](https://docs.codeonym.work/projects/flow-reel/en/latest/tutorials/first-reel/)
@@ -66,11 +67,12 @@ file with your scripts.
 > server speaks a whole script in seconds, four comments at a time. The built-in local voice runs on your CPU: about
 > a minute a comment, with more than 5 GiB of memory.
 
-- **Cloud voices:** set `voice.adapter` in `flow-reel.json` (or `--voice`), and export the provider's key
-  (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, …). The key stays in the environment: it's passed into
-  the container by name, and never written to a file, the reel or the command line.
-- **The built-in local voice is Qwen3-TTS 0.6B** (`qwen3-tts-0.6b`), the only local model built in today. It's the
-  default, and works offline with no key: nine speakers, ten languages.
+- **Cloud voices:** set `voice.adapter` in `flow-reel.json` (or `--voice`), and save the provider's key once with
+  `flow-reel key set` (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, …). It stays in the system keychain,
+  goes only to its provider's server, and is never written to a file, the reel or the command line.
+- **The built-in local voice is Qwen3-TTS 0.6B** (`qwen3-tts-0.6b`), the only local model built in today. It's set with
+  `"voice": { "adapter": "qwen3-tts-0.6b" }`, and works offline with no key: nine speakers, ten languages.
+- **No voice set:** the reel is silent, with captions.
 - **Self-hosted voices:** any server that speaks OpenAI's `/audio/speech` API, such as a self-hosted Kokoro, works
   through `openai-compatible` with a `baseUrl`.
 - **The reel cache:** unchanged comments reuse their clips from the previous reel, so a recompose speaks (and pays
@@ -102,6 +104,29 @@ flow-reel versions it supports, and its `preflight.mjs` checks your project's.
 
 → [Make reels with Claude](https://docs.codeonym.work/projects/flow-reel/en/latest/tutorials/with-claude/)
 
+## The studio
+
+```sh
+npx flow-reel studio
+```
+
+The **studio** opens in your browser on this computer, with no account and no internet. From one place you can:
+
+- **Home:** see what needs you (a held or failed run, a reel whose app or script changed), the reels made lately and
+  how they are doing.
+- **Reels:** play a reel beside its transcript and its **score**, the steps, comments, sounds, effects and cards on one
+  timeline. Keep notes at moments, edit the script with completion and type checks, recompose on save, compare
+  versions, and share it as a video, a GIF, a vertical or square reel, or Markdown.
+- **Runs:** watch a run live, with the app on stage and each step as it records. Hold it at its next step, step through,
+  cancel, resume or run it again.
+- **Settings:** the voice, keys, runs, cards and brand of a workspace or of every workspace, with **Try it** to hear the
+  voice. A key's value is never shown.
+
+The sidebar switches between every workspace on this computer, and the studio follows runs started in a terminal or by
+an agent within 2 seconds.
+
+→ [The studio](https://docs.codeonym.work/projects/flow-reel/en/latest/reference/cli/#studio)
+
 ## What a script can do
 
 | | | |
@@ -120,11 +145,19 @@ flow-reel versions it supports, and its `preflight.mjs` checks your project's.
 ## Commands
 
 ```sh
-npx flow-reel compose <script.ts> [--out <dir>] [--voice <name>] [--speaker <name>] [--language <name>]
-                                  [--model <id>] [--api-key-env <var>] [--base-url <url>] [--no-sound] [--save-config]
-npx flow-reel verify <reel>           # the reel matches its manifest (no Docker needed)
+npx flow-reel init                        # make a project a workspace
+npx flow-reel compose <script.reel.ts>    # compose a script; --detach lets the run go on by itself
+npx flow-reel runs                        # list this workspace's runs, and what can be done with them
+npx flow-reel watch <run or script>       # show a run until it ends; also wait, logs and cancel
+npx flow-reel resume <run or script>      # go on with a run that stopped, without recording again
+npx flow-reel clean                       # remove finished runs' recordings, clips and videos
+npx flow-reel studio                      # open the studio: watch runs and replay reels in the browser
+npx flow-reel verify <reel>               # the reel matches its manifest (no Docker needed)
 npx flow-reel compare <a.reel> <b.reel>   # same steps, comments, voice and effects, starts within ±150 ms
 ```
+
+Every compose is a **run**: it shows its progress, survives the terminal that started it, and can be resumed after a
+crash. What it works on stays out of your project, which holds only scripts, settings and finished reels.
 
 → [CLI](https://docs.codeonym.work/projects/flow-reel/en/latest/reference/cli/)
 
@@ -135,8 +168,8 @@ npx flow-reel compare <a.reel> <b.reel>   # same steps, comments, voice and effe
   where `localhost` in a script is mapped to the host (not yet tested in CI).
 - About 2.5 free CPU cores while recording. On an overloaded machine the compose stops rather than save a video
   whose timing is off.
-- About 2.6 GB of disk for the composer image with a cloud voice. The built-in local voice needs the full image, about
-  7 GB, and more than 5 GiB of memory.
+- About 2.6 GB of disk for the composer image. The built-in local voice adds its server's image, about 4.4 GB, and
+  more than 5 GiB of memory.
 
 The npm package and the composer image share one version.
 
@@ -144,6 +177,10 @@ The npm package and the composer image share one version.
 
 Breaking changes and how to move a script across them are in
 [Migration](https://docs.codeonym.work/projects/flow-reel/en/latest/migration/). In short:
+
+### From 0.7 to 0.8
+
+A project becomes a workspace: run `npx flow-reel init`, rename scripts to `*.reel.ts`, and find reels in `reels/out/`.
 
 ### From 0.4 to 0.5
 
@@ -176,10 +213,13 @@ npm run test:e2e    # builds the images, tests offline synthesis, and records tw
 
 `flow-reel compose` always runs the composer inside the image for its package version. From a source checkout it
 uses the released image of that version, not your local `src/`, and says so. To compose with local changes, build
-the image under that tag first: `npm run build && docker build --target full -t
+the image under that tag first: `npm run build && docker build -t
 ghcr.io/codeonym-oss/flow-reel:$(node -p "require('./package.json').version") -f docker/Dockerfile .` (remove it
-afterwards with `docker rmi` to go back to the released one). For a cloud voice, build `--target cloud` under that tag
-with `-cloud` added.
+afterwards with `docker rmi` to go back to the released one). The local voice's server builds the same way, as
+`ghcr.io/codeonym-oss/flow-reel-voice` from `docker/voice/Dockerfile docker/voice`.
+
+The studio's web app is in [`web/`](web/): React, Vite and shadcn/ui on Tailwind. `npm run build` builds it into
+`dist/web`, which `flow-reel studio` serves.
 
 Docs: `uv run --with-requirements docs/requirements.txt sphinx-build -W -b dirhtml docs docs/_build/html`.
 [`CONTEXT.md`](CONTEXT.md) defines the project's vocabulary. Planning lives in `planning/` (see `groundwork.md`), and

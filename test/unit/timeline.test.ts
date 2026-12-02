@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planTimeline } from "../../src/composer/timeline.ts";
+import { planTimeline, readingMs } from "../../src/composer/timeline.ts";
 import type { TranscriptStep } from "../../src/composer/schema/transcript.ts";
 
 const step = (index: number, startMs: number, endMs: number, durationMs?: number): TranscriptStep => ({
@@ -27,6 +27,15 @@ it("keeps long actions and blank steps without extra speech padding", () => {
   const plan = planTimeline([step(0, 0, 2000, 500), step(1, 2100, 2301)], { fps: 30, frames: 90, cutMs: 0 });
   expect(plan.insertions).toEqual([]);
   expect(plan.steps[1].endMs).toBeCloseTo(2333.333333);
+});
+
+it("holds a comment with no clip long enough to read its caption (GH-198 decision 001)", () => {
+  expect([readingMs(undefined), readingMs("  "), readingMs("Hello"), readingMs("x".repeat(45))]).toEqual([0, 0, 1500, 3000]);
+  const silent = { ...step(0, 500, 1000), comment: "Filter the list" };
+  const plan = planTimeline([silent, step(1, 1200, 1500)], { fps: 30, frames: 90, cutMs: 1000 });
+  // Read from 500 ms for 1500 ms: the step ends at 2000 ms, 30 frames after its picture.
+  expect(plan.insertions).toEqual([{ frame: 60, frames: 30 }]);
+  expect(plan.steps[0].endMs).toBe(2000);
 });
 
 it("maps gaps and boundary events once while retaining action durations", async () => {
@@ -142,6 +151,16 @@ describe("speed-ups (GH-61 decisions 003, 007 and 008)", () => {
     ]);
   });
 
+  it("ends a press's keycaps where the next press's start, so two never overlap (GH-309)", async () => {
+    const { retimeEvents } = await import("../../src/composer/timeline.ts");
+    const plan = planTimeline([], { fps: 30, frames: 150, cutMs: 0 });
+    const keys = (t: number, key: string) => ({ t, type: "overlay" as const, overlay: "keys" as const, props: { keys: [key] }, ms: 1200,
+      theme: "ink" as const, durationMs: 1200 });
+    const callout = { t: 1300, type: "overlay" as const, overlay: "callout" as const, props: {}, ms: 1200, theme: "ink" as const, durationMs: 1200 };
+    const events = [keys(1000, "K"), callout, keys(1500, "Esc"), keys(3000, "Enter")];
+    expect(retimeEvents(events, plan).map((e) => e.type === "overlay" && e.durationMs)).toEqual([500, 1200, 1200, 1200]);
+  });
+
   it("plays holds and cards at its first frame before it, and changes nothing without one", () => {
     const plan = planTimeline([], { fps: 30, frames: 150, cutMs: 0, cards: [{ t: 1000, ms: 600 }], speedUps: [speedUp(1000, 2000, 4)] });
     expect(plan.stretches[0]).toMatchObject({ startMs: 1600, endMs: 2100 });
@@ -226,4 +245,22 @@ describe("cards (GH-76 decision 002)", () => {
     const card = { type: "card" as const, card: "intro" as const, props: { title: "x" }, files: [], enter: "fade" as const, exit: "fade" as const, theme: "ink" as const };
     expect(retimeEvents([{ t: 1000, ...card }, { t: 13_000, ...card }], plan).map((e) => e.t)).toEqual([1000, 7500]);
   });
+});
+
+it("leaves out where a hold joined two parts of the capture, with no card (GH-222)", () => {
+  const plan = planTimeline([step(0, 0, 1000), step(1, 2200, 3000)], { fps: 30, frames: 120, cutMs: 0, gaps: [{ t: 1100, durationMs: 1000 }] });
+  expect(plan.skips).toEqual([{ frame: 33, frames: 30 }]);
+  expect(plan.cards).toEqual([]);
+  expect(plan.steps.map(({ startMs }) => startMs)).toEqual([0, 1200]);
+  expect(plan.frames).toBe(90);
+  // A step whose voice outlasts it, ending just inside the gap: its hold is before the gap, not inside it.
+  const spoken = planTimeline([step(0, 0, 1130, 2000)], { fps: 30, frames: 120, cutMs: 0, gaps: [{ t: 1100, durationMs: 1000 }] });
+  expect(spoken.insertions).toEqual([{ frame: 33, frames: 33 }]);
+  expect(spoken.skips).toEqual([{ frame: 33, frames: 30 }]);
+  // A step that opens as its part stops, and holds only an interrupt: it starts and acts where the parts meet (GH-224).
+  const asked = planTimeline([{ ...step(0, 605, 1739), actionEndMs: 1633 }], { fps: 30, frames: 248, cutMs: 1033.3333333333333,
+    gaps: [{ t: 600.0000000000002, durationMs: 1033.3333333333333 }] });
+  const [only] = asked.steps;
+  expect(only.actionEndMs).toBeGreaterThanOrEqual(only.startMs);
+  expect(only.endMs).toBeGreaterThanOrEqual(only.actionEndMs);
 });
