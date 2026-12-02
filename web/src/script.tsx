@@ -1,7 +1,20 @@
 // A reel's page (GH-155): Watch the reel, its Script (the source with the lines changed since the reel, Run again on
 // save, the last runs), and its Files checked against the manifest. A script with no reel yet opens on its Script.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { ArrowLeft, CalendarClock, Check, CheckCircle2, ChevronDown, Clock, Code2, Copy, Download, FileText, FolderOpen, GitCompare, Image, Layers,
+  MessageSquare, Play, Radio, RefreshCw, Save, Share2, ShieldCheck, Timer } from "lucide-react";
 import type { OpenedScript, ReelCheck, ReelView, SavedScript, ScriptSource, ScriptsView, ScriptView, StartedRun, ExportsView, NotesView, NoteView, VersionChanges, VersionView, WorkspaceView } from "../../src/studio/api.ts";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { Notice, Screen, StateBadge, WorkspaceMark, toneOf } from "@/components/studio";
+import { cn } from "@/lib/utils";
 import { isGoing, send, shown, size, usePolled, when } from "./data.ts";
 import { type Editor, createEditor } from "./editor.ts";
 import { scriptHelp } from "./language/help.ts";
@@ -12,28 +25,36 @@ import { checkedAt, stateOf } from "./reels.ts";
 type Tab = "watch" | "notes" | "script" | "share" | "versions" | "files";
 /** The exports a run makes in the composer image (GH-187, GH-294). */
 type Made = "gif" | "vertical" | "square";
-const TABS: Record<Tab, string> = { watch: "Watch", notes: "Notes", script: "Script", share: "Share", versions: "Versions", files: "Files" };
+const TABS: Record<Tab, [string, typeof Play]> = {
+  watch: ["Watch", Play], notes: ["Notes", MessageSquare], script: ["Script", Code2], share: ["Share", Share2], versions: ["Versions", Layers], files: ["Files", FolderOpen],
+};
+
 const length = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.round(ms / 1000) % 60).padStart(2, "0")}`;
 
 export function ReelPage({ slug, name, toast }: { slug: string; name: string; toast: (text: string) => void }) {
   const list = usePolled<WorkspaceView[]>("/api/workspaces");
   const workspace = list.data?.filter((one) => one.slug === slug).sort((a, b) => Number(a.missing) - Number(b.missing))[0];
-  if (list.error && !list.data) return <section class="screen"><div class="problem" role="alert">{list.error}</div></section>;
+  if (list.error && !list.data) return <Screen><Notice>{list.error}</Notice></Screen>;
   if (!list.data) return null;
   if (!workspace || workspace.missing) {
-    return <section class="screen"><div class="problem" role="alert">{workspace ? `${workspace.title}'s folder is gone: ${workspace.root}` : `There is no project ${slug} on this computer.`} <a href="/reels">All reels</a></div></section>;
+    return <Screen><Notice action={<Button size="sm" variant="outline" asChild><a href="/reels">All reels</a></Button>}>
+      {workspace ? `${workspace.title}'s folder is gone: ${workspace.root}` : `There is no workspace ${slug} on this computer.`}</Notice></Screen>;
   }
   return <Page key={`${workspace.id}/${name}`} workspace={workspace} name={name} toast={toast} />;
 }
+
+/** A fact about the reel, in the header's line of facts. */
+const Fact = ({ icon: Icon, children, title }: { icon: typeof Play; children: ReactNode; title?: string }) =>
+  <span title={title} className="flex items-center gap-1.5 text-xs text-muted-foreground"><Icon className="size-3.5 text-ink-3" aria-hidden />{children}</span>;
 
 function Page({ workspace, name, toast }: { workspace: WorkspaceView; name: string; toast: (text: string) => void }) {
   const view = usePolled<ScriptsView>(`/api/scripts?workspace=${workspace.id}`);
   const script = view.data?.scripts.find((one) => one.name === name);
   const [tab, setTab] = useState<Tab>();
   const [starting, setStarting] = useState(false);
-  if (view.error && !view.data) return <section class="screen"><div class="problem" role="alert">{view.error}</div></section>;
-  if (!view.data) return null;
-  if (!script) return <section class="screen"><div class="problem" role="alert">{workspace.title} has no script {name}. <a href="/reels">All reels</a></div></section>;
+  if (view.error && !view.data) return <Screen><Notice>{view.error}</Notice></Screen>;
+  if (!view.data) return <Screen><Skeleton className="h-28 rounded-xl" /><Skeleton className="aspect-video max-w-4xl rounded-xl" /></Screen>;
+  if (!script) return <Screen><Notice action={<Button size="sm" variant="outline" asChild><a href="/reels">All reels</a></Button>}>{workspace.title} has no script {name}.</Notice></Screen>;
   const shownTab: Tab = script.reel ? tab ?? "watch" : "script";
   const last = script.runs[0];
   const going = last && isGoing(last) ? last : undefined;
@@ -49,38 +70,57 @@ function Page({ workspace, name, toast }: { workspace: WorkspaceView; name: stri
     setStarting(false);
   };
   return (
-    <section class="screen" aria-labelledby="screen-title">
-      <div class="hd">
-        <h1 id="screen-title">{name}</h1>
-        <span class="sub">{workspace.title}{script.reel ? ` · ${length(script.reel.ms)} · made ${when(script.reel.at)}` : " · no reel yet"}</span>
-        {typeof why === "object" && "failed" in why ? <a class="st failed" href={`/run/${last!.id}`}>Last run failed</a>
-          : typeof why === "object" ? <a class="st changed" href={`/run/${why.check.id}`} title={why.app}>App changed</a>
-          : why === "changed" ? <span class="st changed">Script changed since this reel</span>
-          : why === "unchecked" ? <span class="st stopped">Not checked since {checked ? when(checked) : "it was made"}</span>
-          : why === "current" ? <span class="st done" title="Its script hasn't changed since the reel, and its steps worked in the app in the last 7 days">Current</span> : null}
-        <span class="sp" />
-        {script.reel && !going && (checking ? <a class="btn" href={`/run/${checking.id}`}>Watch the check</a>
-          : <button class="btn" disabled={starting} title="The script's steps in the app, with no voice or video" onClick={() => run("check")}>Check it against the app now</button>)}
-        {going ? <a class="btn primary" href={`/run/${going.id}`}>Watch the run</a>
-          : <button class={`btn ${script.reel && !script.reel.changed ? "" : "primary"}`} disabled={starting} onClick={() => run()}>
-            {starting ? "Starting…" : script.reel ? "Recompose" : "Make the reel"}</button>}
-      </div>
-      {script.reel && checked && <p class="faint small">Steps worked in the app {checked === script.reel.at ? "when the reel was made" : when(checked)}{lastCheck ? ` · a check takes about ${lastCheck} s` : ""}.</p>}
-      {starting && <p class="faint small">The first run on this computer pulls the composer's image: it can take minutes.</p>}
-      <div class="pagetabs" role="tablist" aria-label={`${name}, its reel`}>
-        {(Object.keys(TABS) as Tab[]).filter((one) => script.reel || one === "script").map((one) => (
-          <button role="tab" id={`tab-${one}`} aria-selected={one === shownTab} aria-controls="tab-panel" onClick={() => setTab(one)}>{TABS[one]}</button>
-        ))}
-      </div>
-      <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${shownTab}`} class="tabpanel">
-        {shownTab === "watch" ? <Replay workspace={workspace.id} name={name} />
-          : shownTab === "script" ? <ScriptTab id={workspace.id} script={script} toast={toast} refresh={view.refresh} />
-          : shownTab === "notes" ? <Notes key={script.reel?.at} workspace={workspace.id} name={name} toast={toast} />
-          : shownTab === "share" ? <Share key={script.reel?.at} workspace={workspace.id} name={name} toast={toast} />
-          : shownTab === "versions" ? <Versions key={script.reel?.at} workspace={workspace.id} name={name} />
-          : <Files workspace={workspace.id} name={name} toast={toast} />}
-      </div>
-    </section>
+    <Screen className="gap-5">
+      <header className="flex flex-col gap-4">
+        <nav aria-label="Where this reel is" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <a href="/reels" className="flex items-center gap-1 hover:text-foreground"><ArrowLeft className="size-3.5" />Reels</a>
+          <span className="text-ink-3" aria-hidden>/</span>
+          <span className="flex items-center gap-1.5"><WorkspaceMark title={workspace.title} className="size-5 text-[10px]" />{workspace.title}</span>
+        </nav>
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+          <div className="flex min-w-0 flex-col gap-2.5">
+            <h1 id="screen-title" className="truncate font-mono text-2xl font-semibold tracking-tight">{name}</h1>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {typeof why === "object" && "failed" in why ? <a href={`/run/${last!.id}`}><StateBadge tone="fail">Last run failed</StateBadge></a>
+                : typeof why === "object" ? <a href={`/run/${why.check.id}`} title={why.app}><StateBadge tone="now">App changed</StateBadge></a>
+                : why === "changed" ? <StateBadge tone="now">Script changed since this reel</StateBadge>
+                : why === "unchecked" ? <StateBadge tone="muted">Not checked since {checked ? when(checked) : "it was made"}</StateBadge>
+                : why === "current" ? <StateBadge tone="run" title="Its script hasn't changed since the reel, and its steps worked in the app in the last 7 days">Current</StateBadge> : null}
+              {script.reel ? <>
+                <Fact icon={Clock}>{length(script.reel.ms)}</Fact>
+                <Fact icon={CalendarClock}>made {when(script.reel.at)}</Fact>
+                {checked && <Fact icon={ShieldCheck} title="The script's steps, run in the app">worked in the app {checked === script.reel.at ? "when made" : when(checked)}</Fact>}
+                {lastCheck && <Fact icon={Timer} title="How long a check against the app takes">a check takes ~{lastCheck} s</Fact>}
+              </> : <Badge variant="muted">no reel yet</Badge>}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {script.reel && !going && (checking ? <Button variant="outline" asChild><a href={`/run/${checking.id}`}><ShieldCheck />Watch the check</a></Button>
+              : <Button variant="outline" disabled={starting} title="The script's steps in the app, with no voice or video" onClick={() => run("check")}><ShieldCheck />Check against the app</Button>)}
+            {going ? <Button variant="brand" asChild><a href={`/run/${going.id}`}><Radio />Watch the run</a></Button>
+              : <Button variant={script.reel && !script.reel.changed ? "outline" : "brand"} disabled={starting} onClick={() => run()}>
+                <RefreshCw className={cn(starting && "animate-spin")} />{starting ? "Starting…" : script.reel ? "Recompose" : "Make the reel"}</Button>}
+          </div>
+        </div>
+        {starting && <p className="text-xs text-muted-foreground">The first run on this computer pulls the composer's image: it can take minutes.</p>}
+      </header>
+      <Tabs value={shownTab} onValueChange={(one) => setTab(one as Tab)} className="gap-5">
+        <div className="overflow-x-auto border-b border-border">
+          <TabsList variant="line" aria-label={`${name}, its reel`} className="h-10 gap-1">
+            {(Object.keys(TABS) as Tab[]).filter((one) => script.reel || one === "script").map((one) => {
+              const [label, Icon] = TABS[one];
+              return <TabsTrigger key={one} value={one} className="px-2.5"><Icon />{label}</TabsTrigger>;
+            })}
+          </TabsList>
+        </div>
+        <TabsContent value="watch">{shownTab === "watch" && <Replay workspace={workspace.id} name={name} />}</TabsContent>
+        <TabsContent value="script"><ScriptTab id={workspace.id} script={script} toast={toast} refresh={view.refresh} /></TabsContent>
+        <TabsContent value="notes">{shownTab === "notes" && <Notes key={script.reel?.at} workspace={workspace.id} name={name} toast={toast} />}</TabsContent>
+        <TabsContent value="share">{shownTab === "share" && <Share key={script.reel?.at} workspace={workspace.id} name={name} toast={toast} />}</TabsContent>
+        <TabsContent value="versions">{shownTab === "versions" && <Versions key={script.reel?.at} workspace={workspace.id} name={name} />}</TabsContent>
+        <TabsContent value="files">{shownTab === "files" && <Files workspace={workspace.id} name={name} toast={toast} />}</TabsContent>
+      </Tabs>
+    </Screen>
   );
 }
 
@@ -93,27 +133,33 @@ function ScriptTab({ id, script, toast, refresh }: { id: string; script: ScriptV
     } catch (error) { toast((error as Error).message); }
   };
   return (
-    <div class="sel">
-      <div class="card actions">
-        <div class="toggle">
-          <button class="sw" role="switch" aria-checked={script.onSave ? "true" : "false"} aria-labelledby="onsave-label" onClick={flip} />
-          <span id="onsave-label"><b>Run again on save</b><br />
-            <span class="muted small">{script.onSave
-              ? `On. Saving ${script.path} starts a run; if one is going on, the new one waits for it.`
-              : "Off. When on, every save of this file repeats the script's real actions in your app."}</span>
-            {script.onSaveFailed && <><br /><span class="why small">The last one couldn't start: {script.onSaveFailed}</span></>}
-          </span>
-        </div>
-        {script.runs.length > 0 && <div class="runs">
-          <span class="label">Last runs</span>
-          {script.runs.map((one) => (
-            <a key={one.id} class="runline" href={`/run/${one.id}`}>
-              <span class={`st ${shown(one)}`}>{one.id}</span><span class="faint mono">{when(one.startedAt)}</span>
-            </a>
-          ))}
-        </div>}
-      </div>
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
       <Source id={id} name={script.name} toast={toast} />
+      <div className="flex flex-col gap-4 xl:sticky xl:top-4">
+        <Card className="gap-3 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <label htmlFor="onsave" className="text-sm font-medium">Run again on save</label>
+            <Switch id="onsave" checked={script.onSave} onCheckedChange={() => void flip()} />
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">{script.onSave
+            ? `On. Saving ${script.path} starts a run; if one is going on, the new one waits for it.`
+            : "Off. When on, every save of this file repeats the script's real actions in your app."}</p>
+          {script.onSaveFailed && <p className="text-xs text-fail">The last one couldn't start: {script.onSaveFailed}</p>}
+        </Card>
+        {script.runs.length > 0 && <Card className="gap-0 py-0">
+          <h3 className="border-b border-border px-4 py-2.5 eyebrow">Last runs</h3>
+          <ul className="flex flex-col p-1">
+            {script.runs.map((one) => (
+              <li key={one.id}>
+                <a href={`/run/${one.id}`} className="flex items-center justify-between gap-2 rounded-md px-3 py-2 hover:bg-accent">
+                  <StateBadge tone={toneOf(shown(one))} className="font-mono">{one.id}</StateBadge>
+                  <span className="font-mono text-2xs text-muted-foreground">{when(one.startedAt)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </Card>}
+      </div>
     </div>
   );
 }
@@ -189,25 +235,25 @@ function Source({ id, name, toast }: { id: string; name: string; toast: (text: s
     polled.refresh();
   };
 
-  if (polled.error && !source) return <div class="problem" role="alert">{polled.error}</div>;
   const changed = source && source.changed !== "unknown" ? source.changed.length : 0;
   return (
-    <div class="card src">
-      <div class="src-hd">
-        <span class="mono small">{source?.path}{dirty && <span class="unsaved" title="Not saved"> •</span>}</span>
-        <span class="sp" />
-        {source && <span class="faint small">{source.noReel ? "no reel to compare with"
+    <Card className="min-w-0 gap-0 overflow-hidden py-0">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-muted/30 px-4 py-2">
+        <FileText className="size-4 text-ink-3" aria-hidden />
+        <span className="truncate font-mono text-xs">{source?.path}</span>
+        {dirty && <Badge variant="now" title="Not saved">unsaved</Badge>}
+        <span className="ml-auto text-xs text-muted-foreground">{source && (source.noReel ? "no reel to compare with"
           : source.changed === "unknown" ? "changed since its reel (that run's files were cleaned)"
-          : changed ? `${changed === 1 ? "1 line" : `${changed} lines`} changed since its reel` : "as in its reel"}</span>}
-        <button class="btn" disabled={!dirty || saving} title="Ctrl+S" onClick={() => void save()}>{saving ? "Saving…" : "Save"}</button>
+          : changed ? `${changed === 1 ? "1 line" : `${changed} lines`} changed since its reel` : "as in its reel")}</span>
+        <Button size="sm" variant={dirty ? "brand" : "outline"} disabled={!dirty || saving} title="Ctrl+S" onClick={() => void save()}><Save />{saving ? "Saving…" : "Save"}</Button>
       </div>
-      {conflict && <div class="problem conflict" role="alert">
-        <span>{conflict}. Your changes aren't saved.</span>
-        <button class="btn" onClick={loadTheFile}>Load the file, dropping mine</button>
-        <button class="btn" onClick={() => { void navigator.clipboard?.writeText(editor.current?.text() ?? ""); toast("Your text is copied."); }}>Copy mine</button>
-      </div>}
-      <div class="editor" ref={host} />
-    </div>
+      {polled.error && !source && <Notice className="m-3">{polled.error}</Notice>}
+      {conflict && <Notice className="m-3" action={<>
+        <Button size="sm" variant="outline" onClick={loadTheFile}>Load the file, dropping mine</Button>
+        <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard?.writeText(editor.current?.text() ?? ""); toast("Your text is copied."); }}><Copy />Copy mine</Button>
+      </>}>{conflict}. Your changes aren't saved.</Notice>}
+      <div className="editor min-h-[420px]" ref={host} />
+    </Card>
   );
 }
 
@@ -221,33 +267,51 @@ function Files({ workspace, name, toast }: { workspace: string; name: string; to
     fetch(`/api/reel/check?${query}`).then((response) => response.json() as Promise<ReelCheck>)
       .then(setCheck, () => setCheck({ errors: ["the studio doesn't answer"], differences: [] }));
   }, [workspace, name]);
-  if (!reel) return null;
+  if (!reel) return <Skeleton className="h-64 rounded-xl" />;
   const off = check === "checking" ? [] : check.differences;
   const wrong = (path: string) => off.find((line) => line.startsWith(`${path} `));
   const copy = () => navigator.clipboard?.writeText(reel.folder).then(() => toast("Copied the reel's folder."), () => toast(reel.folder));
   return (
-    <div class="card filelist">
-      <div class="src-hd">
-        <span class="mono small clip" title={reel.folder}>{reel.folder}</span><span class="sp" />
-        <button class="btn sm" onClick={copy}>Copy the folder</button>
+    <Card className="max-w-4xl gap-0 overflow-hidden py-0">
+      <div className="flex items-center gap-3 border-b border-border bg-muted/30 px-4 py-2.5">
+        <FolderOpen className="size-4 shrink-0 text-ink-3" aria-hidden />
+        <span className="truncate font-mono text-xs" title={reel.folder}>{reel.folder}</span>
+        <Button size="sm" variant="ghost" className="ml-auto" onClick={copy}><Copy />Copy the folder</Button>
       </div>
-      <div class="checkline" role="status">
-        {check === "checking" ? <span class="faint small">Checking the files against the manifest…</span>
-          : check.errors.length ? <span class="why">{check.errors.join("; ")}</span>
-          : off.length ? <span class="why">{off.length === 1 ? "1 file doesn't" : `${off.length} files don't`} match the manifest</span>
-          : <span class="st done">Every file matches the manifest</span>}
+      <div role="status" className="border-b border-border px-4 py-2.5 text-sm">
+        {check === "checking" ? <span className="text-muted-foreground">Checking the files against the manifest…</span>
+          : check.errors.length ? <span className="text-fail">{check.errors.join("; ")}</span>
+          : off.length ? <span className="text-fail">{off.length === 1 ? "1 file doesn't" : `${off.length} files don't`} match the manifest</span>
+          : <span className="flex items-center gap-2 text-run-ink"><CheckCircle2 className="size-4" />Every file matches the manifest</span>}
       </div>
-      {reel.files.map((file) => (
-        <div class="row" key={file.path}>
-          <a href={reelUrl(workspace, name, file.path)} download={file.path.split("/").at(-1)}>{file.path}</a>
-          {wrong(file.path) && <span class="why">{wrong(file.path)!.slice(file.path.length + 1)}</span>}
-          <span class="sp" /><span class="faint mono">{size(file.bytes)}</span>
-        </div>
-      ))}
-      {off.filter((line) => !reel.files.some((file) => line.startsWith(`${file.path} `))).map((line) => <div class="row why" key={line}>{line}</div>)}
-    </div>
+      <ul className="divide-y divide-border">
+        {reel.files.map((file) => (
+          <li key={file.path} className="flex items-center gap-3 px-4 py-2">
+            <a className="truncate font-mono text-xs hover:underline" href={reelUrl(workspace, name, file.path)} download={file.path.split("/").at(-1)}>{file.path}</a>
+            {wrong(file.path) && <span className="truncate text-xs text-fail">{wrong(file.path)!.slice(file.path.length + 1)}</span>}
+            <span className="ml-auto shrink-0 font-mono text-2xs text-muted-foreground tabular">{size(file.bytes)}</span>
+          </li>
+        ))}
+        {off.filter((line) => !reel.files.some((file) => line.startsWith(`${file.path} `))).map((line) => <li key={line} className="px-4 py-2 font-mono text-xs text-fail">{line}</li>)}
+      </ul>
+    </Card>
   );
 }
+
+/** One thing to take from the reel: what it is, what it holds, its actions. */
+function ShareRow({ icon: Icon, title, children, actions }: { icon: typeof Play; title: string; children: ReactNode; actions: ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-raised text-ink-2"><Icon className="size-4" aria-hidden /></span>
+      <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
+        <span className="text-sm font-medium">{title}</span>
+        <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
+    </li>
+  );
+}
+const Older = () => <Badge variant="now" className="ml-1.5">older than the reel</Badge>;
 
 /** The reel's files to take elsewhere, and the exports written beside it (GH-186, story decision 004). */
 function Share({ workspace, name, toast }: { workspace: string; name: string; toast: (text: string) => void }) {
@@ -270,16 +334,20 @@ function Share({ workspace, name, toast }: { workspace: string; name: string; to
     } catch (error) { toast((error as Error).message); }
   };
   /** An export a run makes in the composer image: what it is, the run making it, its file to download. */
-  const made = (kind: Made, label: string, ending: string, what: string) => {
+  const made = (kind: Made, icon: typeof Play, label: string, ending: string, what: string) => {
     const done = shared?.files.find(({ format }) => format === kind);
     const making = shared?.making?.[kind];
     return (
-      <div class="share-row"><div class="what"><b>{label}</b>
-        <span class="faint small">{making ? <>Making it: <a href={`/run/${making}`}>{making}</a></>
-          : done ? <>{done.path}, {megabytes(done.bytes)}{done.older && <span class="older"> · older than the reel</span>}</>
-          : `${name}.${ending} beside the reel, ${what}`}</span></div>
-        {done && !making && <a class="btn sm" href={`/api/export-file?workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}&format=${kind}`} download={`${name}.${ending}`}>Download</a>}
-        <button class="btn sm primary" disabled={!shared || !!making} onClick={() => make(kind)}>{done ? "Make it again" : "Make it"}</button></div>
+      <ShareRow icon={icon} title={label} actions={<>
+        {done && !making && <Button size="sm" variant="outline" asChild>
+          <a href={`/api/export-file?workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(name)}&format=${kind}`} download={`${name}.${ending}`}><Download />Download</a></Button>}
+        <Button size="sm" variant={done ? "ghost" : "brand"} disabled={!shared || !!making} onClick={() => make(kind)}>
+          {making ? <RefreshCw className="animate-spin" /> : null}{making ? "Making…" : done ? "Make it again" : "Make it"}</Button>
+      </>}>
+        {making ? <>Making it: <a className="font-mono underline" href={`/run/${making}`}>{making}</a></>
+          : done ? <><span className="font-mono">{done.path}</span>, {megabytes(done.bytes)}{done.older && <Older />}</>
+          : `${name}.${ending} beside the reel, ${what}`}
+      </ShareRow>
     );
   };
   const write = async () => {
@@ -290,30 +358,56 @@ function Share({ workspace, name, toast }: { workspace: string; name: string; to
   };
   const copy = (text: string, said: string) => navigator.clipboard?.writeText(text).then(() => toast(said), () => toast(text));
   const md = shared?.files.find(({ format }) => format === "md");
-  const file = (path: string, label: string, what: string) => (
-    <div class="share-row"><div class="what"><b>{label}</b><span class="faint small">{what}</span></div>
-      <a class="btn sm" href={reelUrl(workspace, name, path)} download={`${name}${path.slice(path.lastIndexOf("."))}`}>Download</a></div>
+  const file = (path: string, icon: typeof Play, label: string, what: string) => (
+    <ShareRow icon={icon} title={label} actions={<Button size="sm" variant="outline" asChild>
+      <a href={reelUrl(workspace, name, path)} download={`${name}${path.slice(path.lastIndexOf("."))}`}><Download />Download</a></Button>}>{what}</ShareRow>
   );
   return (
-    <div class="card share">
-      {file("video.mp4", "Video", "MP4, as the reel holds it")}
-      {file("captions.vtt", "Captions for the web", "VTT")}
-      {file("captions.srt", "Captions for video players", "SRT")}
-      <div class="share-row"><div class="what"><b>Markdown for the docs</b>
-        <span class="faint small">{md ? <>{md.path}, written {new Date(md.at).toLocaleString()}{md.older && <span class="older"> · older than the reel</span>}</>
-          : `The video and what is said, timed, written beside the reel as ${name}.md`}</span></div>
-        {md && <button class="btn sm" onClick={() => copy(md.path, `Copied ${md.path}`)}>Copy its path</button>}
-        <button class="btn sm primary" disabled={busy} onClick={write}>{md ? "Write again" : "Write it"}</button></div>
-      {made("gif", "GIF for a pull request", "gif", "at most 10 MB, made in the composer image")}
-      {made("vertical", "Vertical reel for phones", "vertical.mp4", "1080 × 1920, following the camera, captions burned in")}
-      {made("square", "Square reel for feeds", "square.mp4", "1080 × 1080, following the camera, captions burned in")}
-      {shared?.chapters && <div class="share-row chapters"><div class="what"><b>Chapters for a video site</b>
-        <span class="faint small">Paste them in the video's description{shared.chapters.split("\n").length < 3 ? "; most sites show chapters from three on" : ""}.</span>
-        <pre class="mono">{shared.chapters}</pre></div>
-        <button class="btn sm" onClick={() => copy(shared.chapters!, "Copied the chapters")}>Copy</button></div>}
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
+      <div className="flex flex-col gap-4">
+        <Card className="gap-0 py-0">
+          <h3 className="border-b border-border px-4 py-2.5 eyebrow">The reel's files</h3>
+          <ul className="divide-y divide-border">
+            {file("video.mp4", Play, "Video", "MP4, as the reel holds it")}
+            {file("captions.vtt", FileText, "Captions for the web", "VTT")}
+            {file("captions.srt", FileText, "Captions for video players", "SRT")}
+            <ShareRow icon={FileText} title="Markdown for the docs" actions={<>
+              {md && <Button size="sm" variant="ghost" onClick={() => copy(md.path, `Copied ${md.path}`)}><Copy />Copy its path</Button>}
+              <Button size="sm" variant={md ? "outline" : "brand"} disabled={busy} onClick={write}>{md ? "Write again" : "Write it"}</Button>
+            </>}>
+              {md ? <><span className="font-mono">{md.path}</span>, written {new Date(md.at).toLocaleString()}{md.older && <Older />}</>
+                : `The video and what is said, timed, written beside the reel as ${name}.md`}
+            </ShareRow>
+          </ul>
+        </Card>
+        <Card className="gap-0 py-0">
+          <h3 className="border-b border-border px-4 py-2.5 eyebrow">Made in the composer image</h3>
+          <ul className="divide-y divide-border">
+            {made("gif", Image, "GIF for a pull request", "gif", "at most 10 MB, made in the composer image")}
+            {made("vertical", Layers, "Vertical reel for phones", "vertical.mp4", "1080 × 1920, following the camera, captions burned in")}
+            {made("square", Layers, "Square reel for feeds", "square.mp4", "1080 × 1080, following the camera, captions burned in")}
+          </ul>
+        </Card>
+        <Card className="gap-0 py-0">
+          <ul className="divide-y divide-border">
+            {shared?.chapters && <li className="flex flex-col gap-3 px-4 py-3.5">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="text-sm font-medium">Chapters for a video site</span>
+                  <span className="text-xs text-muted-foreground">Paste them in the video's description{shared.chapters.split("\n").length < 3 ? "; most sites show chapters from three on" : ""}.</span>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => copy(shared.chapters!, "Copied the chapters")}><Copy />Copy</Button>
+              </div>
+              <pre className="overflow-x-auto rounded-lg bg-muted/50 p-3 font-mono text-xs leading-relaxed">{shared.chapters}</pre>
+            </li>}
+            <ShareRow icon={FolderOpen} title="The reel's folder" actions={
+              <Button size="sm" variant="outline" disabled={!shared} onClick={() => shared && copy(shared.folder, "Copied the folder's path")}><Copy />Copy its path</Button>}>
+              <span className="font-mono">{shared?.folder}</span>
+            </ShareRow>
+          </ul>
+        </Card>
+      </div>
       <Poster workspace={workspace} name={name} toast={toast} />
-      <div class="share-row"><div class="what"><b>The reel's folder</b><span class="faint small mono">{shared?.folder}</span></div>
-        <button class="btn sm" disabled={!shared} onClick={() => shared && copy(shared.folder, "Copied the folder's path")}>Copy its path</button></div>
     </div>
   );
 }
@@ -343,10 +437,14 @@ function Poster({ workspace, name, toast }: { workspace: string; name: string; t
     }, "image/png");
   };
   return (
-    <div class="share-row poster"><div class="what"><b>A poster</b>
-      <span class="faint small">Pause where the reel looks its best, then save that frame as a PNG, at the video's size.</span>
-      <video ref={video} src={reelUrl(workspace, name, "video.mp4")} controls preload="metadata" muted /></div>
-      <button class="btn sm primary" onClick={save}>Use this moment</button></div>
+    <Card className="gap-3 p-4 xl:sticky xl:top-4">
+      <div className="flex flex-col gap-0.5">
+        <span className="flex items-center gap-2 text-sm font-medium"><Image className="size-4 text-ink-3" aria-hidden />A poster</span>
+        <span className="text-xs text-muted-foreground">Pause where the reel looks its best, then save that frame as a PNG, at the video's size.</span>
+      </div>
+      <div className="frame"><video ref={video} src={reelUrl(workspace, name, "video.mp4")} controls preload="metadata" muted /></div>
+      <Button variant="brand" onClick={save}><Download />Use this moment</Button>
+    </Card>
   );
 }
 
@@ -360,12 +458,11 @@ function Notes({ workspace, name, toast }: { workspace: string; name: string; to
   const [duration, setDuration] = useState(0);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [resolvedOpen, setResolvedOpen] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   const load = () => fetch(`/api/notes?${query}`).then((response) => response.json() as Promise<NotesView>).then(setNotes, () => toast("The studio doesn't answer."));
   useEffect(() => { void load(); }, [query]);
   const seek = (to: number) => { if (video.current) { video.current.currentTime = to / 1000; setMs(to); } };
-  const add = async (event: Event) => {
+  const add = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     try { await send<NoteView>("/api/notes", { workspace, name, ms, text }); setText(""); await load(); }
@@ -381,42 +478,52 @@ function Notes({ workspace, name, toast }: { workspace: string; name: string; to
   const open = notes?.notes.filter(({ resolved }) => !resolved) ?? [];
   const done = notes?.notes.filter(({ resolved }) => resolved) ?? [];
   const row = (note: NoteView) => (
-    <div class={`note ${note.resolved ? "done" : ""}`} key={note.id}>
-      <button class="btn sm mono" title="Play from here" onClick={() => seek(note.ms)}>{clock(note.ms)}</button>
-      <div class="what">
-        <span class="faint small">{note.step ? `step ${note.step.number}${note.step.comment ? ` · "${note.step.comment}"` : ""}` : "no step"}
+    <li key={note.id} className={cn("flex items-start gap-3 px-4 py-3", note.resolved && "opacity-60")}>
+      <Button size="xs" variant="outline" className="font-mono tabular" title="Play from here" onClick={() => seek(note.ms)}>{clock(note.ms)}</Button>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className={cn("text-sm [overflow-wrap:anywhere]", note.resolved && "line-through")}>{note.text}</span>
+        <span className="truncate text-2xs text-muted-foreground">{note.step ? `step ${note.step.number}${note.step.comment ? ` · "${note.step.comment}"` : ""}` : "no step"}
           {note.version && notes?.version && note.version !== notes.version ? ` · written on version ${note.version}` : ""}</span>
-        <span>{note.text}</span>
       </div>
-      <button class="btn sm" onClick={() => resolve(note)}>{note.resolved ? "Reopen" : "Resolve"}</button>
-    </div>
+      <Button size="xs" variant="ghost" onClick={() => resolve(note)}>{note.resolved ? "Reopen" : <><Check />Resolve</>}</Button>
+    </li>
   );
   return (
-    <div class="notes">
-      <div class="card notes-player">
-        <video ref={video} src={reelUrl(workspace, name, "video.mp4")} controls preload="metadata" playsInline
-          onTimeUpdate={(event) => setMs(Math.round((event.target as HTMLVideoElement).currentTime * 1000))}
-          onLoadedMetadata={(event) => setDuration((event.target as HTMLVideoElement).duration * 1000)} />
-        {duration > 0 && <div class="note-rail" aria-label="The notes on the reel's timeline">
-          <i class="head" style={{ left: `${Math.min(100, ms / duration * 100)}%` }} />
-          {open.map((note) => <button key={note.id} class="mark" style={{ left: `${Math.min(100, note.ms / duration * 100)}%` }}
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
+      <Card className="gap-3 p-3">
+        <div className="frame">
+          <video ref={video} src={reelUrl(workspace, name, "video.mp4")} controls preload="metadata" playsInline
+            onTimeUpdate={(event) => setMs(Math.round(event.currentTarget.currentTime * 1000))}
+            onLoadedMetadata={(event) => setDuration(event.currentTarget.duration * 1000)} />
+        </div>
+        {duration > 0 && <div className="relative mx-1 h-6" aria-label="The notes on the reel's timeline">
+          <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-rule" />
+          <i className="absolute top-0 bottom-0 w-px bg-now" style={{ left: `${Math.min(100, ms / duration * 100)}%` }} />
+          {open.map((note) => <button key={note.id} style={{ left: `${Math.min(100, note.ms / duration * 100)}%` }}
+            className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] bg-you ring-2 ring-card transition-transform hover:scale-125"
             title={`${clock(note.ms)}: ${note.text}`} aria-label={`Note at ${clock(note.ms)}`} onClick={() => seek(note.ms)} />)}
         </div>}
-        <form class="add-note" onSubmit={add}>
-          <label class="sr" for="note-text">A note at {clock(ms)}</label>
-          <textarea id="note-text" class="field" rows={2} placeholder="What should change here?" value={text}
-            onInput={(event) => setText((event.target as HTMLTextAreaElement).value)} />
-          <button class="btn primary" disabled={busy || !text.trim()}>Add a note at {clock(ms)}</button>
+        <form className="flex flex-col gap-2" onSubmit={add}>
+          <label className="sr-only" htmlFor="note-text">A note at {clock(ms)}</label>
+          <Textarea id="note-text" rows={2} placeholder="What should change here?" value={text} onChange={(event) => setText(event.target.value)} />
+          <Button type="submit" variant="brand" className="self-end" disabled={busy || !text.trim()}><MessageSquare />Add a note at {clock(ms)}</Button>
         </form>
-      </div>
-      <div class="card notes-list">
-        <div class="hd"><h2>{open.length ? `${open.length} open note${open.length === 1 ? "" : "s"}` : "No open notes"}</h2><span class="sp" />
-          {notes?.request && <button class="btn sm primary" onClick={handOver}>Hand the {open.length === 1 ? "note" : `${open.length} notes`} to your agent</button>}</div>
-        {open.length > 0 && <p class="faint small">Your agent changes those lines of the script and composes again; Versions compares the new reel with this one.</p>}
-        {open.map(row)}
-        {done.length > 0 && <details open={resolvedOpen} onToggle={(event) => setResolvedOpen((event.target as HTMLDetailsElement).open)}>
-          <summary class="faint small">{done.length} resolved</summary>{done.map(row)}</details>}
-      </div>
+      </Card>
+      <Card className="gap-0 py-0">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
+          <h2 className="text-sm font-semibold">{open.length ? `${open.length} open note${open.length === 1 ? "" : "s"}` : "No open notes"}</h2>
+          {notes?.request && <Button size="sm" variant="brand" className="ml-auto" onClick={handOver}><Copy />Hand the {open.length === 1 ? "note" : `${open.length} notes`} to your agent</Button>}
+        </div>
+        {open.length > 0 && <p className="border-b border-border px-4 py-2.5 text-xs text-muted-foreground">Your agent changes those lines of the script and composes again; Versions compares the new reel with this one.</p>}
+        {!open.length && <p className="px-4 py-8 text-center text-sm text-muted-foreground">Pause on a moment and write what should change there.</p>}
+        <ul className="divide-y divide-border">{open.map(row)}</ul>
+        {done.length > 0 && <Collapsible className="group/done border-t border-border">
+          <CollapsibleTrigger className="flex w-full items-center gap-2 px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground">
+            {done.length} resolved<ChevronDown className="size-3.5 transition-transform group-data-[state=open]/done:rotate-180" />
+          </CollapsibleTrigger>
+          <CollapsibleContent><ul className="divide-y divide-border border-t border-border">{done.map(row)}</ul></CollapsibleContent>
+        </Collapsible>}
+      </Card>
     </div>
   );
 }
@@ -439,46 +546,47 @@ function Versions({ workspace, name }: { workspace: string; name: string }) {
     fetch(`/api/versions/compare?${query}&from=${before.number}&to=${shown.number}`).then(async (response) =>
       setChanges(response.ok ? await response.json() as VersionChanges : ((await response.json()) as { error: string }).error), () => setChanges("the studio doesn't answer"));
   }, [query, shown?.number, before?.number]);
-  if (!list) return null;
-  if (!list.length) return <p class="faint small">No compose of this script has ended done on this computer.</p>;
+  if (!list) return <Skeleton className="h-64 rounded-xl" />;
+  if (!list.length) return <p className="text-sm text-muted-foreground">No compose of this script has ended done on this computer.</p>;
   const seconds = (ms: number) => `${(Math.abs(ms) / 1000).toFixed(1)} s`;
   return (
-    <div class="versions">
-      <div class="card vlist">
+    <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <Card className="gap-0 p-1">
         {list.map((version) => (
-          <button key={version.number} class={`row ${version.number === shown?.number ? "on" : ""}`} disabled={!version.files}
-            aria-pressed={version.number === shown?.number} onClick={() => setPicked(version.number)}>
-            <b>Version {version.number}</b>{version.current && <span class="st done">in the folder</span>}
-            <span class="faint small meta">{version.files ? `${length(version.ms ?? 0)} · ` : "files removed · "}{when(version.at)}</span>
+          <button key={version.number} disabled={!version.files} aria-pressed={version.number === shown?.number} onClick={() => setPicked(version.number)}
+            className="flex flex-col gap-0.5 rounded-md px-3 py-2 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:bg-accent aria-pressed:text-foreground">
+            <span className="flex items-center gap-2 text-sm font-medium">Version {version.number}{version.current && <Badge variant="run">in the folder</Badge>}</span>
+            <span className="font-mono text-2xs text-muted-foreground">{version.files ? `${length(version.ms ?? 0)} · ` : "files removed · "}{when(version.at)}</span>
           </button>
         ))}
-      </div>
-      {shown && <div class="card vcompare">
-        <h2>Version {shown.number}{before ? `, compared with version ${before.number} (${when(before.at)})` : ""}</h2>
-        {!before ? <p class="faint small">No earlier version with its files is left to compare with.</p>
-          : changes === undefined ? null
-          : typeof changes === "string" ? <p class="why">{changes}</p>
+      </Card>
+      {shown && <Card className="min-w-0 gap-4 p-4">
+        <h2 className="flex items-center gap-2 text-sm font-semibold"><GitCompare className="size-4 text-ink-3" aria-hidden />
+          Version {shown.number}{before ? `, compared with version ${before.number} (${when(before.at)})` : ""}</h2>
+        {!before ? <p className="text-sm text-muted-foreground">No earlier version with its files is left to compare with.</p>
+          : changes === undefined ? <Skeleton className="h-24" />
+          : typeof changes === "string" ? <Notice>{changes}</Notice>
           : <>
-            <pre class="diff">
-              {changes.steps.map((step) => step.change === "added" ? <span class="ins" key={`a${step.now}`}>+ step {step.now}: "{step.comment ?? ""}"{"\n"}</span>
-                : step.change === "removed" ? <span class="del" key={`r${step.before}`}>- step {step.before}: "{step.was ?? ""}"{"\n"}</span>
-                : <span key={`w${step.now}`}>~ step {step.now}: "{step.was ?? ""}" became "{step.comment ?? ""}"{"\n"}</span>)}
-              {!changes.steps.length && <span class="faint">The same steps, with the same comments.{"\n"}</span>}
+            <pre className="overflow-x-auto rounded-lg border border-border bg-muted/40 py-1.5 font-mono text-xs leading-6">
+              {changes.steps.map((step) => step.change === "added" ? <span className="block bg-run-soft px-3 text-run-ink" key={`a${step.now}`}>+ step {step.now}: "{step.comment ?? ""}"</span>
+                : step.change === "removed" ? <span className="block bg-fail-soft px-3 text-fail" key={`r${step.before}`}>- step {step.before}: "{step.was ?? ""}"</span>
+                : <span className="block px-3" key={`w${step.now}`}>~ step {step.now}: "{step.was ?? ""}" became "{step.comment ?? ""}"</span>)}
+              {!changes.steps.length && <span className="block px-3 text-muted-foreground">The same steps, with the same comments.</span>}
             </pre>
-            <p class="small">{Math.abs(changes.msDiff) < 50 ? "The same length" : `${seconds(changes.msDiff)} ${changes.msDiff < 0 ? "shorter" : "longer"}`}
+            <p className="text-sm">{Math.abs(changes.msDiff) < 50 ? "The same length" : `${seconds(changes.msDiff)} ${changes.msDiff < 0 ? "shorter" : "longer"}`}
               {changes.voice ? ` · voice ${changes.voice.before ?? "none"} → ${changes.voice.now ?? "none"}` : ""}
               {changes.sameScript ? " · composed from the same script" : ""}</p>
-            <button class="btn sm" onClick={() => setSide(!side)}>{side ? "Hide the reels" : "Watch side by side"}</button>
-            {side && <div class="side-by-side">
+            <Button size="sm" variant="outline" className="self-start" onClick={() => setSide(!side)}>{side ? "Hide the reels" : "Watch side by side"}</Button>
+            {side && <div className="grid gap-3 md:grid-cols-2">
               {[before, shown].map((version) => (
-                <figure key={version.number}>
-                  <video src={reelUrl(workspace, name, "video.mp4", version.run)} controls preload="metadata" playsInline />
-                  <figcaption class="faint small">Version {version.number}</figcaption>
+                <figure key={version.number} className="flex flex-col gap-1.5">
+                  <div className="frame"><video src={reelUrl(workspace, name, "video.mp4", version.run)} controls preload="metadata" playsInline /></div>
+                  <figcaption className="text-xs text-muted-foreground">Version {version.number}</figcaption>
                 </figure>
               ))}
             </div>}
           </>}
-      </div>}
+      </Card>}
     </div>
   );
 }
@@ -487,7 +595,7 @@ function Versions({ workspace, name }: { workspace: string; name: string }) {
 export function OpenScript({ toast }: { toast: (text: string) => void }) {
   const [path, setPath] = useState("");
   const [busy, setBusy] = useState(false);
-  const open = async (event: Event) => {
+  const open = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     try {
@@ -498,11 +606,10 @@ export function OpenScript({ toast }: { toast: (text: string) => void }) {
     setBusy(false);
   };
   return (
-    <form class="open" onSubmit={open}>
-      <label class="sr" for="open-path">Open a script by its path</label>
-      <input id="open-path" class="field mono" placeholder="/path/to/reels/tour.reel.ts" value={path}
-        onInput={(event) => setPath((event.target as HTMLInputElement).value)} />
-      <button class="btn sm" disabled={busy || !path.trim()}>Open</button>
+    <form className="flex items-center gap-1.5" onSubmit={open}>
+      <label className="sr-only" htmlFor="open-path">Open a script by its path</label>
+      <Input id="open-path" className="h-8 w-64 font-mono text-xs" placeholder="/path/to/reels/tour.reel.ts" value={path} onChange={(event) => setPath(event.target.value)} />
+      <Button type="submit" variant="outline" disabled={busy || !path.trim()}>Open</Button>
     </form>
   );
 }

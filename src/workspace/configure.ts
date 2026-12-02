@@ -1,8 +1,9 @@
 // Reading and changing the global configuration and a workspace's own (GH-111 decisions 001 and 002): what
 // `flow-reel config` and the studio's Settings screen do.
 import { join } from "node:path";
+import { THEMES, THEME_NAMES, TRANSITION_NAMES } from "../composer/cards/brand.ts";
 import { KNOWN } from "../settings.ts";
-import { CONFIG_FILE, type Config, writeConfig } from "./config.ts";
+import { CHECKS, CONFIG_FILE, type Config, EVERY, writeConfig } from "./config.ts";
 import { GLOBAL_FILE, GLOBAL_KEYS, type GlobalConfig, readGlobal, writeGlobal } from "./global.ts";
 import { DEFAULT_KEEP_RUNS, DEFAULT_LIMITS } from "./limits.ts";
 import type { Workspace } from "./workspace.ts";
@@ -38,6 +39,27 @@ export function effective(local: Partial<Config> | undefined, global: GlobalConf
   const own = (key: "brand" | "checks"): Row[] => local?.[key] ? leaves(local[key], key).map(([k, value]) => ({ key: k, value, level: "local" })) : [];
   return [nearest("integration", KNOWN.defaults.integration), ...voice, ...limits, nearest("keepRuns", DEFAULT_KEEP_RUNS), ...own("brand"), ...own("checks")];
 }
+
+export interface Settable { choices?: readonly string[]; default?: unknown; global: boolean }
+
+/** The settings a form can offer a control for, by dotted key: the values each takes, its default, and whether the
+ * global configuration takes it too. The voice's depend on the voice, in `KNOWN`. Cards are `ink` and `fade` unless set. */
+export function settable(): Record<string, Settable> {
+  const entries: [string, Omit<Settable, "global">][] = [
+    ["integration", { choices: Object.keys(KNOWN.integrations), default: KNOWN.defaults.integration }],
+    ...Object.entries(DEFAULT_LIMITS).map(([phase, minutes]): [string, Omit<Settable, "global">] => [`limits.${phase}`, { default: minutes }]),
+    ["keepRuns", { default: DEFAULT_KEEP_RUNS }],
+    ["brand.theme", { choices: THEME_NAMES, default: "ink" }], ["brand.accent", {}], ["brand.logo", {}],
+    ["brand.fonts.heading", {}], ["brand.fonts.body", {}],
+    ["brand.enter", { choices: TRANSITION_NAMES, default: "fade" }], ["brand.exit", { choices: TRANSITION_NAMES, default: "fade" }],
+    ["checks.every", { choices: EVERY, default: CHECKS.every }], ["checks.at", { default: CHECKS.at }],
+  ];
+  const global = (key: string) => (GLOBAL_KEYS as readonly string[]).includes(key.split(".")[0]!);
+  return Object.fromEntries(entries.map(([key, about]) => [key, { ...about, global: global(key) }]));
+}
+
+/** The card themes, with the colours a swatch of each shows. */
+export const themes = () => THEME_NAMES.map((name) => ({ name, bg: THEMES[name].bg, fg: THEMES[name].fg, accent: THEMES[name].accent }));
 
 /** The rows `config list` shows: what applies, or only one file's values. */
 export function configRows(data: string, workspace: Workspace | undefined, only?: "global" | "local"): Row[] {

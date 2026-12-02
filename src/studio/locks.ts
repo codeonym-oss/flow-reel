@@ -17,7 +17,8 @@ export type Verdict =
   | { allow: true }
   /** The key was in the URL: the cookie is set and the browser goes to the same page without it. */
   | { allow: false; status: 303; location: string; setCookie: string }
-  | { allow: false; status: 403 | 421; reason: string };
+  /** `title`: the refusal in a few words, the heading of the page a browser shows. */
+  | { allow: false; status: 403 | 421; title: string; reason: string };
 
 export const cookieName = (port: number): string => `flow-reel-studio-${port}`;
 
@@ -38,26 +39,33 @@ function cookieValue(header: string | undefined, name: string): string | undefin
 
 export function check(asked: Asked, { port, key }: Lock): Verdict {
   if (!asked.host || !hosts(port).includes(asked.host.toLowerCase())) {
-    return { allow: false, status: 421, reason: "this studio answers only at its own address" };
+    return { allow: false, status: 421, title: "Wrong address", reason: "this studio answers only at its own address" };
   }
   if (asked.origin !== undefined && !hosts(port).some((host) => asked.origin === `http://${host}`)) {
-    return { allow: false, status: 403, reason: "requests from other sites are refused" };
+    return { allow: false, status: 403, title: "Refused", reason: "requests from other sites are refused" };
   }
   // A browser always sends its page's origin with a change (GH-135 decision 002).
   if (asked.method !== "GET" && asked.method !== "HEAD" && asked.origin === undefined) {
-    return { allow: false, status: 403, reason: "a change needs the studio page's origin" };
+    return { allow: false, status: 403, title: "Refused", reason: "a change needs the studio page's origin" };
   }
   const url = new URL(asked.url, `http://${asked.host}`);
   const given = url.searchParams.get("key");
   if (given !== null && asked.method === "GET") {
-    if (!same(given, key)) return { allow: false, status: 403, reason: "this key isn't the studio's: open the studio from `flow-reel studio`" };
+    if (!same(given, key)) return { allow: false, status: 403, title: "This key isn't the studio's",
+      reason: "open the address `flow-reel studio` printed in your terminal" };
     url.searchParams.delete("key");
     return { allow: false, status: 303, location: url.pathname + url.search,
       setCookie: `${cookieName(port)}=${key}; Path=/; HttpOnly; SameSite=Strict` };
   }
   const cookie = cookieValue(asked.cookie, cookieName(port));
-  if (cookie === undefined || !same(cookie, key)) {
-    return { allow: false, status: 403, reason: "open the studio from `flow-reel studio`: it prints the address with its key" };
+  if (cookie === undefined) {
+    return { allow: false, status: 403, title: "Open the studio from your terminal",
+      reason: "open the address `flow-reel studio` printed: it carries the studio's key" };
+  }
+  // A key that was the studio's once: each start makes a new one.
+  if (!same(cookie, key)) {
+    return { allow: false, status: 403, title: "This studio was restarted",
+      reason: "its key changed when it started again: open the new address `flow-reel studio` printed in your terminal" };
   }
   return { allow: true };
 }

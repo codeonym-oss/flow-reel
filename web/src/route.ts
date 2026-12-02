@@ -1,5 +1,5 @@
 // The studio's address: each screen has its own path (/, /reels, /run/<run>, ...), so the back button and a reload work.
-import { useEffect, useState } from "preact/hooks";
+import { type MouseEvent, useEffect, useState } from "react";
 import { SCREENS, type Screen } from "../../src/studio/api.ts";
 
 export interface Route { screen: Screen; rest: string[] }

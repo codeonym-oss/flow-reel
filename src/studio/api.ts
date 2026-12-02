@@ -166,6 +166,18 @@ export type AddedWorkspace =
   /** It has no flow-reel.json: what `flow-reel init` would propose. */
   | { needs: "init"; root: string; title: string; scripts: string };
 
+/** `GET /api/folders?path=<folder>`: a folder's own folders, to choose a project's folder from; the home folder without
+ * a path. Hidden folders are left out. */
+export interface Folders {
+  path: string;
+  /** The folder above it; none at the top. */
+  parent?: string;
+  home: string;
+  /** It holds a flow-reel.json. */
+  workspace: boolean;
+  folders: { name: string; workspace: boolean }[];
+}
+
 /** `GET /api/clean?workspace=<id>`: what Clean would remove now. `POST /api/clean` with `{ workspace }` removes it. */
 /** `POST /api/seen`: when Home was opened before now; nothing the first time (GH-156 decision 002). */
 export interface Seen { home?: string }
@@ -347,7 +359,14 @@ export interface SettingsView {
   workspace?: { id: string; slug: string; title: string; root: string };
   rows: { key: string; value: unknown; level: "local" | "global" | "default" }[];
   keys: KeyView[];
-  voices: { name: string; cloud: boolean; key?: string }[];
+  /** Every voice, with what it can say and what it uses when nothing is set. */
+  voices: { name: string; cloud: boolean; key?: string; speaker: string; language: string; speakers?: string[]; languages?: string[];
+    model?: string; baseUrl?: string }[];
+  /** The settings the screen offers a control for, by dotted key: the values each takes, and the default. `global`: the
+   * global configuration takes it too; the others are a workspace's own. */
+  settable: Record<string, { choices?: readonly string[]; default?: unknown; global: boolean }>;
+  /** The card themes, with the colours a swatch shows. */
+  themes: { name: string; bg: string; fg: string; accent: string }[];
 }
 
 /** `POST /api/settings`: sets a key to a value as typed, or unsets it without one, as `flow-reel config` does. */

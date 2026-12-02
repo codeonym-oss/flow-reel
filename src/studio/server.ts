@@ -32,7 +32,7 @@ import { OnSave } from "./on-save.ts";
 import { seeHome } from "./seen.ts";
 import { changeSetting, removeKeyFrom, saveKeyFrom, settingsView, tryVoice } from "./settings.ts";
 import { checkReel, newScript, openScript, reelFileOf, reelView, reels, saveScript, scriptOf, scripts, source, workspaceOf } from "./scripts.ts";
-import { Refused, addWorkspace, clean, cleanPreview, runs, today, workspaces } from "./workspaces.ts";
+import { Refused, addWorkspace, clean, cleanPreview, folders, runs, today, workspaces } from "./workspaces.ts";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -73,9 +73,36 @@ export interface StudioOptions {
   version: string;
 }
 
-function refuse(response: ServerResponse, verdict: Exclude<Verdict, { allow: true }>) {
+const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[c]};`);
+
+/** The refusal as a page, for a browser that opened the studio: what happened, and the command that gives the address. */
+function refusedPage({ title, reason }: { title: string; reason: string }): string {
+  const said = escape(reason.charAt(0).toUpperCase() + reason.slice(1)).replace(/`([^`]+)`/g, "<code>$1</code>");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escape(title)} · flow-reel studio</title><style>
+:root{color-scheme:light dark;--bg:#f6f3ec;--ink:#17161a;--faint:#6b6760;--line:#dcd6ca;--box:#fffdf8}
+@media (prefers-color-scheme:dark){:root{--bg:#121215;--ink:#ece8df;--faint:#9a958b;--line:#2c2b30;--box:#1a1a1e}}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif;padding:16px;box-sizing:border-box}
+main{max-width:440px;border:1px solid var(--line);border-radius:12px;background:var(--box);padding:28px}
+.kicker{font:600 11px/1 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.kicker b{color:#d4372c}
+h1{font-size:20px;margin:10px 0 8px}p{margin:0 0 18px;color:var(--faint)}
+code{font:13px ui-monospace,monospace;color:var(--ink)}
+.cmd{display:block;padding:12px 14px;border:1px solid var(--line);border-radius:8px;user-select:all;cursor:text}
+.cmd::before{content:"$ ";color:var(--faint)}
+small{display:block;margin-top:10px;color:var(--faint);font-size:12px}
+</style></head><body><main>
+<div class="kicker"><b>●</b> flow-reel studio</div>
+<h1>${escape(title)}</h1><p>${said}.</p>
+<code class="cmd">flow-reel studio</code><small>Run it in your app's folder if the studio is stopped. It prints the address and opens it.</small>
+</main></body></html>`;
+}
+
+function refuse(request: IncomingMessage, response: ServerResponse, verdict: Exclude<Verdict, { allow: true }>) {
   if (verdict.status === 303) {
     response.writeHead(303, { ...HEADERS, Location: verdict.location, "Set-Cookie": verdict.setCookie }).end();
+  } else if (request.method === "GET" && request.headers.accept?.includes("text/html")) {
+    response.writeHead(verdict.status, { ...HEADERS, "Content-Type": "text/html; charset=utf-8" }).end(refusedPage(verdict));
   } else {
     response.writeHead(verdict.status, { ...HEADERS, "Content-Type": "text/plain; charset=utf-8" }).end(`flow-reel studio: ${verdict.reason}\n`);
   }
@@ -198,6 +225,7 @@ async function api(request: IncomingMessage, url: URL, { data, version, onSave, 
   switch (route) {
     case "GET /api/hello": return { v: STUDIO_API_VERSION, version } satisfies Hello;
     case "GET /api/workspaces": return workspaces(data);
+    case "GET /api/folders": return folders(url.searchParams.get("path") || undefined);
     case "GET /api/settings": return settingsView(data, url.searchParams.get("workspace") || undefined);
     case "POST /api/settings": return changeSetting(data, (await body(request) ?? {}) as ChangeSetting);
     case "POST /api/keys": return saveKeyFrom(data, (await body(request) ?? {}) as SaveKey);
@@ -348,7 +376,7 @@ export async function startStudio({ port, key, web, data, version, start = start
     host: request.headers.host, origin: request.headers.origin, cookie: request.headers.cookie }, lock);
   const server = createServer((request, response) => {
     const verdict = check(request);
-    if (!verdict.allow) return refuse(response, verdict);
+    if (!verdict.allow) return refuse(request, response, verdict);
     const url = new URL(request.url ?? "/", "http://studio");
     const { pathname } = url;
     // A step's picture and a reel's files are the API's answers that aren't JSON (GH-139 decision 003, GH-155 decision 001).

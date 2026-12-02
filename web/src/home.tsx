@@ -1,11 +1,20 @@
 // Home (GH-156): what needs the person, the reels made lately, what happened since they last looked, and, folded, how the
 // reels are doing. `/` opens it.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
+import { Activity, ChevronDown, Clapperboard, Inbox, ShieldCheck, Sparkles } from "lucide-react";
 import type { CleanPreview, Cleaned, RunView, ScriptsView, Seen, StartedRun, WorkspaceView } from "../../src/studio/api.ts";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Figure, PageHeader, Screen, Section, StateBadge, toneOf } from "@/components/studio";
+import { cn } from "@/lib/utils";
 import { label, send, shown, size, took, when } from "./data.ts";
 import { groupReels } from "./reels.ts";
 import { type Need, checkSummary, checkWords, happened, needs, trends } from "./home.ts";
-import { Card } from "./reels.tsx";
+import { ReelCard } from "./reels.tsx";
 
 const SHOWN = 3;
 
@@ -31,36 +40,74 @@ export function Home({ lists, project, toast }: { lists: Lists; project: string;
   const { others, needYou } = groupReels(reels);
   const made = [...needYou, ...others].filter(({ script }) => script.reel)
     .sort((a, b) => Date.parse(b.script.reel!.at) - Date.parse(a.script.reel!.at)).slice(0, 4);
+  const checks = workspaces.flatMap((workspace) => { const summary = checkSummary(workspace, runs); return summary ? [{ workspace, summary }] : []; });
   return (
-    <section class="screen" aria-labelledby="screen-title">
-      <div class="hd">
-        <h1 id="screen-title">Home</h1>
-        {lists.runs && <span class="sub">{all.length ? `${all.length} need${all.length === 1 ? "s" : ""} you` : "Nothing needs you"}</span>}
+    <Screen>
+      <PageHeader title="Home" description={lists.runs ? all.length ? `${all.length} ${all.length === 1 ? "thing needs" : "things need"} you` : "Nothing needs you" : " "} />
+      {all.length > 0 && <Card className="gap-0 overflow-hidden py-0" aria-labelledby="needs-title">
+        <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
+          <Inbox className="size-4 text-ink-3" aria-hidden />
+          <h2 id="needs-title" className="text-sm font-semibold">Needs you</h2>
+          <Badge variant="now" className="h-5 px-1.5 font-mono tabular">{all.length}</Badge>
+        </div>
+        <ul className="divide-y divide-border">
+          {all.slice(0, open ? all.length : SHOWN).map((need) => <NeedRow key={keyOf(need)} need={need} many={many} titles={titles} busy={busy}
+            compose={compose} toast={toast} refresh={lists.refresh} />)}
+        </ul>
+        {all.length > SHOWN && <button aria-expanded={open} onClick={() => setOpen(!open)}
+          className="flex h-9 items-center justify-center gap-1.5 border-t border-border text-xs text-muted-foreground hover:bg-accent/50 hover:text-foreground">
+          {open ? "Show fewer" : `${all.length - SHOWN} more`}<ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
+        </button>}
+      </Card>}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Section title="Made lately" icon={Clapperboard} actions={<a className="text-xs text-muted-foreground hover:text-foreground" href="/reels">Every reel →</a>}>
+            {made.length ? <div className="grid gap-4 sm:grid-cols-2">
+              {made.map((item) => <ReelCard key={`${item.workspace.id}/${item.script.name}`} item={item} many={many} busy={busy}
+                compose={() => compose(item.workspace.id, item.script.name)} />)}
+            </div> : lists.reels && <Empty className="border border-dashed border-border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon"><Clapperboard /></EmptyMedia>
+                <EmptyTitle>No reels yet</EmptyTitle>
+                <EmptyDescription>Ask your agent for a reel of a feature, or open a script from Reels.</EmptyDescription>
+              </EmptyHeader>
+            </Empty>}
+          </Section>
+          <Doing reels={reels} runs={runs} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          <Happened runs={runs} seen={seen} titles={titles} many={many} />
+          {checks.length > 0 && <Section title="Last checks" icon={ShieldCheck}>
+            <Card className="gap-0 py-0">
+              <ul className="divide-y divide-border">
+                {checks.map(({ workspace, summary }) => (
+                  <li key={workspace.id} className="flex flex-col gap-0.5 px-4 py-3 text-sm">
+                    <span className="flex items-center gap-2 text-xs text-muted-foreground">{many && <b className="font-medium text-foreground">{workspace.title}</b>}<span className="font-mono">{when(summary.at)}</span></span>
+                    <span className={summary.failed.length ? "text-fail" : undefined}>{checkWords(summary)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </Section>}
+        </div>
       </div>
-      {all.length > 0 && <div class="card needs">
-        <h2>Needs you</h2>
-        {all.slice(0, open ? all.length : SHOWN).map((need) => <NeedRow key={keyOf(need)} need={need} many={many} titles={titles} busy={busy}
-          compose={compose} toast={toast} refresh={lists.refresh} />)}
-        {all.length > SHOWN && <button class="btn sm more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show fewer" : `${all.length - SHOWN} more`}</button>}
-      </div>}
-      {made.length > 0 && <div class="group"><h2>Made lately</h2><div class="reel-grid">
-        {made.map((item) => <Card key={`${item.workspace.id}/${item.script.name}`} item={item} many={many} busy={busy}
-          compose={() => compose(item.workspace.id, item.script.name)} />)}
-      </div></div>}
-      {workspaces.some(({ checked }) => checked) && <div class="card checks"><h2>Last checks</h2>
-        {workspaces.flatMap((workspace) => {
-          const summary = checkSummary(workspace, runs);
-          return summary ? [<p class="small" key={workspace.id}>{many && <b>{workspace.title}: </b>}<span class="faint">{when(summary.at)} · </span>{checkWords(summary)}</p>] : [];
-        })}
-      </div>}
-      <Happened runs={runs} seen={seen} titles={titles} many={many} />
-      <Doing reels={reels} runs={runs} />
-    </section>
+    </Screen>
   );
 }
 
 const keyOf = (need: Need) => need.kind === "clean" ? `clean ${need.workspace.id}` : need.kind === "stopped" || need.kind === "held" ? `${need.kind} ${need.run.id}`
   : `${need.kind} ${need.item.workspace.id}/${need.item.script.name}`;
+
+/** One thing that needs the person: its state, what, and the one action that answers it. */
+function Row({ state, tone, children, action }: { state: string; tone: Parameters<typeof StateBadge>[0]["tone"]; children: React.ReactNode; action: React.ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:flex-nowrap">
+      <span className="flex w-28 shrink-0"><StateBadge tone={tone}>{state}</StateBadge></span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">{children}</div>
+      <div className="flex shrink-0 items-center gap-2">{action}</div>
+    </li>
+  );
+}
 
 function NeedRow({ need, many, titles, busy, compose, toast, refresh }: {
   need: Need; many: boolean; titles: Map<string, string>; busy: boolean; compose: (workspace: string, name: string) => void;
@@ -72,88 +119,114 @@ function NeedRow({ need, many, titles, busy, compose, toast, refresh }: {
     try { await send<StartedRun>("/api/runs/resume", { run: run.id }); toast(`${run.id} goes on.`); refresh(); } catch (error) { toast((error as Error).message); }
     setWorking(false);
   };
-  const where = (workspace: string) => many ? <span class="faint small"> · {titles.get(workspace)}</span> : null;
+  const where = (workspace: string) => many ? <span className="text-muted-foreground"> · {titles.get(workspace)}</span> : null;
+  const why = (text?: string) => text && <span className="truncate font-mono text-xs text-fail" title={text}>{text.split("\n")[0]}</span>;
   if (need.kind === "clean") return <CleanRow workspace={need.workspace} toast={toast} refresh={refresh} />;
   if (need.kind === "held") {
     const { run } = need;
-    return <div class="need"><span class="st held">Held</span>
-      <span class="what"><a href={`/run/${run.id}`}>{run.id}</a> {run.script} waits for you{where(run.workspace)}</span>
-      <a class="btn primary" href={`/run/${run.id}`}>Open</a></div>;
+    return <Row state="Held" tone="now" action={<Button size="sm" variant="brand" asChild><a href={`/run/${run.id}`}>Open</a></Button>}>
+      <span className="truncate"><a className="font-mono text-xs hover:underline" href={`/run/${run.id}`}>{run.id}</a> <b className="font-medium">{run.script}</b> waits for you{where(run.workspace)}</span>
+    </Row>;
   }
   if (need.kind === "stopped") {
     const { run } = need;
-    return <div class="need"><span class="st stopped">Stopped</span>
-      <span class="what"><a href={`/run/${run.id}`}>{run.id}</a> {run.script} stopped {run.phase ? `while ${run.phase}ing` : ""}{where(run.workspace)}</span>
-      <button class="btn sm primary" disabled={working} onClick={() => resume(run)}>Resume from {run.resume}</button></div>;
+    return <Row state="Stopped" tone="now" action={<Button size="sm" variant="brand" disabled={working} onClick={() => resume(run)}>Resume from {run.resume}</Button>}>
+      <span className="truncate"><a className="font-mono text-xs hover:underline" href={`/run/${run.id}`}>{run.id}</a> <b className="font-medium">{run.script}</b> stopped {run.phase ? `while ${run.phase}ing` : ""}{where(run.workspace)}</span>
+    </Row>;
   }
   const { item } = need;
   const page = `/reels/${item.workspace.slug}/${item.script.name}`;
   if (need.kind === "failed") {
     const { run } = need;
-    return <div class="need"><span class="st failed">Failed</span>
-      <span class="what"><a href={page}>{item.script.name}</a>{where(item.workspace.id)}<span class="why clip" title={run.why}>{run.why?.split("\n")[0]}</span></span>
-      {run.resume ? <button class="btn sm primary" disabled={working} onClick={() => resume(run)}>Resume from {run.resume}</button>
-        : <a class="btn sm primary" href={`/run/${run.id}`}>See why</a>}</div>;
+    return <Row state="Failed" tone="fail" action={run.resume ? <Button size="sm" variant="brand" disabled={working} onClick={() => resume(run)}>Resume from {run.resume}</Button>
+      : <Button size="sm" variant="outline" asChild><a href={`/run/${run.id}`}>See why</a></Button>}>
+      <span className="truncate"><a className="font-medium hover:underline" href={page}>{item.script.name}</a>{where(item.workspace.id)}</span>{why(run.why)}
+    </Row>;
   }
   if (need.kind === "app") {
     const { run } = need;
-    return <div class="need"><span class="st changed">App changed</span>
-      <span class="what"><a href={page}>{item.script.name}</a>{where(item.workspace.id)}<span class="why clip" title={run.why}>{run.why?.split("\n")[0]}</span></span>
-      <a class="btn sm primary" href={`/run/${run.id}`}>See why</a></div>;
+    return <Row state="App changed" tone="now" action={<Button size="sm" variant="outline" asChild><a href={`/run/${run.id}`}>See why</a></Button>}>
+      <span className="truncate"><a className="font-medium hover:underline" href={page}>{item.script.name}</a>{where(item.workspace.id)}</span>{why(run.why)}
+    </Row>;
   }
-  return <div class="need"><span class="st changed">Changed</span>
-    <span class="what"><a href={page}>{item.script.name}</a>{where(item.workspace.id)}<span class="faint small">its script changed since the reel</span></span>
-    <button class="btn sm primary" disabled={busy} onClick={() => compose(item.workspace.id, item.script.name)}>Recompose</button></div>;
+  return <Row state="Changed" tone="now" action={<Button size="sm" variant="brand" disabled={busy} onClick={() => compose(item.workspace.id, item.script.name)}>Recompose</Button>}>
+    <span className="truncate"><a className="font-medium hover:underline" href={page}>{item.script.name}</a>{where(item.workspace.id)}</span>
+    <span className="text-xs text-muted-foreground">Its script changed since the reel</span>
+  </Row>;
 }
 
 /** Clean: what would go, then a yes. */
 function CleanRow({ workspace: w, toast, refresh }: { workspace: WorkspaceView; toast: (text: string) => void; refresh: () => void }) {
-  const [asking, setAsking] = useState<CleanPreview | "busy">();
+  const [asking, setAsking] = useState<CleanPreview>();
+  const [busy, setBusy] = useState(false);
   const ask = async () => {
-    setAsking("busy");
+    setBusy(true);
     try { setAsking(await (await fetch(`/api/clean?workspace=${encodeURIComponent(w.id)}`)).json() as CleanPreview); }
-    catch { setAsking(undefined); toast("The studio doesn't answer."); }
+    catch { toast("The studio doesn't answer."); }
+    setBusy(false);
   };
   const remove = async () => {
-    setAsking("busy");
+    setBusy(true);
     try {
       const cleaned = await send<Cleaned>("/api/clean", { workspace: w.id });
       toast(cleaned.runs ? `Removed ${size(cleaned.bytes)} from ${w.title}. Its runs stay listed.` : `Nothing to remove from ${w.title}.`);
     } catch (error) { toast((error as Error).message); }
     setAsking(undefined);
+    setBusy(false);
     refresh();
   };
   return (
-    <div class="need"><span class="st">Clean</span>
-      <span class="what"><b>{w.title}</b><span class="faint small">{size(w.bytes)} of run files; history and reels stay</span></span>
-      {asking === undefined || asking === "busy" ? <button class="btn sm" disabled={asking === "busy"} onClick={ask}>Clean</button>
-        : asking.runs ? <span class="pair"><span class="small">Remove the files of {asking.runs === 1 ? "1 finished run" : `${asking.runs} finished runs`}?</span>
-          <button class="btn sm danger" onClick={remove}>Remove {size(asking.bytes)}</button>
-          <button class="btn sm" onClick={() => setAsking(undefined)}>Keep</button></span>
-        : <span class="pair"><span class="small">Nothing to remove: the runs with files can still go on.</span>
-          <button class="btn sm" onClick={() => setAsking(undefined)}>OK</button></span>}
-    </div>
+    <Row state="Clean" tone="muted" action={<Button size="sm" variant="outline" disabled={busy} onClick={ask}>Clean…</Button>}>
+      <b className="truncate font-medium">{w.title}</b>
+      <span className="text-xs text-muted-foreground">{size(w.bytes)} of run files; the history and the reels stay</span>
+      <AlertDialog open={!!asking} onOpenChange={(open) => { if (!open) setAsking(undefined); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{asking?.runs ? `Remove ${size(asking.bytes)} from ${w.title}?` : "Nothing to remove"}</AlertDialogTitle>
+            <AlertDialogDescription>{asking?.runs
+              ? `The files of ${asking.runs === 1 ? "1 finished run" : `${asking.runs} finished runs`} go. The runs stay listed, and the reels stay. This can't be undone.`
+              : "The runs with files can still go on, so they keep them."}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            {asking?.runs ? <>
+              <AlertDialogCancel>Keep</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" disabled={busy} onClick={(event) => { event.preventDefault(); void remove(); }}>Remove {size(asking.bytes)}</AlertDialogAction>
+            </> : <AlertDialogCancel>OK</AlertDialogCancel>}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Row>
   );
 }
 
 function Happened({ runs, seen, titles, many }: { runs: RunView[]; seen?: Seen; titles: Map<string, string>; many: boolean }) {
-  if (!seen) return null;
-  const list = happened(runs, seen.home);
+  const list = seen ? happened(runs, seen.home) : [];
   const fresh = list.filter(({ fresh }) => fresh).length;
   return (
-    <div class="card happened">
-      <div class="hd"><h2>What happened</h2>{fresh > 0 && <span class="sub">{fresh} new since you last looked</span>}<span class="sp" /><a class="small" href="/runs">Every run</a></div>
-      {!list.length && <p class="faint small">No runs yet: ask your agent for a reel, or compose a script.</p>}
-      {list.map(({ run, what, at, fresh }) => (
-        <a class={`row ${fresh ? "fresh" : ""}`} key={`${run.workspace}/${run.id} ${what}`} href={`/run/${run.id}`}>
-          {fresh && <i class="dot" aria-label="new" />}
-          <span class="mono">{run.id}</span><span>{run.script}{many && <span class="faint small"> · {titles.get(run.workspace)}</span>}</span>
-          {what === "started" ? <span class="faint small">started{run.from ? ` from the ${run.from === "save" ? "save" : run.from}` : ""}</span>
-            : <span class={`st ${shown(run)}`}>{label(run)}</span>}
-          <span class="sp" /><span class="faint mono">{when(at)}</span>
-        </a>
-      ))}
-    </div>
+    <Section title="What happened" icon={Activity} description={fresh > 0 ? `${fresh} new since you last looked` : undefined}
+      actions={<a className="text-xs text-muted-foreground hover:text-foreground" href="/runs">Every run →</a>}>
+      <Card className="gap-0 py-0">
+        {seen && !list.length && <p className="px-4 py-6 text-center text-sm text-muted-foreground">No runs yet: ask your agent for a reel, or compose a script.</p>}
+        <ol className="flex flex-col py-1">
+          {list.map(({ run, what, at, fresh }) => (
+            <li key={`${run.workspace}/${run.id} ${what}`}>
+              <a href={`/run/${run.id}`} className="grid grid-cols-[8px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 transition-colors hover:bg-accent/50">
+                <span aria-label={fresh ? "new" : undefined} className={cn("size-1.5 rounded-full", fresh ? "bg-you" : "bg-transparent")} />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-sm"><span className="font-medium">{run.script}</span>{many && <span className="text-muted-foreground"> · {titles.get(run.workspace)}</span>}</span>
+                  <span className="flex min-w-0 items-center gap-2 overflow-hidden text-xs text-muted-foreground">
+                    <span className="shrink-0 font-mono">{run.id}</span>
+                    {what === "started" ? <Badge variant="outline" className="h-4.5 min-w-0 px-1 text-2xs font-normal text-muted-foreground"><span className="truncate">started{run.from ? ` · ${run.from}` : ""}</span></Badge>
+                      : <StateBadge tone={toneOf(shown(run))} className="h-4.5 px-1 text-2xs">{label(run)}</StateBadge>}
+                  </span>
+                </span>
+                <span className="pl-2 font-mono text-2xs whitespace-nowrap text-muted-foreground tabular">{when(at)}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </Card>
+    </Section>
   );
 }
 
@@ -162,17 +235,33 @@ function Doing({ reels, runs }: { reels: ScriptsView[]; runs: RunView[] }) {
   const t = trends(reels, runs);
   const most = Math.max(1, ...t.perDay);
   return (
-    <details class="fold">
-      <summary>How the reels are doing <span class="faint small">the last 14 days</span></summary>
-      <div class="doing">
-        <div class="facts">
-          <span><b class="mono">{t.others}</b> fine</span><span><b class="mono">{t.needYou}</b> need you</span><span><b class="mono">{t.noReel}</b> no reel yet</span>
-          <span>median time to a reel <b class="mono">{t.medianSeconds === undefined ? "none yet" : took(t.medianSeconds)}</b></span>
+    <Collapsible className="group/doing rounded-xl border border-border bg-card">
+      <CollapsibleTrigger className="flex w-full items-center gap-3 px-4 py-3 text-left">
+        <Sparkles className="size-4 text-ink-3" aria-hidden />
+        <span className="flex flex-col">
+          <span className="text-sm font-semibold">How the reels are doing</span>
+          <span className="text-xs text-muted-foreground">The last 14 days</span>
+        </span>
+        <ChevronDown className="ml-auto size-4 text-ink-3 transition-transform group-data-[state=open]/doing:rotate-180" aria-hidden />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="grid grid-cols-2 divide-x divide-y divide-border border-t border-border sm:grid-cols-4 sm:divide-y-0">
+          <Figure label="Fine" value={t.others} />
+          <Figure label="Need you" value={t.needYou} />
+          <Figure label="No reel yet" value={t.noReel} />
+          <Figure label="Median to a reel" value={t.medianSeconds === undefined ? "—" : took(t.medianSeconds)} />
         </div>
-        <div class="days" role="img" aria-label={`Runs per day over 14 days, today last: ${t.perDay.join(", ")}`}>
-          {t.perDay.map((n, i) => <i key={i} style={{ height: `${n / most * 100}%` }} title={`${n} run${n === 1 ? "" : "s"}`} />)}
+        <div className="border-t border-border px-4 pt-4 pb-3">
+          <div className="flex h-24 items-end gap-1.5" role="img" aria-label={`Runs per day over 14 days, today last: ${t.perDay.join(", ")}`}>
+            {t.perDay.map((n, i) => (
+              <div key={i} title={`${n} run${n === 1 ? "" : "s"}`} className="flex h-full flex-1 items-end">
+                <div className={cn("w-full rounded-sm", i === t.perDay.length - 1 ? "bg-you" : "bg-ink-3/40")} style={{ height: `${Math.max(n ? 6 : 2, (n / most) * 100)}%` }} />
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 flex justify-between font-mono text-2xs text-muted-foreground"><span>14 days ago</span><span>today</span></div>
         </div>
-      </div>
-    </details>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

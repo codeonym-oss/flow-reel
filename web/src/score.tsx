@@ -1,7 +1,11 @@
 // The score (GH-139): one line per kind of word, on the recording's clock. It writes itself from the journal while the
 // script records, then fills in from the record result (decisions 001 to 004).
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { ComponentChildren, JSX } from "preact";
+import { type FocusEvent, type JSX, type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Image, Minus, Plus, Rows3, UnfoldHorizontal, FoldHorizontal } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Keys } from "@/components/studio";
+import { cn } from "@/lib/utils";
 import type { LiveRun, RunEntry, Score as ScoreData, ScoreMark } from "../../src/studio/api.ts";
 
 const PAD = 14;
@@ -191,13 +195,13 @@ export function ScoreView({ steps, marks, duration, playhead, current, voiced, f
     else return;
     event.preventDefault();
   };
-  const show = (text: string) => (event: Event) => {
+  const show = (text: string) => (event: MouseEvent | FocusEvent) => {
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
     setTip({ text, x: box.left + box.width / 2, y: box.top });
   };
   const hide = () => setTip(undefined);
   const mark = (text: string, ms?: number) => ({ "data-mark": "", "aria-label": text, onMouseEnter: show(text), onFocus: show(text), onMouseLeave: hide, onBlur: hide,
-    ...(onSeek && ms !== undefined ? { onClick: (event: Event) => { event.stopPropagation(); onSeek(ms); } } : {}) });
+    ...(onSeek && ms !== undefined ? { onClick: (event: MouseEvent) => { event.stopPropagation(); onSeek(ms); } } : {}) });
 
   const ruler: JSX.Element[] = [];
   const every = pxPerSecond >= 40 ? 1 : pxPerSecond >= 16 ? 5 : 10;
@@ -206,43 +210,45 @@ export function ScoreView({ steps, marks, duration, playhead, current, voiced, f
     const inside = folds.some((fold) => s * 1000 > fold.startMs && s * 1000 < fold.endMs);
     if (inside) continue;
     const label = big && x(s * 1000) + 34 <= full;
-    ruler.push(<span key={s} class={`tick ${big ? "big" : ""}`} style={{ left: `${x(s * 1000)}px` }}>{label ? clock(s * 1000).replace(/\.0$/, "") : ""}</span>);
+    ruler.push(<span key={s} className={cn("score-tick", big && "big")} style={{ left: `${x(s * 1000)}px` }}>{label ? clock(s * 1000).replace(/\.0$/, "") : ""}</span>);
   }
   let shownUntil = -Infinity;
   const sounds = marks.filter((m) => m.lane === "sounds").sort((a, b) => a.t - b.t);
-  const lane = (name: string, children: ComponentChildren, empty?: string) => (
-    <div class={`lane l-${name.toLowerCase()}`} role="group" aria-label={name}>{children}{empty && <span class="lane-empty" style={{ left: `${PAD}px` }}>{empty}</span>}</div>);
+  const lane = (name: string, children: ReactNode, empty?: string) => (
+    <div className={`lane l-${name.toLowerCase()}`} role="group" aria-label={name}>{children}{empty && <span className="lane-empty" style={{ left: `${PAD}px` }}>{empty}</span>}</div>);
 
   return (
-    <section class="card score" aria-label="Score" onKeyDown={onKey}>
-      <div class="score-bar">
-        <span class="title">Score</span>
-        <span class="tempo">{steps.length} {steps.length === 1 ? "step" : "steps"} · {clock(duration)}</span>
-        <span class="faint small">{note}</span>
-        <span class="sp" />
-        <div class="seg" role="group" aria-label="Step pictures">
-          <button aria-pressed={pictures ? "true" : "false"} onClick={() => setPicturesOn(true)}>Pictures</button>
-          <button aria-pressed={pictures ? "false" : "true"} onClick={() => setPicturesOn(false)}>Lines only</button>
-        </div>
-        <button class="btn sm" disabled={!foldable} aria-pressed={folded ? "true" : "false"} onClick={() => setFolded(!folded)}
-          title="Join steps without a comment (F)">{folded ? "Unfold" : "Fold"}</button>
-        <div class="seg" role="group" aria-label="Zoom">
-          <button aria-label="Zoom out" title="Zoom out ([)" onClick={() => zoomBy(1 / 1.5)}>−</button>
-          <button aria-pressed={zoom === "fit" ? "true" : "false"} title="Fit (0)" onClick={() => setZoom("fit")}>Fit</button>
-          <button aria-label="Zoom in" title="Zoom in (])" onClick={() => zoomBy(1.5)}>+</button>
+    <section className="flex flex-col overflow-hidden rounded-xl border border-border bg-card" aria-label="Score" onKeyDown={onKey}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2.5">
+        <Rows3 className="size-4 text-ink-3" aria-hidden />
+        <span className="text-sm font-semibold">Score</span>
+        <span className="font-mono text-xs text-muted-foreground tabular">{steps.length} {steps.length === 1 ? "step" : "steps"} · {clock(duration)}</span>
+        <span className="hidden text-xs text-muted-foreground sm:inline">{note}</span>
+        <div className="ml-auto flex items-center gap-2">
+          <ToggleGroup type="single" variant="outline" size="sm" value={pictures ? "on" : "off"} onValueChange={(v) => { if (v) setPicturesOn(v === "on"); }} aria-label="Step pictures">
+            <ToggleGroupItem value="on" className="px-2 text-xs"><Image />Pictures</ToggleGroupItem>
+            <ToggleGroupItem value="off" className="px-2 text-xs">Lines only</ToggleGroupItem>
+          </ToggleGroup>
+          <Button size="sm" variant="outline" disabled={!foldable} aria-pressed={folded} onClick={() => setFolded(!folded)}
+            title="Join steps without a comment (F)">{folded ? <UnfoldHorizontal /> : <FoldHorizontal />}{folded ? "Unfold" : "Fold"}</Button>
+          <div className="flex items-center rounded-md border border-border" role="group" aria-label="Zoom">
+            <Button size="icon-sm" variant="ghost" className="rounded-r-none" aria-label="Zoom out" title="Zoom out ([)" onClick={() => zoomBy(1 / 1.5)}><Minus /></Button>
+            <Button size="sm" variant="ghost" className={cn("rounded-none border-x border-border px-2 text-xs", zoom === "fit" && "bg-accent")} aria-pressed={zoom === "fit"} title="Fit (0)" onClick={() => setZoom("fit")}>Fit</Button>
+            <Button size="icon-sm" variant="ghost" className="rounded-l-none" aria-label="Zoom in" title="Zoom in (])" onClick={() => zoomBy(1.5)}><Plus /></Button>
+          </div>
         </div>
       </div>
-      <div class="score-body">
-        <div class="lanes-h" aria-hidden="true">
-          <div class="h-ruler" />
-          {pictures && <div class="h-pictures">Pictures</div>}
-          <div class="h-steps">Steps</div><div class="h-comments">Comments</div><div class="h-sounds">Sounds</div>
-          <div class="h-effects">Effects</div><div class="h-cards">Cards</div>
+      <div className="grid grid-cols-[96px_minmax(0,1fr)]">
+        <div className="score-lanes-h border-r border-border bg-muted/30 text-2xs font-medium tracking-wide text-ink-3 uppercase" aria-hidden="true">
+          <div className="h-ruler" />
+          {pictures && <div className="h-pictures">Pictures</div>}
+          <div className="h-steps">Steps</div><div className="h-comments">Comments</div><div className="h-sounds">Sounds</div>
+          <div className="h-effects">Effects</div><div className="h-cards">Cards</div>
         </div>
-        <div class={`score-scroll ${onSeek ? "seeks" : ""}`} ref={scroller} onScroll={hide}
+        <div className={cn("overflow-x-auto overflow-y-hidden", onSeek && "cursor-text")} ref={scroller} onScroll={hide}
           onClick={onSeek && ((event: MouseEvent) => { const box = scroller.current!.getBoundingClientRect(); onSeek(timeAt(event.clientX - box.left + scroller.current!.scrollLeft)); })}>
-          <div class="score-track" style={{ width: `${full}px` }}>
-            <div class="ruler" aria-hidden="true">{ruler}</div>
+          <div className="relative" style={{ width: `${full}px` }}>
+            <div className="score-ruler" aria-hidden="true">{ruler}</div>
             {pictures && lane("Pictures", steps.map((step) => {
               const fold = inFold(step.index);
               if (fold && fold.from !== step.index) return null;
@@ -252,8 +258,8 @@ export function ScoreView({ steps, marks, duration, playhead, current, voiced, f
               shownUntil = left + 68;
               const name = fold ? `Steps ${fold.from + 1}–${fold.to + 1}, folded, picture at ${clock(step.startMs)}` : `Step ${step.index + 1}, picture at ${clock(step.startMs)}`;
               return (
-                <button key={step.index} class={`pic ${failedAt === step.index ? "bad" : ""}`} style={{ left: `${left}px` }} {...mark(name, step.startMs)}>
-                  {step.picture ? <img src={step.picture} alt="" loading="lazy" decoding="async" /> : <span class="nopic">{step.index + 1}</span>}
+                <button key={step.index} className={`pic ${failedAt === step.index ? "bad" : ""}`} style={{ left: `${left}px` }} {...mark(name, step.startMs)}>
+                  {step.picture ? <img src={step.picture} alt="" loading="lazy" decoding="async" /> : <span className="nopic">{step.index + 1}</span>}
                 </button>);
             }), steps.length ? undefined : "No steps yet")}
             {lane("Steps", [
@@ -263,12 +269,12 @@ export function ScoreView({ steps, marks, duration, playhead, current, voiced, f
                 const bad = failedAt === step.index;
                 const name = `Step ${step.index + 1}${step.comment ? `: ${step.comment}` : ", no comment"}. ${clock(step.startMs)} to ${clock(step.endMs)}, ${((step.endMs - step.startMs) / 1000).toFixed(1)} s${bad ? ". It failed" : ""}`;
                 return { left, node: (
-                  <button key={step.index} class={`stepm ${now ? "now" : ""} ${bad ? "bad" : ""}`} style={{ left: `${left}px`, width: `${w}px` }} {...mark(name, step.startMs)}>
+                  <button key={step.index} className={`stepm ${now ? "now" : ""} ${bad ? "bad" : ""}`} style={{ left: `${left}px`, width: `${w}px` }} {...mark(name, step.startMs)}>
                     {w >= 12 + 7.5 * String(step.index + 1).length && <b>{step.index + 1}</b>}{w > 60 && step.comment && <span>{step.comment}</span>}
                   </button>) };
               }),
               ...folds.map((fold) => ({ left: x(fold.startMs), node: (
-                <button key={`fold-${fold.from}`} class="stepm fold" style={{ left: `${x(fold.startMs)}px`, width: `${FOLD_W}px` }}
+                <button key={`fold-${fold.from}`} className="stepm fold" style={{ left: `${x(fold.startMs)}px`, width: `${FOLD_W}px` }}
                   {...mark(`Steps ${fold.from + 1} to ${fold.to + 1}, folded: no comments. ${clock(fold.startMs)} to ${clock(fold.endMs)}. Press F to unfold`, fold.startMs)}>
                   <b>{fold.from + 1}–{fold.to + 1}</b>
                 </button>) })),
@@ -277,34 +283,36 @@ export function ScoreView({ steps, marks, duration, playhead, current, voiced, f
             {lane("Comments", steps.filter((step) => step.comment && !inFold(step.index)).map((step) => {
               const left = x(step.startMs), w = Math.max(6, x(step.endMs) - left - 3);
               return (
-                <button key={step.index} class={`comm ${voiced ? "voiced" : ""}`} style={{ left: `${left}px`, width: `${w}px` }}
+                <button key={step.index} className={`comm ${voiced ? "voiced" : ""}`} style={{ left: `${left}px`, width: `${w}px` }}
                   {...mark(`Comment of step ${step.index + 1}, ${voiced ? "voiced" : "not voiced yet"}: “${step.comment}”`, step.startMs)}>
                   <span>{step.comment}</span>
                 </button>);
             }))}
             {lane("Sounds", sounds.map((m, i) => (
-              <button key={i} class="snd" style={{ left: `${x(m.t) - 6}px` }} {...mark(`Sound ${m.label} at ${clock(m.t)}`, m.t)}>
+              <button key={i} className="snd" style={{ left: `${x(m.t) - 6}px` }} {...mark(`Sound ${m.label} at ${clock(m.t)}`, m.t)}>
                 <svg viewBox="0 0 12 16" aria-hidden="true"><ellipse cx="4.5" cy="12" rx="4" ry="3" transform="rotate(-20 4.5 12)" /><path d="M8.2 11.5V1.5" /></svg>
                 {(i === sounds.length - 1 || x(sounds[i + 1].t) - x(m.t) > 18 + 6.5 * m.label.length) && <span>{m.label}</span>}
               </button>)), hint)}
             {lane("Effects", marks.filter((m) => m.lane === "effects").map((m, i) => {
               const left = x(m.t), w = m.ms ? Math.max(10, x(m.t + m.ms) - left) : 10;
               return (
-                <button key={i} class="fx" style={{ left: `${left}px`, width: `${w}px` }}
+                <button key={i} className="fx" style={{ left: `${left}px`, width: `${w}px` }}
                   {...mark(`Effect ${m.label} at ${clock(m.t)}${m.ms ? `, ${(m.ms / 1000).toFixed(1)} s` : ""}`, m.t)}>
                   <i /><span>{m.label}</span>
                 </button>);
             }), hint)}
-            {lane("Cards", marks.filter((m) => m.lane === "cards").map((m, i) => (
-              <button key={i} class="crd" style={{ left: `${x(m.t)}px` }} {...mark(`Card ${m.label} at ${clock(m.t)}`, m.t)}>
+            {lane("Cards", marks.filter((m) => m.lane === "cards").map((m, i, cards) => (
+              // A card's name stops where the next card starts, so two names never overlap.
+              <button key={i} className="crd" style={{ left: `${x(m.t)}px`, ...(cards[i + 1] ? { maxWidth: `${Math.max(20, x(cards[i + 1]!.t) - x(m.t) - 4)}px` } : {}) }} {...mark(`Card ${m.label} at ${clock(m.t)}`, m.t)}>
                 <b>{m.label[0]?.toUpperCase()}</b><span>{m.label}</span>
               </button>)), hint)}
-            {playhead !== undefined && <div class="playhead" style={{ left: `${x(playhead)}px` }} aria-hidden="true"><span>{clock(playhead)}</span></div>}
+            {playhead !== undefined && <div className="playhead" style={{ left: `${x(playhead)}px` }} aria-hidden="true"><span>{clock(playhead)}</span></div>}
           </div>
         </div>
       </div>
-      {tip && <div class="tip" role="tooltip" style={{ left: `${Math.min(innerWidth - 160, Math.max(160, tip.x))}px`, top: `${tip.y}px` }}>{tip.text}</div>}
-      <p class="score-keys faint small">Tab and the arrows read each mark; <kbd>[</kbd> <kbd>]</kbd> zoom, <kbd>0</kbd> fits, <kbd>F</kbd> folds.</p>
+      {tip && <div role="tooltip" className="pointer-events-none fixed z-50 max-w-80 -translate-x-1/2 -translate-y-[calc(100%+8px)] rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-lg"
+        style={{ left: `${Math.min(innerWidth - 160, Math.max(160, tip.x))}px`, top: `${tip.y}px` }}>{tip.text}</div>}
+      <p className="flex flex-wrap items-center gap-1.5 border-t border-border px-4 py-2 text-xs text-muted-foreground">Tab and the arrows read each mark; <Keys>[</Keys><Keys>]</Keys> zoom, <Keys>0</Keys> fits, <Keys>F</Keys> folds.</p>
     </section>
   );
 }

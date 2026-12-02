@@ -1,13 +1,13 @@
 // What the studio's Workspaces screen reads and changes (GH-135), against a data folder made here.
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { rememberWorkspace } from "../../src/host/data.ts";
 import { openJournal } from "../../src/host/journal.ts";
 import type { Run } from "../../src/host/run-folder.ts";
 import type { RunEvent } from "../../src/run/machine.ts";
-import { addWorkspace, clean, cleanPreview, runs, today, workspaces } from "../../src/studio/workspaces.ts";
+import { addWorkspace, clean, cleanPreview, folders, runs, today, workspaces } from "../../src/studio/workspaces.ts";
 import { findWorkspace } from "../../src/workspace/workspace.ts";
 import { CONFIG, doPhase, folder, project, startRun } from "./runs.ts";
 
@@ -95,6 +95,21 @@ describe("the Workspaces screen's data", () => {
       expect(() => addWorkspace(data, { path })).toThrow(/full path|no folder/);
     }
     expect(() => addWorkspace(data, { path: "~/" + "flow-reel-surely-missing" })).toThrow(join(homedir(), "flow-reel-surely-missing"));
+  });
+
+  it("lists a folder's own folders to choose a project from, marks workspaces, and leaves hidden ones and files out", () => {
+    const top = folder();
+    const shop = project();
+    for (const name of ["b-app", "a-app", ".git"]) mkdirSync(join(top, name));
+    writeFileSync(join(top, "notes.txt"), "");
+    symlinkSync(shop, join(top, "shop"));
+    expect(folders(top)).toEqual({ path: top, parent: dirname(top), home: homedir(), workspace: false,
+      folders: [{ name: "a-app", workspace: false }, { name: "b-app", workspace: false }, { name: "shop", workspace: true }] });
+    expect(folders(shop)).toMatchObject({ workspace: true, folders: [{ name: "reels", workspace: false }] });
+    expect(folders()).toMatchObject({ path: homedir() });
+    expect(folders("/").parent).toBeUndefined();
+    expect(() => folders("./x")).toThrow(/full path/);
+    expect(() => folders(join(top, "notes.txt"))).toThrow(/no folder/);
   });
 
   it("cleans what `flow-reel clean` would, and keeps what can go on", async () => {

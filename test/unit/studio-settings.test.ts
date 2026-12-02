@@ -30,7 +30,17 @@ describe("the Settings screen's data", () => {
     expect(rows).toContainEqual({ key: "keepRuns", value: 3, level: "global" });
     expect(rows).toContainEqual({ key: "limits.render", value: expect.any(Number), level: "default" });
     expect(settingsView(data).rows).toEqual([{ key: "keepRuns", value: 3, level: "global" }]);
-    expect(settingsView(data).voices).toContainEqual({ name: "openai", cloud: true, key: "OPENAI_API_KEY" });
+    expect(settingsView(data).voices).toContainEqual(expect.objectContaining({ name: "openai", cloud: true, key: "OPENAI_API_KEY", speaker: "coral" }));
+  });
+
+  it("gives each setting with a control its choices and default, and says which the global configuration takes", () => {
+    const { data } = setUp();
+    const { settable, themes, voices } = settingsView(data);
+    expect(settable["brand.theme"]).toEqual({ choices: ["ink", "paper", "ocean", "ember"], default: "ink", global: false });
+    expect(settable["checks.every"]).toMatchObject({ default: "never", global: false });
+    expect(settable["limits.render"]).toEqual({ default: 120, global: true });
+    expect(themes.map(({ name }) => name)).toEqual(["ink", "paper", "ocean", "ember"]);
+    expect(voices.find(({ name }) => name === "qwen3-tts-0.6b")).toMatchObject({ cloud: false, speaker: "Ryan", speakers: expect.arrayContaining(["Ryan"]) });
   });
 
   it("sets and unsets a value at the level asked, as typed, and refuses one that makes the file invalid", () => {

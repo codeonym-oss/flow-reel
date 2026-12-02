@@ -121,43 +121,61 @@ runs go on.
   and the studio refuses every request without it, from another site, or for another host name.
 - `--no-open` prints the address without opening a browser. `--json` prints `{"url": …}`.
 
-**Workspaces**, its first screen, shows every workspace on this computer with its latest runs and their files' size,
-today's turns at heavy work, and every run, filtered by what is going on, what failed and what can go on. Runs started in
-a terminal or by an agent appear within 2 seconds. **Add a workspace** takes a project's full path (`~/` works), and
-offers to make its `flow-reel.json` as `init` does. **Clean** removes what `clean` would, after showing how much.
+The sidebar holds the **workspace switcher**, the pages, Settings, whether the studio still answers, and the light or
+dark theme; on a phone the pages are in a bar at the bottom. The switcher lists every workspace on this computer.
+**Add a workspace** takes a project's full path (`~/` works) or **Browse** to pick its folder, and offers to make its
+`flow-reel.json` as `init` does. A pill at the top shows the run going on, and how many wait their turn.
 
-**Scripts** lists a workspace's scripts with what each one's last reel holds: steps, comments, sounds, effects, cards and
-length. The selected script opens in an editor, with the lines changed since that reel marked; **Save** (or Ctrl+S)
-writes it. While you type, it completes flow-reel's and Playwright's words with their docs, shows a word's docs when
-the pointer rests on it, shows the call the caret is in with the parameter being typed in bold (Escape hides it), closes
-brackets and quotes, and underlines what TypeScript finds wrong, such as a card's unknown prop; nothing it needs comes
-from the network. A save never overwrites a change made elsewhere: if the file changed since it was opened, the save is refused,
-and the editor offers to load the file or copy your text. **Run** starts a run as
-`compose --detach` does, with the voice's [saved key](#key). **Run again on save**
-starts a run each time the file is saved with a change; a save while a run is going waits for it, and several such saves
-make one run. It stays on until it is turned off or the studio stops. A script can also be opened by its full path.
-**New script** makes `<name>.reel.ts` in the scripts folder from a starter that opens the app's address and says one
-comment, and opens it in the editor; it never replaces a script.
+**Home** lists what needs you, each with the one action that answers it: a held run, a run that stopped or failed, a
+reel whose app changed or whose script changed since it was made, and runs whose files `clean` would remove, after
+showing how much. Below it are the reels made lately, how the reels are doing over 14 days, what happened (runs
+started in a terminal or by an agent appear within 2 seconds) and the last checks.
 
-**Run** watches one run as it goes, wherever it was started: its phases, its steps with how long each took, its log,
-its journal and why it failed. While it records, the stage shows the app live, with the target of each click and
-typing outlined; the picture is grabbed only while someone watches. Reopening the page shows what happened meanwhile. Under it, the **score** shows the run on one line per kind: a picture of each step, the steps, comments, sounds, effects and cards, on the recording's clock. It writes its steps as the script records, and fills in the rest once the recording is done. **Fold** joins steps without a comment; `[` and `]` zoom, `0` fits and `F` folds. **Hold** stops the run at its next gate, and the bar
-of a held run says where, who holds it and until when, with **Step** and **Release** ([Hold a
-run](../guide/runs.md#hold-a-run)). **Cancel run**, **Resume** and **Run
-again** do what `cancel`, `resume --detach` and `compose --detach` do. Closing the page or the studio doesn't stop the
-run.
+**Reels** shows each workspace's reels as cards with a still, their length and their state: current, changed, failed or
+not checked lately. Picking several recomposes them together. **New script** makes `<name>.reel.ts` in the scripts
+folder from a starter that opens the app's address and says one comment; it never replaces a script. A script can also
+be opened by its full path, and **Check all now** checks every reel against its app.
 
-**Reel** plays the reel a run made, from that run's own copy: the video with its captions, the transcript, and the score
-on the reel's clock. Clicking a step, a line or the score plays from there. Space or `K` plays and pauses, the arrows
-move 5 seconds, `L` loops the step being played and `C` turns captions on or off; the speed goes from 0.5× to 2×. It shows
-the reel's length, its size, its files and its sound level every half second, in dBFS. A run whose files were cleaned has
-no copy left to play: its reel stays in the output folder.
+**A reel's page** has the reel's state and facts, **Check against the app** and **Recompose**, and six tabs:
 
-**Settings** shows what `config` and `key` do: in a workspace, each setting with the level it comes from (local, global
-or default), and without one the global configuration; **Set** and **Unset** at either level. It lists the saved keys,
-global and the workspace's own, by name, scope, server and store, and saves one typed into a hidden field, which is
-emptied once sent; no page ever shows a key's value. **Try the voice** speaks one line with the workspace's voice and
-its saved key, as a run would; the local voice is tried only while its server runs.
+- **Watch** plays the reel with its captions beside its transcript, with its length, size and steps. Clicking a line or
+  the score plays from there. Space or `K` plays and pauses, the arrows move 5 seconds, `L` loops the step being
+  played, `C` turns captions on or off and `F` fills the screen; the speed goes from 0.5× to 2×. Under it are the
+  sound's level every half second, in dBFS, and the **score**: one line per kind, a picture of each step, the steps,
+  comments, sounds, effects and cards, on the reel's clock. **Fold** joins steps without a comment; `[` and `]` zoom,
+  `0` fits and `F` folds.
+- **Notes** keeps notes at moments of the reel, marked on its timeline, and copies the open ones as one request for your
+  agent.
+- **Script** opens the script in an editor, with the lines changed since the reel marked; **Save** (or Ctrl+S) writes
+  it. While you type, it completes flow-reel's and Playwright's words with their docs, shows a word's docs when the
+  pointer rests on it, shows the call the caret is in, closes brackets and quotes, and underlines what TypeScript finds
+  wrong; nothing it needs comes from the network. A save never overwrites a change made elsewhere: the save is refused,
+  and the editor offers to load the file or copy your text. **Run again on save** starts a run each time the file is
+  saved with a change; a save while a run is going waits for it. It stays on until it is turned off or the studio stops.
+- **Share** downloads the video and its captions, writes the Markdown export, makes the GIF and the vertical and square
+  reels in the composer image, copies the chapters, and saves a poster from the frame shown.
+- **Versions** compares a version with the one before it: the steps added, removed or changed, the length and the
+  voice, and both reels side by side.
+- **Files** lists the reel's files with their sizes, checked against its manifest.
+
+**Runs** shows the run going on, the runs waiting their turn, every run in a table filtered by how it ended, and trends:
+today's turns at heavy work and where a run's time goes.
+
+**A run's page** watches one run as it goes, wherever it was started: its phases, its steps with how long each took, its
+log, its journal and why it failed. While it records, the stage shows the app live, with the target of each click and
+typing outlined, and **Full screen**; the picture is grabbed only while someone watches. The score writes its steps as
+the script records. **Hold** stops the run at its next gate, and the bar of a held run says where, who holds it and
+until when, with **Step** and **Release** ([Hold a run](../guide/runs.md#hold-a-run)). **Cancel run** (after asking),
+**Resume** and **Run again** do what `cancel`, `resume --detach` and `compose --detach` do. Closing the page or the
+studio doesn't stop the run.
+
+**Settings** shows what `config` and `key` do, grouped by what they change: the voice, keys, runs (browser automation,
+time limits, history), cards and brand, and checks, with every value in **All values**. Each setting shows the level it
+comes from (workspace, global or default), with a reset. Changes wait in their card until **Save changes** or
+**Discard**, saved to this workspace or every workspace; leaving with changes not saved asks first. Saved keys are
+listed by name, scope, server and store; a key typed into a hidden field is emptied once sent, and no page ever shows a
+key's value. **Try it** speaks one line with the workspace's saved voice and key, as a run would; the local voice is
+tried only while its server runs.
 
 The studio needs no account and no internet: its fonts and code come with flow-reel.
 

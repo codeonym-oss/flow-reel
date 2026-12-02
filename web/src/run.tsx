@@ -1,7 +1,17 @@
 // A run's page (GH-137, GH-158): a run as it goes, from its own socket: the phases, what the stage says, its steps, log
 // and journal; once it failed or stopped, what went wrong first. Cancel, Resume and Run again. Closing the page closes only
 // the socket: the run goes on.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { type ClipboardEvent, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { AlertTriangle, Check, ChevronDown, Copy, Crosshair, FileCode2, Hand, Info, Maximize, Minimize, Pause, Play, RotateCcw, SkipForward, X } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Input as TextInput } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Notice, PageHeader, Screen, StateBadge, toneOf } from "@/components/studio";
+import { cn } from "@/lib/utils";
 import type { ClientMessage, FailedPage, Fix, Input, LiveRun, RunEntry, RunLog, ServerMessage, StartedRun } from "../../src/studio/api.ts";
 import { send, took, when } from "./data.ts";
 import { navigate } from "./route.ts";
@@ -93,66 +103,91 @@ export function useRunSocket(id: string): Watched {
   return { ...state, pictures, command, input, answer };
 }
 
+
 export function Run({ rest, toast }: { rest: string[]; toast: (text: string) => void }) {
   const id = rest.join("/");
   return <Watch key={id} id={id} toast={toast} />;
 }
 
+/** A run's state as a badge. */
+function RunState({ run }: { run: LiveRun }) {
+  const tone = run.waiting ? "wait" : run.cancelling ? "muted" : run.state === "running" ? "live" : toneOf(run.state);
+  return <StateBadge tone={tone}>{saying(run)}</StateBadge>;
+}
+
 function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
   const { run, entries, problem, gone, live, pictures, command, input, answer } = useRunSocket(id);
-  const [tab, setTab] = useState<"steps" | "log" | "journal">("steps");
   useEffect(() => { if (problem) toast(problem); }, [problem]);
   if (!run) {
-    return <section class="screen"><div class="hd"><h1 id="screen-title">{id}</h1></div>
-      {gone ? <div class="problem" role="alert">There is no run {id} on this computer, or the studio doesn't answer.</div> : <div class="empty">Opening {id}…</div>}</section>;
+    return <Screen><PageHeader title={<span className="font-mono">{id}</span>} />
+      {gone ? <Notice>There is no run {id} on this computer, or the studio doesn't answer.</Notice>
+        : <p className="text-sm text-muted-foreground">Opening {id}…</p>}</Screen>;
   }
   const steps = stepsOf(entries, run);
   // Held before a step, the tab that holds it uses the app; an interrupt lets any tab use it (GH-223, GH-224).
   const usable = run.held?.gate.before === "step" && run.phase === "record" && (run.yours || !!run.held.interrupt);
   return (
-    <section class="screen" aria-labelledby="screen-title">
-      <div class="hd">
-        <h1 id="screen-title">{run.id}</h1>
-        <span class="sub"><span class="mono">{run.path}</span> · <span class={`st ${run.waiting ? "waiting" : run.state}`}>{saying(run)}</span></span>
-        <span class="sp" />
-        <Actions run={run} command={command} toast={toast} holds />
-      </div>
-      <Meta run={run} />
+    <Screen>
+      <PageHeader
+        eyebrow={<><a href="/runs" className="hover:text-foreground">Runs</a><span className="text-ink-3">/</span><span className="font-mono">{run.path}</span></>}
+        title={<span className="font-mono">{run.id}</span>}
+        actions={<Actions run={run} command={command} toast={toast} holds />}>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2"><RunState run={run} /><Meta run={run} /></div>
+      </PageHeader>
       {run.held && !isEnded(run) && (run.held.interrupt
         ? <Asked held={run.held} interrupt={run.held.interrupt} answer={answer} />
         : <HeldBar run={run} held={run.held} command={command} />)}
-      {gone && <div class="banner" role="status">The studio doesn't answer; it opens the run again when it does.</div>}
-      {run.state === "failed" || run.state === "stopped" ? <WentWrong run={run} steps={steps} entries={entries} /> : <div class="stage">
-        <div class="under">
-          <Stage run={run} steps={steps.length} pictures={live ? pictures : undefined} target={targetOf(entries)}
-            use={usable ? input : undefined} />
-          <Phases run={run} />
-        </div>
-        <div class="card panel">
-          <section>
-            <div class="tabs" role="tablist">
-              {([["steps", "Steps", steps.length], ["log", "Log", ""], ["journal", "Journal", entries.length]] as const).map(([key, name, count]) => (
-                <button key={key} role="tab" aria-selected={tab === key ? "true" : "false"} onClick={() => setTab(key)}>
-                  {name}<span class="cnt">{count}</span>
-                </button>))}
+      {gone && <Notice tone="info">The studio doesn't answer; it opens the run again when it does.</Notice>}
+      {run.state === "failed" || run.state === "stopped" ? <WentWrong run={run} steps={steps} entries={entries} /> :
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <Stage run={run} steps={steps.length} pictures={live ? pictures : undefined} target={targetOf(entries)} use={usable ? input : undefined} />
+            <Phases run={run} />
+          </div>
+          <Card className="min-h-0 gap-0 py-0 xl:h-0 xl:min-h-full">
+            <Tabs defaultValue="steps" className="min-h-0 flex-1 gap-0">
+              <div className="border-b border-border px-3 pt-2">
+                <TabsList variant="line" className="h-9">
+                  <TabsTrigger value="steps">Steps<Count n={steps.length} /></TabsTrigger>
+                  <TabsTrigger value="log">Log</TabsTrigger>
+                  <TabsTrigger value="journal">Journal<Count n={entries.length} /></TabsTrigger>
+                </TabsList>
+              </div>
+              <TabsContent value="steps" data-steps className="relative min-h-0 overflow-auto p-2"><Steps steps={steps} run={run} /></TabsContent>
+              <TabsContent value="log" className="min-h-0 overflow-hidden p-2"><Log id={run.id} going={!isEnded(run)} /></TabsContent>
+              <TabsContent value="journal" className="min-h-0 overflow-hidden p-2"><Pre>{entries.map((entry) => JSON.stringify(entry)).join("\n")}</Pre></TabsContent>
+            </Tabs>
+            <div className="flex items-start gap-2.5 border-t border-border px-4 py-3 text-xs text-muted-foreground">
+              {usable ? <Hand className="mt-0.5 size-3.5 shrink-0 text-now" aria-hidden /> : <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />}
+              <span>{usable
+                ? "You can use this run's app: click the app and type, as in your own browser. Nothing you type is kept, and it isn't in the reel. Keys this browser keeps, such as Ctrl+W, don't reach it."
+                : run.yours ? "You hold this run. Closing this tab lets it wait a few minutes, then stop."
+                : "You are watching. Closing this tab or the studio doesn't stop the run."}</span>
             </div>
-            <div role="tabpanel">
-              {tab === "steps" && <Steps steps={steps} run={run} />}
-              {tab === "log" && <Log id={run.id} going={!isEnded(run)} />}
-              {tab === "journal" && <pre class="log">{entries.map((entry) => JSON.stringify(entry)).join("\n")}</pre>}
-            </div>
-          </section>
-          <section><div class="note">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 7v4M8 5v.01" /></svg>
-            <span>{usable
-              ? "You can use this run's app: click the app and type, as in your own browser. Nothing you type is kept, and it isn't in the reel. Keys this browser keeps, such as Ctrl+W, don't reach it."
-              : run.yours ? "You hold this run. Closing this tab lets it wait a few minutes, then stop."
-              : "You are watching. Closing this tab or the studio doesn't stop the run."}</span>
-          </div></section>
-        </div>
-      </div>}
+          </Card>
+        </div>}
       {!run.kind && <Score run={run} entries={entries} snapshots={live ? pictures : undefined} />}
-    </section>
+    </Screen>
+  );
+}
+
+const Count = ({ n }: { n: number }) => <span className="ml-1 rounded bg-muted px-1 font-mono text-2xs text-muted-foreground tabular">{n}</span>;
+
+/** A log or a journal: monospace, scrolled on its own. */
+function Pre({ children, box }: { children: ReactNode; box?: React.Ref<HTMLPreElement> }) {
+  return <pre ref={box} className="max-h-[480px] overflow-auto rounded-lg bg-muted/50 p-3 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">{children}</pre>;
+}
+
+/** A fold of the run's page: a title that opens what is under it. */
+function Fold({ title, meta, children }: { title: string; meta?: string; children: ReactNode }) {
+  return (
+    <Collapsible className="group/fold rounded-xl border border-border bg-card">
+      <CollapsibleTrigger className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium">
+        {title}{meta && <span className="text-xs font-normal text-muted-foreground">{meta}</span>}
+        <ChevronDown className="ml-auto size-4 text-ink-3 transition-transform group-data-[state=open]/fold:rotate-180" aria-hidden />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="border-t border-border p-3">{children}</CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -168,46 +203,58 @@ function WentWrong({ run, steps, entries }: { run: LiveRun; steps: Step[]; entri
     if (run.state !== "failed" || !replays(run.phase)) return;
     fetch(`/api/failed?run=${encodeURIComponent(run.id)}`).then(async (r) => { if (r.ok) setShowed(await r.json() as FailedPage); }).catch(() => {});
   }, [run.id, run.state, run.phase]);
+  const failed = run.state === "failed";
   return <>
-    <div class={`card wrong ${run.state === "failed" ? "bad" : ""}`} role="alert">
-      <div class="said">
-        <h2>{run.state === "failed" ? `It failed during ${during}` : `Its process stopped during ${during}`}{reason ? `: ${reason}` : "."}</h2>
-        {showed?.step ? <p>At step {showed.step.index + 1}{showed.step.comment ? `, "${showed.step.comment}"` : ""}{showed.step.line ? `, line ${showed.step.line} of ${showed.script}` : ""}.</p>
-          : at && <p>At step {at.index + 1}{at.comment ? `, "${at.comment}"` : ""}.</p>}
-        <p class={run.resume ? "" : "faint"}>{run.resume ? `It can go on from ${DOING[run.resume] ?? run.resume}: what is done is kept${run.resume === "record" ? "" : ", and it never records again"}.`
-          : run.lost ? `It can't go on: ${run.lost}. Run again starts a new run.` : "It can't go on: Run again starts a new run."}</p>
+    <Card role="alert" className={cn("gap-0 overflow-hidden py-0", failed ? "border-fail/40" : "border-now/40")}>
+      <div className="grid gap-4 p-5 md:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="flex min-w-0 gap-3">
+          <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", failed ? "bg-fail-soft text-fail" : "bg-now-soft text-now")}>
+            {failed ? <AlertTriangle className="size-4" /> : <Pause className="size-4" />}
+          </span>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <h2 className="text-base font-semibold [overflow-wrap:anywhere]">{failed ? `It failed during ${during}` : `Its process stopped during ${during}`}{reason ? `: ${reason}` : "."}</h2>
+            {showed?.step ? <p className="text-sm">At step {showed.step.index + 1}{showed.step.comment ? `, "${showed.step.comment}"` : ""}{showed.step.line ? `, line ${showed.step.line} of ${showed.script}` : ""}.</p>
+              : at && <p className="text-sm">At step {at.index + 1}{at.comment ? `, "${at.comment}"` : ""}.</p>}
+            <p className={cn("text-sm", !run.resume && "text-muted-foreground")}>{run.resume ? `It can go on from ${DOING[run.resume] ?? run.resume}: what is done is kept${run.resume === "record" ? "" : ", and it never records again"}.`
+              : run.lost ? `It can't go on: ${run.lost}. Run again starts a new run.` : "It can't go on: Run again starts a new run."}</p>
+          </div>
+        </div>
+        {!showed && at && picture && <img className="w-full max-w-sm rounded-lg border border-border bg-[#0d0e11]" src={`/api/step-picture?run=${encodeURIComponent(run.id)}&step=${at.index}`}
+          alt={`The app at step ${at.index + 1}`} onError={() => setPicture(false)} />}
       </div>
-      {!showed && at && picture && <img class="shot" src={`/api/step-picture?run=${encodeURIComponent(run.id)}&step=${at.index}`} alt={`The app at step ${at.index + 1}`}
-        onError={() => setPicture(false)} />}
-    </div>
-    {showed && <Showed run={run} page={showed} />}
-    {showed && <FixToTry run={run} />}
-    {run.why && run.why.includes("\n") && <pre class="err">{run.why}</pre>}
+      {run.why && run.why.includes("\n") && <pre className="max-h-64 overflow-auto border-t border-border bg-fail-soft/40 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-fail [overflow-wrap:anywhere]">{run.why}</pre>}
+    </Card>
+    {showed && <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px]"><Showed run={run} page={showed} /><FixToTry run={run} /></div>}
     <Phases run={run} />
-    <div class="card panel"><section><h3 class="label">Steps</h3><Steps steps={steps} run={run} /></section></div>
-    <details class="fold"><summary>Log</summary><Log id={run.id} going={false} /></details>
-    <details class="fold"><summary>Journal <span class="faint small">{entries.length} entries</span></summary>
-      <pre class="log">{entries.map((entry) => JSON.stringify(entry)).join("\n")}</pre></details>
+    <Card className="gap-0 py-0">
+      <h3 className="border-b border-border px-4 py-3 text-sm font-medium">Steps <Count n={steps.length} /></h3>
+      <div className="p-2"><Steps steps={steps} run={run} /></div>
+    </Card>
+    <Fold title="Log"><Log id={run.id} going={false} /></Fold>
+    <Fold title="Journal" meta={`${entries.length} entries`}><Pre>{entries.map((entry) => JSON.stringify(entry)).join("\n")}</Pre></Fold>
   </>;
 }
 
 /** What the app showed as the step failed (GH-170): the page, with a box on each element of the role looked for. */
 function Showed({ run, page }: { run: LiveRun; page: FailedPage }) {
   const [w, h] = page.viewport;
-  return <div class="card panel showed"><section>
-    <h3 class="label">What the app showed</h3>
-    <div class="page">
-      <img src={`/api/failed-picture?run=${encodeURIComponent(run.id)}`} alt="The app as the step failed" />
-      {page.elements.length > 0 && <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
-        {page.elements.map(({ box }) => <rect x={box.x} y={box.y} width={box.width} height={box.height} />)}</svg>}
-    </div>
-    <dl>
-      {page.target && <><dt>It looked for</dt><dd class="mono">{page.target}</dd></>}
-      {page.target && <><dt>On the page</dt><dd>{page.elements.length
-        ? page.elements.map(({ name }) => <span class="mono name">{name || "(no name)"}</span>)
-        : <span class="faint">nothing of that role</span>}</dd></>}
-    </dl>
-  </section></div>;
+  return (
+    <Card className="gap-3 p-4">
+      <h3 className="eyebrow">What the app showed</h3>
+      <div className="relative overflow-hidden rounded-lg border border-border bg-[#0d0e11]">
+        <img className="block w-full" src={`/api/failed-picture?run=${encodeURIComponent(run.id)}`} alt="The app as the step failed" />
+        {page.elements.length > 0 && <svg className="absolute inset-0 size-full" viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+          {page.elements.map(({ box }, i) => <rect key={i} x={box.x} y={box.y} width={box.width} height={box.height} fill="rgb(255 212 0 / .12)" stroke="#ffd400" strokeWidth="2" strokeDasharray="6 4" />)}</svg>}
+      </div>
+      {page.target && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+        <dt className="text-muted-foreground">It looked for</dt><dd className="font-mono text-xs">{page.target}</dd>
+        <dt className="text-muted-foreground">On the page</dt>
+        <dd className="flex flex-wrap gap-1.5">{page.elements.length
+          ? page.elements.map(({ name }, i) => <Badge key={i} variant="muted" className="font-mono">{name || "(no name)"}</Badge>)
+          : <span className="text-muted-foreground">nothing of that role</span>}</dd>
+      </dl>}
+    </Card>
+  );
 }
 
 /** A fix to try (GH-171): proposed, never applied. */
@@ -230,22 +277,27 @@ function FixToTry({ run }: { run: LiveRun }) {
     try { await send("/api/runs/app-bug", { run: run.id }); setSaid("Noted: a bug in the app. The reel stays as it is."); }
     catch (error) { setSaid((error as Error).message); }
   };
-  return <div class="card panel fix"><section>
-    <h3 class="label">A fix to try</h3>
-    {fix ? <>
-      <p class="small">"{fix.was}" is gone; {fix.by === "place" ? "where the reel clicked it, the page now has" : "the nearest name on the page is"} "{fix.now}".
-        Line {fix.line} of {fix.script}:</p>
-      <pre class="diff"><span class="del">- {fix.before.trim()}</span>{fix.after && <span class="ins">+ {fix.after.trim()}</span>}</pre>
-      {fix.comment && <p class="small">The step's comment names "{fix.was}" too.</p>}
-      <p class="faint small">flow-reel never edits a script: you or your agent do.</p>
-    </> : <p class="faint small">No fix to propose: nothing on the page is where the reel acted, or close to that name.</p>}
-    <div class="row">
-      {fix && <button class="btn primary sm" onClick={copy}>Copy the fix for your agent</button>}
-      <a class="btn sm" href={`/reels/${slug}/${run.script}`}>Open the script</a>
-      {run.kind === "check" && !run.appBug && <button class="btn sm" onClick={appBug}>It's a bug in the app</button>}
-    </div>
-    {said && <p class="small" role="status">{said}</p>}
-  </section></div>;
+  return (
+    <Card className="gap-3 p-4">
+      <h3 className="eyebrow">A fix to try</h3>
+      {fix ? <>
+        <p className="text-sm">"{fix.was}" is gone; {fix.by === "place" ? "where the reel clicked it, the page now has" : "the nearest name on the page is"} "{fix.now}".
+          Line {fix.line} of <span className="font-mono text-xs">{fix.script}</span>:</p>
+        <pre className="overflow-x-auto rounded-lg border border-border bg-muted/50 font-mono text-xs leading-6">
+          <span className="block bg-fail-soft px-3 text-fail">- {fix.before.trim()}</span>
+          {fix.after && <span className="block bg-run-soft px-3 text-run-ink">+ {fix.after.trim()}</span>}
+        </pre>
+        {fix.comment && <p className="text-sm">The step's comment names "{fix.was}" too.</p>}
+        <p className="text-xs text-muted-foreground">flow-reel never edits a script: you or your agent do.</p>
+      </> : <p className="text-sm text-muted-foreground">No fix to propose: nothing on the page is where the reel acted, or close to that name.</p>}
+      <div className="flex flex-wrap gap-2">
+        {fix && <Button size="sm" variant="brand" onClick={copy}><Copy />Copy the fix for your agent</Button>}
+        <Button size="sm" variant="outline" asChild><a href={`/reels/${slug}/${run.script}`}><FileCode2 />Open the script</a></Button>
+        {run.kind === "check" && !run.appBug && <Button size="sm" variant="ghost" onClick={appBug}>It's a bug in the app</Button>}
+      </div>
+      {said && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]" role="status">{said}</p>}
+    </Card>
+  );
 }
 
 const isEnded = (run: LiveRun) => run.state === "done" || run.state === "failed" || run.state === "stopped" || run.state === "cancelled";
@@ -276,24 +328,50 @@ export function Actions({ run, command, toast, holds = false }: { run: LiveRun; 
   });
   const resume = () => act(async () => { await send<StartedRun>("/api/runs/resume", { run: run.id }); toast(`${run.id} goes on.`); });
   if (!isEnded(run)) {
-    if (run.cancelling) return <span class="faint small">Cancelling…</span>;
-    return asking
-      ? <span class="confirm"><span class="small">Cancel {run.id}? A cancelled run can't go on.</span>
-        <button class="btn danger" onClick={() => { command("cancel"); setAsking(false); }}>Cancel run</button>
-        <button class="btn" onClick={() => setAsking(false)}>Keep it going</button></span>
-      : <span class="confirm">
-        {run.holding ? <><span class="faint small">Holds at its next gate</span>
-          {run.yours && <button class="btn" onClick={() => command("release")}>Don't hold</button>}</>
-          : holds && !run.held && <button class="btn" title="Stop the run before its next phase" onClick={() => command("hold")}>Hold</button>}
-        <button class="btn danger" onClick={() => setAsking(true)}>Cancel run</button></span>;
+    if (run.cancelling) return <span className="text-sm text-muted-foreground">Cancelling…</span>;
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {run.holding ? <>
+          <span className="text-xs text-muted-foreground">Holds at its next gate</span>
+          {run.yours && <Button size="sm" variant="outline" onClick={() => command("release")}>Don't hold</Button>}
+        </> : holds && !run.held && <Button size="sm" variant="outline" title="Stop the run before its next phase" onClick={() => command("hold")}><Pause />Hold</Button>}
+        <Button size="sm" variant="destructive" onClick={() => setAsking(true)}><X />Cancel run</Button>
+        <AlertDialog open={asking} onOpenChange={setAsking}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Cancel {run.id}?</AlertDialogTitle>
+              <AlertDialogDescription>A cancelled run can't go on. Run again starts a new run of the script.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep it going</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={() => command("cancel")}>Cancel run</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    );
   }
   return (
-    <span class="confirm">
-      {run.state === "done" && run.kind !== "check" && <a class="btn primary" href={`/reels/${run.id.replace(/\/\d+$/, "")}/${run.script}`}>{run.kind && run.kind in MADE ? "Share it" : "Open the reel"}</a>}
-      {run.resume && <button class="btn primary" disabled={busy} onClick={resume}>{busy ? "Starting…" : `Resume from ${DOING[run.resume] ?? run.resume}`}</button>}
+    <div className="flex flex-wrap items-center gap-2">
+      {run.state === "done" && run.kind !== "check" && <Button size="sm" variant="brand" asChild>
+        <a href={`/reels/${run.id.replace(/\/\d+$/, "")}/${run.script}`}>{run.kind && run.kind in MADE ? "Share it" : "Open the reel"}</a></Button>}
+      {run.resume && <Button size="sm" variant="brand" disabled={busy} onClick={resume}><Play />{busy ? "Starting…" : `Resume from ${DOING[run.resume] ?? run.resume}`}</Button>}
       {(run.state === "failed" || run.state === "cancelled" || run.lost) &&
-        <button class={`btn ${run.resume ? "" : "primary"}`} disabled={busy} onClick={again}>Run again</button>}
-    </span>
+        <Button size="sm" variant={run.resume ? "outline" : "brand"} disabled={busy} onClick={again}><RotateCcw />Run again</Button>}
+    </div>
+  );
+}
+
+const clock = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
+
+/** A bar that says the run waits for a person. */
+function Waits({ label, children, action, live }: { label: string; children: ReactNode; action: ReactNode; live?: "assertive" }) {
+  return (
+    <div role="status" aria-live={live} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl border border-now/40 bg-now-soft px-4 py-3">
+      <Badge className="bg-you font-semibold text-on-you">{label}</Badge>
+      <div className="min-w-0 flex-1 text-sm">{children}</div>
+      <div className="flex flex-wrap items-center gap-2">{action}</div>
+    </div>
   );
 }
 
@@ -303,17 +381,15 @@ function HeldBar({ run, held, command }: { run: LiveRun; held: NonNullable<LiveR
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const left = Math.max(0, Date.parse(held.until!) - now);
-  const clock = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
   const gate = held.gate.before === "phase" ? `before ${DOING[held.gate.phase] ?? held.gate.phase}` : `before step ${held.gate.step + 1}`;
   return (
-    <div class="held-bar" role="status">
-      <span class="st held">Held</span>
-      <span class="what">{gate}, by {run.yours ? "you" : held.by}, since {clock(held.since)}.
-        <span class="faint"> It stops at {clock(held.until!)} if nobody lets it go on ({Math.ceil(left / 60_000)} min).</span></span>
-      <span class="sp" />
-      <button class="btn" title="Go on to the next gate, and hold there" onClick={() => command("step")}>Step</button>
-      <button class="btn primary" onClick={() => command("release")}>Release</button>
-    </div>
+    <Waits label="Held" action={<>
+      <Button size="sm" variant="outline" title="Go on to the next gate, and hold there" onClick={() => command("step")}><SkipForward />Step</Button>
+      <Button size="sm" variant="brand" onClick={() => command("release")}><Play />Release</Button>
+    </>}>
+      <span className="font-medium">{gate[0]!.toUpperCase()}{gate.slice(1)}, by {run.yours ? "you" : held.by}, since {clock(held.since)}.</span>
+      <span className="text-muted-foreground"> It stops at {clock(held.until!)} if nobody lets it go on ({Math.ceil(left / 60_000)} min).</span>
+    </Waits>
   );
 }
 
@@ -324,19 +400,18 @@ function Asked({ held, interrupt, answer }: { held: NonNullable<LiveRun["held"]>
   const [now, setNow] = useState(Date.now());
   const [value, setValue] = useState("");
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
-  const clock = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
   const left = held.until && Math.max(0, Date.parse(held.until) - now);
   return (
-    <form class="held-bar asked" aria-live="assertive" onSubmit={(event) => { event.preventDefault(); answer(interrupt.input ? value : undefined); setValue(""); }}>
-      <span class="st held">Needs you</span>
-      <span class="what"><b>{interrupt.message}</b>
-        <span class="faint"> Step {held.gate.before === "step" ? held.gate.step + 1 : ""}, since {clock(held.since)}.
-          {held.until ? ` It waits until ${clock(held.until)} (${Math.ceil((left as number) / 60_000)} min).` : " It waits until someone answers."}</span></span>
-      {interrupt.input === "secret" && <input class="answer" type="password" aria-label={interrupt.message} autocomplete="off" value={value}
-        onInput={(event) => setValue(event.currentTarget.value)} />}
-      {interrupt.input === "text" && <input class="answer" type="text" aria-label={interrupt.message} autocomplete="off" spellcheck={false}
-        value={value} onInput={(event) => setValue(event.currentTarget.value)} />}
-      <button class="btn primary" type="submit" disabled={!!interrupt.input && !value}>Continue</button>
+    <form onSubmit={(event) => { event.preventDefault(); answer(interrupt.input ? value : undefined); setValue(""); }}>
+      <Waits label="Needs you" live="assertive" action={<>
+        {interrupt.input && <TextInput className="h-8 w-56 bg-background" type={interrupt.input === "secret" ? "password" : "text"} aria-label={interrupt.message}
+          autoComplete="off" spellCheck={false} value={value} onChange={(event) => setValue(event.target.value)} />}
+        <Button size="sm" variant="brand" type="submit" disabled={!!interrupt.input && !value}><Check />Continue</Button>
+      </>}>
+        <b className="font-semibold">{interrupt.message}</b>
+        <span className="text-muted-foreground"> Step {held.gate.before === "step" ? held.gate.step + 1 : ""}, since {clock(held.since)}.
+          {held.until ? ` It waits until ${clock(held.until)} (${Math.ceil((left as number) / 60_000)} min).` : " It waits until someone answers."}</span>
+      </Waits>
     </form>
   );
 }
@@ -349,14 +424,14 @@ function Meta({ run }: { run: LiveRun }) {
     return () => clearInterval(every);
   }, [isEnded(run)]);
   const end = run.endedAt ? Date.parse(run.endedAt) : now;
-  return (
-    <div class="meta">
-      <span>{isEnded(run) ? "Took" : "Elapsed"} <b class="mono">{took((end - Date.parse(run.startedAt)) / 1000)}</b></span>
-      <span>Started <b class="mono">{when(run.startedAt)}</b></span>
-      <span>Voice <b>{run.voice ?? "none"}</b></span>
-      <span>flow-reel <b class="mono">{run.flowReel}</b></span>
-    </div>
-  );
+  const fact = (name: string, value: ReactNode, mono = true) =>
+    <span className="flex items-baseline gap-1.5 text-xs text-muted-foreground">{name}<b className={cn("font-medium text-foreground", mono && "font-mono tabular")}>{value}</b></span>;
+  return <>
+    {fact(isEnded(run) ? "Took" : "Elapsed", took((end - Date.parse(run.startedAt)) / 1000))}
+    {fact("Started", when(run.startedAt))}
+    {fact("Voice", run.voice ?? "none", false)}
+    {fact("flow-reel", run.flowReel)}
+  </>;
 }
 
 interface Target { target: string; box: [number, number, number, number] }
@@ -388,7 +463,7 @@ function LivePicture({ pictures, alt }: { pictures: Pictures; alt: string }) {
 }
 
 /** Where an event is on the picture, as shares of its width and height; the picture is letterboxed in its frame. */
-function shareOf(event: MouseEvent, img: HTMLImageElement | null): { x: number; y: number } | undefined {
+function shareOf(event: { clientX: number; clientY: number }, img: HTMLImageElement | null): { x: number; y: number } | undefined {
   if (!img?.naturalWidth) return undefined;
   const box = img.getBoundingClientRect();
   const scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
@@ -400,12 +475,12 @@ function shareOf(event: MouseEvent, img: HTMLImageElement | null): { x: number; 
 const MOVES_MS = 33;
 const NOTCH = 50;
 
-/** The live picture's handlers that send the person's pointer, wheel, keys and paste (GH-223 decision 002). */
+/** The live picture's handlers that send the person's pointer, keys and paste (GH-223 decision 002). The wheel is
+ * `wheelOf`: React listens to it passively, so it couldn't keep the studio's page from scrolling. */
 function remote(use: (input: Input) => void) {
   let moved = 0;
-  let wheel = { x: 0, y: 0 };
-  const img = (event: Event) => (event.currentTarget as HTMLElement).querySelector("img");
-  const button = (event: MouseEvent) => (event.button === 1 ? 2 : event.button === 2 ? 3 : 1) as 1 | 2 | 3;
+  const img = (event: { currentTarget: EventTarget }) => (event.currentTarget as HTMLElement).querySelector("img");
+  const button = (event: PointerEvent) => (event.button === 1 ? 2 : event.button === 2 ? 3 : 1) as 1 | 2 | 3;
   return {
     tabIndex: 0,
     onPointerMove(event: PointerEvent) {
@@ -424,13 +499,7 @@ function remote(use: (input: Input) => void) {
       const at = shareOf(event, img(event));
       if (at) use({ type: "up", ...at, button: button(event) });
     },
-    onContextMenu: (event: Event) => event.preventDefault(),
-    onWheel(event: WheelEvent) {
-      event.preventDefault();
-      wheel = { x: wheel.x + event.deltaX, y: wheel.y + event.deltaY };
-      for (; Math.abs(wheel.y) >= NOTCH; wheel.y -= Math.sign(wheel.y) * NOTCH) use({ type: "wheel", direction: wheel.y > 0 ? "down" : "up" });
-      for (; Math.abs(wheel.x) >= NOTCH; wheel.x -= Math.sign(wheel.x) * NOTCH) use({ type: "wheel", direction: wheel.x > 0 ? "right" : "left" });
-    },
+    onContextMenu: (event: { preventDefault(): void }) => event.preventDefault(),
     onKeyDown(event: KeyboardEvent) {
       // Ctrl+V or Cmd+V comes as the paste, with its text.
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v") return;
@@ -446,19 +515,54 @@ function remote(use: (input: Input) => void) {
   };
 }
 
+/** The wheel on the live picture, in notches, kept from scrolling the studio. */
+function wheelOf(use: (input: Input) => void) {
+  let wheel = { x: 0, y: 0 };
+  return (event: WheelEvent) => {
+    event.preventDefault();
+    wheel = { x: wheel.x + event.deltaX, y: wheel.y + event.deltaY };
+    for (; Math.abs(wheel.y) >= NOTCH; wheel.y -= Math.sign(wheel.y) * NOTCH) use({ type: "wheel", direction: wheel.y > 0 ? "down" : "up" });
+    for (; Math.abs(wheel.x) >= NOTCH; wheel.x -= Math.sign(wheel.x) * NOTCH) use({ type: "wheel", direction: wheel.x > 0 ? "right" : "left" });
+  };
+}
+
+const keep = (event: { stopPropagation(): void }) => event.stopPropagation();
+
 export function Stage({ run, steps, pictures, target, use }: { run: LiveRun; steps: number; pictures?: Pictures; target?: Target; use?: (input: Input) => void }) {
   const [targets, setTargets] = useState(remembered);
+  const frame = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const changed = () => setFull(document.fullscreenElement !== null && document.fullscreenElement === frame.current);
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
   const recording = run.phase === "record" && !run.waiting && (run.state === "running" || run.held?.gate.before === "step");
-  if (recording && pictures) {
+  const live = recording && !!pictures;
+  useEffect(() => {
+    const box = frame.current;
+    if (!live || !use || !box) return;
+    const wheel = wheelOf(use);
+    box.addEventListener("wheel", wheel, { passive: false });
+    return () => box.removeEventListener("wheel", wheel);
+  }, [live, use]);
+  if (live) {
     const flip = () => { setTargets(!targets); try { localStorage.setItem(TARGETS_KEY, targets ? "off" : "on"); } catch { /* not kept */ } };
     const [x, y, w, h] = target?.box ?? [0, 0, 0, 0];
     return (
-      <div class={`frame live${use ? " yours" : ""}`} {...(use ? { ...remote(use), "aria-label": "The app: click and type to use it" } : {})}>
-        <LivePicture pictures={pictures} alt={`The app as ${run.id} records it, step ${Math.max(1, steps)}`} />
-        {!run.held && targets && target && <div class="target" style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }}><span>{target.target}</span></div>}
-        <div class="frame-bar">
-          <span class="chip"><i class="pulse" />{run.held?.gate.before === "step" ? `Held · before step ${run.held.gate.step + 1}${use ? " · yours to use" : ""}` : `Live · step ${Math.max(1, steps)}`}</span>
-          <button class={`chip ${targets ? "on" : ""}`} aria-pressed={targets ? "true" : "false"} onClick={flip}>Targets</button>
+      <div ref={frame} className={cn("frame outline-none", use && "yours")} {...(use ? { ...remote(use), "aria-label": "The app: click and type to use it" } : {})}>
+        <LivePicture pictures={pictures!} alt={`The app as ${run.id} records it, step ${Math.max(1, steps)}`} />
+        {!run.held && targets && target && <div className="frame-target" style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }}><span>{target.target}</span></div>}
+        {/* The bar's buttons are the studio's: what is done on them doesn't reach the app. */}
+        <div className="absolute inset-x-3 top-3 z-5 flex items-center gap-2" onPointerDown={keep} onPointerUp={keep} onKeyDown={keep}>
+          <span className="frame-chip">
+            <span className={cn("size-1.5 rounded-full", run.held ? "bg-[#ffd400]" : "bg-[#ff4d4d] animate-pulse-soft")} />
+            {run.held?.gate.before === "step" ? `Held · before step ${run.held.gate.step + 1}${use ? " · yours to use" : ""}` : `Live · step ${Math.max(1, steps)}`}
+          </span>
+          <span className="flex-1" />
+          <button className="frame-chip" aria-pressed={targets} onClick={flip}><Crosshair className="size-3" />Targets</button>
+          <button className="frame-chip" onClick={() => full ? document.exitFullscreen() : frame.current?.requestFullscreen()}>
+            {full ? <Minimize className="size-3" /> : <Maximize className="size-3" />}{full ? "Exit full screen" : "Full screen"}</button>
         </div>
       </div>
     );
@@ -495,9 +599,15 @@ export function Stage({ run, steps, pictures, target, use }: { run: LiveRun; ste
   } else {
     title = "Cancelled"; text = "Run again starts a new run of the script.";
   }
+  const going = (run.state === "running" || run.state === "queued") && !run.held;
   return (
-    <div class={`frame quiet ${run.state === "failed" ? "bad" : ""}`}>
-      <div class="veil"><div><h3>{title}</h3><p>{text}</p></div></div>
+    <div className={cn("frame grid place-items-center", run.state === "failed" && "shadow-[0_0_0_1px_var(--fail)]")}>
+      <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(255_255_255/.05),transparent_70%)]" />
+      <div className="relative flex max-w-[min(560px,85%)] flex-col items-center gap-2.5 text-center text-[#f5f5f0]">
+        {going && <span className="mb-1 flex gap-1" aria-hidden>{[0, 1, 2].map((i) => <i key={i} className="size-1.5 animate-pulse-soft rounded-full bg-[#ffd400]" style={{ animationDelay: `${i * 200}ms` }} />)}</span>}
+        <h3 className={cn("text-[clamp(16px,2.6cqw,24px)] font-semibold tracking-tight", run.state === "failed" && "text-[#ff6b5c]")}>{title}</h3>
+        <p className="line-clamp-4 text-[clamp(12px,1.6cqw,14px)] leading-relaxed text-[#a3a39e] [overflow-wrap:anywhere]">{text}</p>
+      </div>
     </div>
   );
 }
@@ -506,22 +616,25 @@ export function Phases({ run }: { run: LiveRun }) {
   const phases = phasesOf(run);
   const at = phases.findIndex(([phase]) => phase === (run.waiting?.phase ?? run.phase));
   return (
-    <div class="trans" aria-label="Phases">
-      <div class="tline">
-        {phases.map(([phase], i) => {
-          const done = run.state === "done" || run.finished.includes(phase);
-          const here = i === at && !done;
-          const going = here && (run.state === "running" || run.state === "held") && !run.waiting;
-          return <div key={phase} class={`${going ? "now" : ""} ${here && run.state === "failed" ? "bad" : ""}`}><i style={{ width: done ? "100%" : going ? "100%" : "0" }} class={going ? "pulse" : undefined} /></div>;
-        })}
-      </div>
-      <div class="tlab">
-        {phases.map(([phase, name], i) => (
-          <span key={phase} class={i === at && (run.state === "running" || run.state === "held") ? "now" : undefined}>
-            {name}{i === at && run.state === "failed" ? " · failed" : i === at && run.state === "stopped" ? " · stopped" : ""}
-          </span>))}
-      </div>
-    </div>
+    <ol aria-label="Phases" className="grid gap-2" style={{ gridTemplateColumns: `repeat(${phases.length}, minmax(0, 1fr))` }}>
+      {phases.map(([phase, name], i) => {
+        const done = run.state === "done" || run.finished.includes(phase);
+        const here = i === at && !done;
+        const going = here && (run.state === "running" || run.state === "held") && !run.waiting;
+        const bad = here && run.state === "failed";
+        return (
+          <li key={phase} aria-current={going ? "step" : undefined} className="flex min-w-0 flex-col gap-1.5">
+            <span className={cn("h-1 overflow-hidden rounded-full", done ? "bg-run" : bad ? "bg-fail" : here && run.state === "stopped" ? "bg-now" : "bg-rule")}>
+              {going && <span className="block h-full w-full animate-pulse-soft bg-you" />}
+            </span>
+            <span className={cn("flex items-center gap-1 truncate text-xs", done ? "text-foreground" : going ? "font-medium text-now" : bad ? "text-fail" : "text-muted-foreground")}>
+              {done && <Check className="size-3 shrink-0 text-run-ink" aria-hidden />}
+              {name}{i === at && run.state === "failed" ? " · failed" : i === at && run.state === "stopped" ? " · stopped" : ""}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -551,18 +664,27 @@ export function stepsOf(entries: RunEntry[], run: LiveRun): Step[] {
 }
 
 function Steps({ steps, run }: { steps: Step[]; run: LiveRun }) {
+  const now = useRef<HTMLLIElement>(null);
+  // The current step stays in view inside its own list, without scrolling the page.
+  useEffect(() => {
+    const line = now.current, box = line?.closest<HTMLElement>("[data-steps]");
+    if (line && box && (line.offsetTop < box.scrollTop || line.offsetTop + line.offsetHeight > box.scrollTop + box.clientHeight)) box.scrollTop = line.offsetTop - box.clientHeight + line.offsetHeight + 8;
+  }, [steps.length]);
   if (!steps.length) {
-    return <p class="faint small">{run.finished.includes("record") ? "The recording kept no steps." : "The steps show as the script is recorded."}</p>;
+    return <p className="px-2 py-6 text-center text-sm text-muted-foreground">{run.finished.includes("record") ? "The recording kept no steps." : "The steps show as the script is recorded."}</p>;
   }
   return (
-    <div class="steps">
+    <ol className="flex flex-col">
       {steps.map((step) => (
-        <div key={step.index} class={`stp ${step.state === "now" ? "cur" : step.state === "bad" ? "bad" : ""}`}>
-          <span class="n">{step.index + 1}</span>
-          <span>{step.comment ?? <span class="faint">no comment</span>}</span>
-          <span class="d">{step.state === "now" ? "now" : step.seconds !== undefined ? `${step.seconds.toFixed(1)} s` : ""}</span>
-        </div>))}
-    </div>
+        <li key={step.index} ref={step.state === "now" ? now : undefined}
+          className={cn("grid grid-cols-[28px_minmax(0,1fr)_auto] items-baseline gap-2 rounded-md px-2 py-1.5 text-sm",
+            step.state === "now" && "bg-now-soft", step.state === "bad" && "bg-fail-soft")}>
+          <span className={cn("font-mono text-xs tabular", step.state === "now" ? "font-semibold text-now" : step.state === "bad" ? "text-fail" : "text-ink-3")}>{step.index + 1}</span>
+          <span className={cn("[overflow-wrap:anywhere]", !step.comment && "text-muted-foreground italic")}>{step.comment ?? "no comment"}</span>
+          <span className={cn("font-mono text-2xs tabular", step.state === "now" ? "text-now" : "text-muted-foreground")}>
+            {step.state === "now" ? "now" : step.seconds !== undefined ? `${step.seconds.toFixed(1)} s` : ""}</span>
+        </li>))}
+    </ol>
   );
 }
 
@@ -588,6 +710,6 @@ function Log({ id, going }: { id: string; going: boolean }) {
     if (pre && pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40) pre.scrollTop = pre.scrollHeight;
   }, [log?.text]);
   if (!log) return null;
-  if (!log.text) return <p class="faint small">Nothing printed{going ? " so far" : ""}: the script, the browser and the renderer write here.</p>;
-  return <pre class="log" ref={box}>{log.cut ? `… ${Math.round(log.cut / 1024)} KB before this are in the run's log.txt\n` : ""}{log.text}</pre>;
+  if (!log.text) return <p className="px-2 py-6 text-center text-sm text-muted-foreground">Nothing printed{going ? " so far" : ""}: the script, the browser and the renderer write here.</p>;
+  return <Pre box={box}>{log.cut ? `… ${Math.round(log.cut / 1024)} KB before this are in the run's log.txt\n` : ""}{log.text}</Pre>;
 }

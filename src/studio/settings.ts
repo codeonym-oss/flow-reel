@@ -6,7 +6,7 @@ import { type KeyOptions, type Scope, knownServer, listKeys, removeKey, saveKey,
 import { type ClientOptions, voiceClient } from "../host/voice-client.ts";
 import { voiceServerStatus } from "../host/voice-server.ts";
 import { KNOWN, resolveSettings, voiceName } from "../settings.ts";
-import { changeConfig, configRows, valueOf } from "../workspace/configure.ts";
+import { changeConfig, configRows, settable, themes, valueOf } from "../workspace/configure.ts";
 import { layered, readGlobal } from "../workspace/global.ts";
 import type { ChangeSetting, ChangedSetting, KeyView, RemoveKey, SaveKey, SettingsView, TriedVoice } from "./api.ts";
 import { workspaceOf } from "./scripts.ts";
@@ -34,7 +34,11 @@ export function settingsView(data: string, id?: string): SettingsView {
     ...(workspace ? { workspace } : {}),
     rows: configRows(data, found, found ? undefined : "global"),
     keys: listKeys(data).filter((key) => key.scope === "global" || key.workspace === id) as KeyView[],
-    voices: Object.entries(KNOWN.voices).map(([name, { cloud }]) => ({ name, cloud: !!cloud, ...(cloud?.key ? { key: cloud.key } : {}) })),
+    voices: Object.entries(KNOWN.voices).map(([name, { cloud, speaker, language, speakers, languages }]) => ({ name, cloud: !!cloud,
+      ...(cloud?.key ? { key: cloud.key } : {}), speaker, language, ...(speakers ? { speakers } : {}), ...(languages ? { languages } : {}),
+      ...(cloud?.model ? { model: cloud.model } : {}), ...(cloud?.baseUrl ? { baseUrl: cloud.baseUrl } : {}) })),
+    settable: settable(),
+    themes: themes(),
   };
 }
 
