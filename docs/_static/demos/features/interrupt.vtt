@@ -1,0 +1,42 @@
+WEBVTT
+
+1
+00:00:00.630 --> 00:00:11.000
+Some steps only a person can do: a second factor, a one-time code, an approval. Interrupt asks for them.
+
+2
+00:00:11.068 --> 00:00:16.500
+Interrupt holds the run with a message in the studio. It goes on when the until element appears.
+
+3
+00:00:16.569 --> 00:00:23.267
+Ask for a value with input. A secret is typed unseen, goes to the script, and is never written down.
+
+4
+00:00:23.339 --> 00:00:30.033
+With a timeout and auto resolve, it goes on by itself with its default, which suits runs nobody watches.
+
+5
+00:00:30.113 --> 00:00:38.233
+Recording stops while it waits, so the reel never shows the wait, or what the person did.
+
+6
+00:00:38.315 --> 00:00:41.067
+Connecting GitHub needs someone to approve it.
+
+7
+00:00:41.141 --> 00:00:44.533
+A person approved it in the studio. The wait is cut.
+
+8
+00:00:44.605 --> 00:00:48.667
+A password typed by that person is masked, like any other.
+
+9
+00:00:48.737 --> 00:00:51.200
+Then the script carries on by itself.
+
+10
+00:00:51.273 --> 00:00:58.933
+Started with unattended, as in CI, an auto resolve interrupt goes on at once, and any other fails its step.
+

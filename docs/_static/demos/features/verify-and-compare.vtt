@@ -1,0 +1,26 @@
+WEBVTT
+
+1
+00:00:00.633 --> 00:00:08.433
+A reel is more than a video. It's a folder, with everything the video was made from.
+
+2
+00:00:08.504 --> 00:00:15.533
+The video, captions, a transcript with every step's timing, each voice clip, and a manifest with their hashes.
+
+3
+00:00:15.605 --> 00:00:21.033
+Verify checks every file against the manifest, so you know nothing was changed by hand.
+
+4
+00:00:21.108 --> 00:00:30.800
+Compare lists what differs between two reels: the voice, each step's audio, and when each step starts.
+
+5
+00:00:30.879 --> 00:00:35.567
+Run them in continuous integration, and a reel that drifts fails the build.
+
+6
+00:00:35.635 --> 00:00:39.133
+A failed compose never replaces the reel you had.
+

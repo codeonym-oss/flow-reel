@@ -1,0 +1,22 @@
+WEBVTT
+
+1
+00:00:00.601 --> 00:00:09.667
+Your reels should look like your product. The brand sets that once, for every reel in the workspace.
+
+2
+00:00:09.739 --> 00:00:17.733
+Add a brand to flow-reel.json: a theme, an accent colour, a logo, fonts, and default transitions.
+
+3
+00:00:17.807 --> 00:00:26.233
+Cards, overlays and the skip card all follow it. A card's own options still win.
+
+4
+00:00:26.309 --> 00:00:31.967
+This workspace's brand is Beacon blue, with Beacon's logo on the intro and the outro.
+
+5
+00:00:32.036 --> 00:00:35.867
+One brand per workspace, so every reel matches.
+
