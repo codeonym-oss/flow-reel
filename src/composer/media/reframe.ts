@@ -34,9 +34,13 @@ export function cropPath(focus: Focus | undefined, size: readonly [number, numbe
   let goal = at;
   const xs: number[] = [];
   for (let n = 0; n < frames; n++) {
-    const point = focus?.points[Math.min(focus.points.length - 1, Math.floor(n * 1000 / fps / focus.everyMs))];
+    const sample = focus && Math.min(focus.points.length - 1, Math.floor(n * 1000 / fps / focus.everyMs));
+    const point = focus?.points[sample!];
+    const held = focus?.held[sample!];
     const wanted = point ? point[0] * scale : middle;
-    if (!point || Math.abs(wanted - goal) > crop * CALM) goal = wanted;
+    // An element the camera holds on is kept whole when it fits, and from its start when it doesn't (GH-310).
+    if (point && held) goal = held[2] * scale <= crop ? (held[0] + held[2] / 2) * scale : held[0] * scale + crop / 2;
+    else if (!point || Math.abs(wanted - goal) > crop * CALM) goal = wanted;
     at += (goal - at) * k;
     xs.push(Math.round(Math.min(width - crop, Math.max(0, at - crop / 2))));
   }

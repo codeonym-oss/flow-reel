@@ -12,6 +12,8 @@ export interface Focus {
   everyMs: number;
   /** For each sample from 0 ms, the point the camera follows in video pixels (the pointer), or null over a card. */
   points: ([x: number, y: number] | null)[];
+  /** For each sample, the element a `zoom in` holds the camera on, in video pixels, cut to the picture, or null (GH-310). */
+  held: ([x: number, y: number, width: number, height: number] | null)[];
 }
 
 /** The focus track of a video drawn with these polish options. */
@@ -20,11 +22,17 @@ export function focusTrack(events: Parameters<typeof planPolish>[0], options: Po
   const [width, height] = options.viewport;
   const durationMs = options.frames * 1000 / options.fps;
   const points: Focus["points"] = [];
+  const held: Focus["held"] = [];
+  const inside = (n: number, most: number) => Math.round(Math.min(most, Math.max(0, n)));
   for (let t = 0; t < durationMs; t += FOCUS_EVERY_MS) {
-    const { hidden, cursor } = plan.frame(Math.floor(t * options.fps / 1000));
-    points.push(hidden ? null : [Math.round(Math.min(width, Math.max(0, cursor[0]))), Math.round(Math.min(height, Math.max(0, cursor[1])))]);
+    const frame = plan.frame(Math.floor(t * options.fps / 1000));
+    points.push(frame.hidden ? null : [inside(frame.cursor[0], width), inside(frame.cursor[1], height)]);
+    const box = "subject" in frame ? frame.subject : undefined;
+    if (!box) { held.push(null); continue; }
+    const [left, top] = [inside(box[0], width), inside(box[1], height)];
+    held.push([left, top, inside(box[0] + box[2], width) - left, inside(box[1] + box[3], height) - top]);
   }
-  return { version: 1, size: [width, height], everyMs: FOCUS_EVERY_MS, points };
+  return { version: 1, size: [width, height], everyMs: FOCUS_EVERY_MS, points, held };
 }
 
 /** Checks a focus track read from a reel. */
@@ -38,6 +46,10 @@ export function validateFocus(value: unknown): string[] {
   if (!Number.isInteger(v.everyMs) || (v.everyMs as number) <= 0) errors.push("everyMs must be a whole number > 0");
   if (!Array.isArray(v.points) || !v.points.every((p) => p === null || (Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)))) {
     errors.push("points must be a list of [x, y] or null");
+  }
+  if (!Array.isArray(v.held) || v.held.length !== (Array.isArray(v.points) ? v.points.length : -1)
+    || !v.held.every((b) => b === null || (Array.isArray(b) && b.length === 4 && b.every(Number.isFinite)))) {
+    errors.push("held must be a list of [x, y, width, height] or null, one for each point");
   }
   return errors;
 }
