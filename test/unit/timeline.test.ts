@@ -151,6 +151,16 @@ describe("speed-ups (GH-61 decisions 003, 007 and 008)", () => {
     ]);
   });
 
+  it("ends a press's keycaps where the next press's start, so two never overlap (GH-309)", async () => {
+    const { retimeEvents } = await import("../../src/composer/timeline.ts");
+    const plan = planTimeline([], { fps: 30, frames: 150, cutMs: 0 });
+    const keys = (t: number, key: string) => ({ t, type: "overlay" as const, overlay: "keys" as const, props: { keys: [key] }, ms: 1200,
+      theme: "ink" as const, durationMs: 1200 });
+    const callout = { t: 1300, type: "overlay" as const, overlay: "callout" as const, props: {}, ms: 1200, theme: "ink" as const, durationMs: 1200 };
+    const events = [keys(1000, "K"), callout, keys(1500, "Esc"), keys(3000, "Enter")];
+    expect(retimeEvents(events, plan).map((e) => e.type === "overlay" && e.durationMs)).toEqual([500, 1200, 1200, 1200]);
+  });
+
   it("plays holds and cards at its first frame before it, and changes nothing without one", () => {
     const plan = planTimeline([], { fps: 30, frames: 150, cutMs: 0, cards: [{ t: 1000, ms: 600 }], speedUps: [speedUp(1000, 2000, 4)] });
     expect(plan.stretches[0]).toMatchObject({ startMs: 1600, endMs: 2100 });

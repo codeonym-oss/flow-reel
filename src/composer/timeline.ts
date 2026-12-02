@@ -191,15 +191,17 @@ export function retimeEvents(events: readonly ComposerEvent[], timeline: Planned
   let skip = 0;
   let card = 0;
   const start = (id: string) => timeline.cards.find((c) => c.id === id)!.startMs;
-  return events.map((event): ComposerEvent => {
+  return events.map((event, i): ComposerEvent => {
     // A skip keeps its length: the real time cut, which its card shows.
     if (event.type === "skip") return { ...event, t: start(`skip${skip++}`) };
     if (event.type === "card") return { ...event, t: start(`card${card++}`) };
     if (event.type === "overlay") {
       // It shows until the script's next action, holds included, and stops where a card starts (GH-76 decision 007).
+      // A press's keycaps stop where the next press's start, in the same place (GH-309).
       const from = timeline.mapTime(event.t);
       const next = timeline.cards.find((c) => c.startMs >= from - 0.5);
-      const to = Math.min(timeline.mapTime(event.t + event.durationMs), next?.startMs ?? Infinity);
+      const press = event.overlay === "keys" ? events.slice(i + 1).find((e) => e.type === "overlay" && e.overlay === "keys") : undefined;
+      const to = Math.min(timeline.mapTime(event.t + event.durationMs), next?.startMs ?? Infinity, press ? timeline.mapTime(press.t) : Infinity);
       return { ...event, t: from, durationMs: Math.max(0, to - from) };
     }
     const t = timeline.mapTime(event.t);

@@ -21,7 +21,7 @@ await page.getByRole("button", { name: "Share" }).highlight();
 
 ## Keys
 
-`press` shows the keys it presses at the bottom of the screen, for 1.2 s from the press, over what comes after:
+`press` shows the keys it presses at the bottom of the screen, for 1.2 s from the press, over what comes after, or until the next press shows its own:
 
 ```ts
 comment("Ctrl K opens the command palette from anywhere.");
