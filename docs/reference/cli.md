@@ -219,7 +219,8 @@ itself is never changed.
   at once, and `runs`, `watch` and `cancel` work on it as on any run. A reel too long for 10 MB fails, saying so.
 - `--vertical`: `settings.vertical.mp4`, 1080 × 1920 (9:16), for phones and stories. `--square`:
   `settings.square.mp4`, 1080 × 1080, for feeds. The reel's video is cropped to the full height, following the
-  reel's focus track (`focus.json`) and easing so it doesn't jitter; a card is shown whole, across the middle, over a
+  reel's focus track (`focus.json`) and easing so it doesn't jitter. While a `zoomIn` holds the camera on an element,
+  the crop keeps it whole, or from its start when it is wider than the crop. A card is shown whole, across the middle, over a
   blurred copy of itself. The captions are burned in, low in the picture, since feeds play muted; the sound is kept.
   A reel composed before `focus.json` existed is cropped in the middle: compose it again to follow the focus. Made by
   a run in the composer image, like `--gif`.

@@ -29,7 +29,25 @@ it("follows the pointer through a zoom, in the zoomed picture's pixels", () => {
   }
 });
 
+it("says which element a zoom in holds the camera on, in the picture's pixels, until it lets go (GH-310)", () => {
+  const events: ComposerEvent[] = [
+    { t: 0, type: "zoom", zoom: "in", at: [543, 163], bounds: { x: 284, y: 105, width: 519, height: 116 }, scale: 4 / 3, ms: 600 },
+    { t: 2000, type: "zoom", zoom: "out", ms: 600 },
+  ];
+  const { held } = focusTrack(events, options);
+  expect(held).toHaveLength(40);
+  // Once the camera is there, the element is drawn 4/3 as large.
+  const [x, y, width, height] = held[10]!;
+  expect(width).toBeCloseTo(519 * 4 / 3, -1);
+  expect(height).toBeCloseTo(116 * 4 / 3, -1);
+  expect(x).toBeGreaterThanOrEqual(0);
+  expect(y).toBeGreaterThanOrEqual(0);
+  expect(held.slice(20)).toEqual(Array(20).fill(null));
+});
+
 it("refuses a track that isn't one", () => {
   expect(validateFocus(null)).toEqual(["focus must be an object"]);
-  expect(validateFocus({ version: 2, size: [0, 1], everyMs: 0, points: [[1]] })).toHaveLength(4);
+  expect(validateFocus({ version: 2, size: [0, 1], everyMs: 0, points: [[1]] })).toHaveLength(5);
+  expect(validateFocus({ version: 1, size: [10, 10], everyMs: 100, points: [[1, 2]], held: [] }))
+    .toEqual(["held must be a list of [x, y, width, height] or null, one for each point"]);
 });

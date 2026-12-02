@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Focus } from "../../src/composer/focus.ts";
 import { cardSpans, cropCommands, cropPath } from "../../src/composer/media/reframe.ts";
 
-const track = (points: Focus["points"]): Focus => ({ version: 1, size: [1920, 1080], everyMs: 100, points });
+const track = (points: Focus["points"], held: Focus["held"] = points.map(() => null)): Focus =>
+  ({ version: 1, size: [1920, 1080], everyMs: 100, points, held });
 
 describe("the crop of a vertical or square reel (GH-294)", () => {
   it("is the full height and the shape's width, in the middle with no focus track", () => {
@@ -24,6 +25,14 @@ describe("the crop of a vertical or square reel (GH-294)", () => {
     const wander = Array.from({ length: 30 }, (_, i): [number, number] => [960 + (i % 2 ? 60 : -60), 500]);
     const { xs } = cropPath(track(wander), [1920, 1080], "vertical", 30, 90);
     expect(new Set(xs).size).toBe(1);
+  });
+
+  it("keeps the element the camera holds on: whole when it fits, from its start when it doesn't (GH-310)", () => {
+    // The pointer sits in the element's middle; the element is 690 px wide, the vertical crop 608.
+    const wide = cropPath(track(Array(30).fill([724, 217]), Array(30).fill([380, 140, 690, 160])), [1920, 1080], "vertical", 30, 90);
+    expect(wide.xs.at(-1)).toBe(380);
+    const narrow = cropPath(track(Array(30).fill([1500, 217]), Array(30).fill([1000, 140, 400, 160])), [1920, 1080], "vertical", 30, 90);
+    expect(narrow.xs.at(-1)).toBe(1200 - 304);
   });
 
   it("goes back to the middle over a card", () => {

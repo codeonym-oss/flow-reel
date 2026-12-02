@@ -61,6 +61,9 @@ export function planPolish(events: readonly ComposerEvent[], options: PolishOpti
   let target = [0, 0, 1];
   let cameraTarget = target;
   let held = false;
+  // The elements a `zoom in` holds the camera on, until it lets go (GH-310).
+  const holds: { start: number; end: number; bounds: Bounds }[] = [];
+  const letGo = (t: number) => { const last = holds.at(-1); if (last && last.end > t) last.end = t; };
   // Until when the camera stays on the full screen for an overlay on the app (GH-76 decision 007).
   let fullUntil = -Infinity;
   const sorted = events.filter((e) => !["sound", "flash"].includes(e.type)).sort((a, b) => a.t - b.t);
@@ -72,6 +75,7 @@ export function planPolish(events: readonly ComposerEvent[], options: PolishOpti
       const start = Math.max(sorted[i - 1]?.t ?? 0, event.t - ZOOM_OUT_MS);
       change(camera, start, event.t - start, initial, initial);
       held = false;
+      letGo(event.t);
       deadline = -Infinity;
       cameraTarget = initial;
       return;
@@ -81,6 +85,7 @@ export function planPolish(events: readonly ComposerEvent[], options: PolishOpti
       if (LAYER[event.overlay] === "screen") return;
       change(camera, event.t, ZOOM_IN_MS, initial, initial);
       held = false;
+      letGo(event.t);
       deadline = -Infinity;
       cameraTarget = initial;
       fullUntil = event.t + event.durationMs;
@@ -89,6 +94,8 @@ export function planPolish(events: readonly ComposerEvent[], options: PolishOpti
     if (event.type === "zoom") {
       // An explicit zoom eases from wherever the camera is, so a second zoom in pans rather than snapping out first.
       held = event.zoom === "in";
+      letGo(event.t);
+      if (event.zoom === "in" && event.bounds) holds.push({ start: event.t, end: Infinity, bounds: event.bounds });
       const to = event.zoom === "in" ? fit(event.at, event.bounds, 1 / event.scale) : initial;
       change(camera, event.t, event.ms, to, initial);
       deadline = -Infinity;
@@ -143,7 +150,12 @@ export function planPolish(events: readonly ComposerEvent[], options: PolishOpti
     }
     // Nothing is drawn over a card, and a card is never cropped.
     if (inCard(t)) return { crop: [...initial], zoom: 1, cursor: [at[0] * width, at[1] * height], hidden: true, ripples: [] };
+    // The element the camera holds on, in the picture's pixels.
+    const hold = holds.find((h) => t >= h.start && t < h.end)?.bounds;
+    const subject = hold && [(hold.x / width - crop[0]) * width / crop[2], (hold.y / height - crop[1]) * height / crop[2],
+      hold.width / crop[2], hold.height / crop[2]] as [x: number, y: number, width: number, height: number];
     return { crop, zoom: 1 / crop[2], hidden: false, cursor: [(at[0] - crop[0]) * width / crop[2], (at[1] - crop[1]) * height / crop[2]],
+      ...(subject ? { subject } : {}),
       ripples: clicks.filter((e) => t >= e.t && t < e.t + 400).map((e) => ({
         x: (e.at[0] / width - crop[0]) * width / crop[2], y: (e.at[1] / height - crop[1]) * height / crop[2],
         radius: 8 + 20 * (t - e.t) / 400, opacity: 1 - (t - e.t) / 400,
