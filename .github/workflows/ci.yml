@@ -49,7 +49,9 @@ jobs:
           echo "$changed"
           runtime='^(src/|web/|card-runtime/|docker/|test/e2e/|plugin/examples/|scripts/(consumer|package)\.ts$|package(-lock)?\.json$|tsconfig(\.build)?\.json$|vite(\.card-runtime|\.checks)?\.config\.ts$|\.dockerignore$|\.github/workflows/ci\.yml$)'
           code="$runtime|^(test/|plugin/|scripts/|vitest\.config\.ts$|release-please-config\.json$|\.release-please-manifest\.json$|\.github/workflows/)"
-          any() { printf '%s\n' "$changed" | grep -qE "$1" && echo true || echo false; }
+          # A here-string, not a pipe: grep -q stops at its first match, and under pipefail the writer's SIGPIPE would read
+          # as no match, so a long list of changes would skip every test.
+          any() { grep -qE "$1" <<<"$changed" && echo true || echo false; }
           echo "code=$(any "$code")" | tee -a "$GITHUB_OUTPUT"
           echo "runtime=$(any "$runtime")" | tee -a "$GITHUB_OUTPUT"
       # The e2e shards, from test/e2e/shards.json; every e2e test file must be in exactly one, and each shard names the
