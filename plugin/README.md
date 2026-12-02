@@ -10,7 +10,7 @@ polished videos of a web app's features, composed from a Playwright script with 
 | `screening` | judge a reel without changing it |
 
 The skills share references (`references/`: the language, story, scenes, direction, comments, sound design, shot
-recipes, exploring, screening, troubleshooting), two helpers (`scripts/preflight.mjs`, `scripts/stills.mjs`),
+recipes, exploring, screening, troubleshooting, the studio), two helpers (`scripts/preflight.mjs`, `scripts/stills.mjs`),
 templates (`assets/`) and a worked example (`examples/saved-views/`).
 
 **Needs:** a project with `flow-reel` installed (supported versions: see `references/language.md`), Node 22.18 or
