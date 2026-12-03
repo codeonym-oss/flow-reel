@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.8.1](https://github.com/codeonym-oss/flow-reel/compare/v0.8.0...v0.8.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* a long recording cut into many pieces renders in about the memory of an uncut one ([1de98e6](https://github.com/codeonym-oss/flow-reel/commit/1de98e67387f0085eee0f16e634f12697112c806))
+* renders of many pieces fit in memory, and polling apps don't stall each step ([09a9a33](https://github.com/codeonym-oss/flow-reel/commit/09a9a3332f70b6476e0b3d8bf64ec2b1feff7b00))
+* the wait before a step no longer waits on an app that polls ([373bad8](https://github.com/codeonym-oss/flow-reel/commit/373bad85a67b63f3986939c57fe47bf7d1bd7afa))
+
 ## [0.8.0](https://github.com/codeonym-oss/flow-reel/compare/v0.7.0...v0.8.0) (2026-12-02)
 
 
