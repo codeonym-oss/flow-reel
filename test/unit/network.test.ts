@@ -8,7 +8,7 @@ type Event = "request" | "requestfinished" | "requestfailed";
 const request = (url = "/api/items", resourceType = "fetch") =>
   ({ method: () => "GET", url: () => url, resourceType: () => resourceType });
 
-function fakePage(schedule: [at: number, event: Event, request: ReturnType<typeof request>][] = []) {
+function fakePage(schedule: readonly (readonly [at: number, event: Event, request: ReturnType<typeof request>])[] = []) {
   const page = new EventEmitter();
   let now = 0;
   const sleep = async (ms: number) => {
