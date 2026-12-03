@@ -6,7 +6,7 @@ import { planTimeline } from "../../src/composer/timeline.ts";
 import { measureLoudness, renderTimeline } from "../../src/composer/media/render.ts";
 import { videoFrames } from "../../src/composer/media/recording.ts";
 import { THEMES } from "../../src/composer/cards/brand.ts";
-import { renderCardsInImage } from "./image.ts";
+import { prepareImage, renderCardsInImage } from "./image.ts";
 
 const dir = resolve("test/e2e/out/render");
 const media = (args: string[]) => execFileSync("ffmpeg", ["-v", "error", "-y", ...args]);
@@ -228,4 +228,31 @@ it("cuts a skip and shows its card over the blurred frame before it (GH-62 decis
   expect(at(28, 5, 5)[0]).toBeLessThan(190);
   expect(Math.max(...at(28, 62, 32))).toBeLessThan(60);
   expect(at(51, 5, 5)[2]).toBeGreaterThan(200);
+});
+
+// What a render in the composer image used at its peak, in bytes, from its container's memory group.
+function renderPeak(options: object): number {
+  const code = `const { renderTimeline } = await import("/opt/flow-reel/dist/composer/media/render.js");
+renderTimeline(JSON.parse(process.argv[1]));`;
+  return Number(execFileSync("docker", ["run", "--rm", "--user", `${process.getuid!()}:${process.getgid!()}`, "-v", `${dir}:${dir}`,
+    "--entrypoint", "sh", prepareImage("composer"), "-c", `node --input-type=module -e '${code}' "$0" && cat /sys/fs/cgroup/memory.peak`,
+    JSON.stringify(options)], { encoding: "utf8" }).trim().split("\n").at(-1));
+}
+
+// Inside the image there is no container of its own to measure.
+it.skipIf(process.env.FLOW_REEL_IN_CONTAINER === "1")("renders a long, large recording cut into many pieces in about the memory of one", () => {
+  // 40 s at 1920×1080 with twenty gaps: twenty-one pieces of the capture. When the pieces shared one input, ffmpeg held
+  // the decoded frames of every piece still waiting its turn: 3.5 GB more than the same render uncut, here.
+  const capture = join(dir, "large-capture.mp4");
+  media(["-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30:d=40", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", capture]);
+  const gaps = Array.from({ length: 20 }, (_, i) => ({ t: 1500 + i * 1900, durationMs: 300 }));
+  const render = (name: string, timeline: ReturnType<typeof planTimeline>) => {
+    const video = join(dir, `${name}.mp4`);
+    const peak = renderPeak({ capture, video, voice: join(dir, `${name}-voice.wav`), audioDir: dir, viewport: [1920, 1080], timeline });
+    expect(videoFrames(video)).toBe(timeline.frames - timeline.cutFrames);
+    return peak;
+  };
+  const whole = render("large-whole", planTimeline([], { fps: 30, frames: 1200, cutMs: 500 }));
+  const cut = render("large-cut", planTimeline([], { fps: 30, frames: 1200, cutMs: 500, gaps }));
+  expect(cut - whole).toBeLessThan(400 << 20);
 });
