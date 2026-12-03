@@ -17,23 +17,23 @@ The default export of every script file.
 | `url` | `string` | required | Where the script starts. `localhost` is the machine running the compose. |
 | `viewport` | `[width, height]` | `[1920, 1080]` | Whole CSS pixels. |
 | `autoZoom` | `boolean` | `true` | `false` turns automatic zoom off. |
-| `music` | `string` or `{ file, volume? }` | none | An audio file in the scripts folder, relative to the script, under the whole reel; `volume` from 0 to 1. See [Sounds](../guide/sounds.md#music). |
+| `music` | `string` or `{ file, volume? }` | none | An audio file in the scripts folder, relative to the script, under the whole reel; `volume` from 0 to 1. See [Sounds](../features/music.md). |
 | `date` | `string` | the computer's clock | The page's date at the start, as `"2026-01-05"` or `"2026-01-05T09:00:00Z"`; its clock runs on from there. |
 
 `body` is `async (context) => { … }`, where `context` is a `ScriptContext`:
 
 | Member | Kind | Page |
 |---|---|---|
-| `page` | Playwright `Page` | [Scripts](../guide/scripts.md) |
-| `comment(text)` | standalone, not awaited | [Steps and comments](../guide/scripts.md#steps-and-comments) |
-| `sound(Sounds.…)` | standalone, not awaited | [Sounds](../guide/sounds.md) |
-| `flash(options?)` | standalone, not awaited | [Effects](../guide/picture.md#effects) |
-| `zoomIn(options?)`, `zoomOut(options?)` | standalone, not awaited | [Zoom](../guide/picture.md#zoom) |
-| `speedUp(factor, fn)` | awaited | [Speed up a wait](../guide/picture.md#speed-up-a-wait) |
-| `skip(fn, options?)` | awaited | [Skip a wait](../guide/picture.md#skip-a-wait) |
-| `card.*` | awaited | [Cards](../guide/cards.md) |
-| `lowerThird({ … })` | awaited | [Overlays](../guide/overlays.md) |
-| `interrupt(message, options?)` | awaited; returns the value typed for an `input` | [Asking a person](../guide/scripts.md#asking-a-person) |
+| `page` | Playwright `Page` | [Scripts](../features/scripts.md) |
+| `comment(text)` | standalone, not awaited | [Steps and comments](../features/steps-and-comments.md) |
+| `sound(Sounds.…)` | standalone, not awaited | [Sounds](../features/sounds.md) |
+| `flash(options?)` | standalone, not awaited | [Effects](../features/camera.md#effects) |
+| `zoomIn(options?)`, `zoomOut(options?)` | standalone, not awaited | [Zoom](../features/camera.md#zoom) |
+| `speedUp(factor, fn)` | awaited | [Speed up a wait](../features/long-waits.md#speed-up-a-wait) |
+| `skip(fn, options?)` | awaited | [Skip a wait](../features/long-waits.md#skip-a-wait) |
+| `card.*` | awaited | [Cards](../features/cards/index.md) |
+| `lowerThird({ … })` | awaited | [Overlays](../features/overlays.md) |
+| `interrupt(message, options?)` | awaited; returns the value typed for an `input` | [Asking a person](../features/asking-a-person.md) |
 
 ## Chained on a locator
 
@@ -110,7 +110,7 @@ Every card's options: `ms` (500 to 60000), `enter` and `exit` (`fade`, `slide`, 
 | `locator.redact({ … }?)` | `style?: "block" \| "blur"` (default `"block"`) |
 
 Key presses (`press`, `keyboard.press`) show as keycaps by themselves: there is no word for them. See
-[Keys](../guide/overlays.md#keys).
+[Keys](../features/keys.md).
 
 ## Interrupt
 

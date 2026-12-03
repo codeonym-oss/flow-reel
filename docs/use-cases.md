@@ -45,7 +45,7 @@ Make a short reel of what this branch changes in the checkout flow, for the PR d
 
 Embed reels with captions in your docs (see [Embed a reel](recipes/embed-a-reel.md)). Because the composer fixes
 the viewport, clock and random seed, a reel composed next month matches this one unless the app changed, and
-[`flow-reel compare`](guide/reels.md#compare-two-reels) tells you which steps did.
+[`flow-reel compare`](features/verify-and-compare.md#compare-two-reels) tells you which steps did.
 
 ## Localized videos
 
@@ -66,7 +66,7 @@ await speedUp(6, () => page.getByText("Summary ready").waitFor({ timeout: 120_00
 ## Sales demos and changelog clips
 
 Short, branded clips of a single feature: a lower third for the title, a highlight on the button, and your accent
-colour and logo on every card ([Brand](guide/brand.md)).
+colour and logo on every card ([Brand](features/brand.md)).
 
 ## What a reel isn't for
 

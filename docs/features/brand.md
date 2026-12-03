@@ -3,6 +3,21 @@
 `brand` in `flow-reel.json` sets how every card, every overlay and the skip card look. Each key is optional, and a
 card's or overlay's own `theme`, `enter` and `exit` win over it.
 
+```{raw} html
+<video controls preload="metadata" playsinline poster="../../_static/demos/features/brand.jpg" style="width:100%;border-radius:12px">
+  <source src="https://cdn.codeonym.work/flow-reel/0/v0.8.0/brand.mp4" type="video/mp4">
+  <track kind="captions" src="../../_static/demos/features/brand.vtt" srclang="en" label="English">
+</video>
+```
+
+:::{dropdown} The script of this video
+```{literalinclude} ../demos/features/brand.reel.ts
+:language: ts
+```
+:::
+
+## Use it
+
 ```json
 {
   "version": 2,
@@ -34,3 +49,8 @@ card's or overlay's own `theme`, `enter` and `exit` win over it.
 - `--save-config` keeps the brand when it rewrites `flow-reel.json`.
 
 Use the product's own colour and logo. One brand per workspace means every reel in it looks the same.
+
+## See also
+
+- [Cards](cards/index.md): what the brand styles.
+- [flow-reel.json](../reference/settings.md): every key.

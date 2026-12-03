@@ -3,6 +3,19 @@
 The **voice** is the speech model that speaks a script's comments. flow-reel has one built-in local voice and seven
 cloud voices. A workspace has none until you set one: without a voice, [a reel is silent](#no-voice), with captions.
 
+```{raw} html
+<video controls preload="metadata" playsinline poster="../../_static/demos/features/voices.jpg" style="width:100%;border-radius:12px">
+  <source src="https://cdn.codeonym.work/flow-reel/0/v0.8.0/voices.mp4" type="video/mp4">
+  <track kind="captions" src="../../_static/demos/features/voices.vtt" srclang="en" label="English">
+</video>
+```
+
+:::{dropdown} The script of this video
+```{literalinclude} ../demos/features/voices.reel.ts
+:language: ts
+```
+:::
+
 :::{tip}
 **Prefer a cloud voice.** It speaks a whole script in seconds, sends four comments at a time, and needs only an
 API key in your environment. The built-in local voice runs on your CPU: about a minute a comment on a laptop, with
@@ -195,3 +208,8 @@ the hash in its transcript. Every other comment is spoken again.
 - Deleting the reel deletes its cache.
 
 Pick a voice once per project, in `flow-reel.json`, and keep it.
+
+## See also
+
+- [Workspaces and settings](configuration.md): where a voice is set, and which setting wins.
+- [CLI: `key`](../reference/cli.md#key): saving a key unseen.

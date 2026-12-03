@@ -19,7 +19,7 @@ The result is a **reel**: one folder with the video, captions, a transcript, the
 and compose again, and only that line is spoken again.
 
 📖 **Documentation: [docs.codeonym.work/projects/flow-reel](https://docs.codeonym.work/projects/flow-reel/)**: a
-quickstart, tutorials, a guide to every word, recipes and the full reference.
+quickstart, tutorials, a page and a reel for every feature, guides and the full reference.
 
 ## Quickstart
 
@@ -78,7 +78,7 @@ with your scripts.
 - **The reel cache:** unchanged comments reuse their clips from the previous reel, so a recompose speaks (and pays
   for) only new or changed lines.
 
-→ [Voices](https://docs.codeonym.work/projects/flow-reel/en/latest/guide/voices/)
+→ [Voices](https://docs.codeonym.work/projects/flow-reel/en/latest/features/voices/)
 
 ## Make reels with Claude
 
@@ -125,7 +125,7 @@ The **studio** opens in your browser on this computer, with no account and no in
 The sidebar switches between every workspace on this computer, and the studio follows runs started in a terminal or by
 an agent within 2 seconds.
 
-→ [The studio](https://docs.codeonym.work/projects/flow-reel/en/latest/reference/cli/#studio)
+→ [The studio](https://docs.codeonym.work/projects/flow-reel/en/latest/features/studio/)
 
 ## What a script can do
 

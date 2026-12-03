@@ -50,7 +50,7 @@ mistake: a changed comment is meant to differ. Read the output before merging.
 Composing needs Docker, about 2.5 free CPU cores, the composer image (about 2.6 GB) and your app running. It's possible on
 a CI runner, but heavier than checking:
 
-- Use a [cloud voice](../guide/voices.md) and store its key as a CI secret. Save it in the job before composing, from
+- Use a [cloud voice](../features/voices.md) and store its key as a CI secret. Save it in the job before composing, from
   standard input, so it is never an argument:
 
   ```yaml

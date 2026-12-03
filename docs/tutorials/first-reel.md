@@ -61,7 +61,7 @@ How steps work:
 - After each step's last action, the composer waits for the network to go quiet (at most 10 s). That doesn't prove
   your app is done, so **wait for the visible result yourself**, as with `waitFor()` above.
 
-Compose it once to see where you are (a cloud voice makes this loop fast, see [Voices](../guide/voices.md)):
+Compose it once to see where you are (a cloud voice makes this loop fast, see [Voices](../features/voices.md)):
 
 ```sh
 npx flow-reel compose reels/tour.reel.ts --voice openai     # or without --voice for the built-in local voice
@@ -98,7 +98,7 @@ await page.getByRole("status").filter({ hasText: "saved" }).waitFor();
 sound(Sounds.feedback.SUCCESS);        // after the toast is visible, not before
 ```
 
-There are eight sounds in three groups. See [Sounds](../guide/sounds.md).
+There are eight sounds in three groups. See [Sounds](../features/sounds.md).
 
 ## 5. Direct the camera
 
@@ -118,7 +118,7 @@ await page.getByRole("button", { name: "Save view" })
 ```
 
 `zoomIn` holds the camera until `zoomOut`, across steps and clicks. If you wrote a standalone `zoomOut()` before
-that click, it would happen before the chart's comment had finished. See [Direct the picture](../guide/picture.md).
+that click, it would happen before the chart's comment had finished. See [Direct the picture](../features/camera.md).
 
 ## 6. Point with an overlay instead
 
@@ -138,7 +138,7 @@ await lowerThird({ title: "Projects", subtitle: "Every project this quarter" });
 await page.getByRole("link", { name: "Active work" }).highlight();
 ```
 
-See [Overlays](../guide/overlays.md).
+See [Overlays](../features/overlays.md).
 
 ## 7. Open and close with cards
 
@@ -154,7 +154,7 @@ await card.chapter({ title: "Filter the projects" });     // "Chapter 01 / 02", 
 await card.outro({ title: "Try saved views", url: "orbit.dev/views", links: ["Docs", "Changelog"] });
 ```
 
-See [Cards](../guide/cards.md) for features, screenshots, before-and-after and custom HTML cards.
+See [Cards](../features/cards/index.md) for features, screenshots, before-and-after and custom HTML cards.
 
 ## 8. Put your brand on it
 
@@ -168,7 +168,7 @@ Every card and overlay follows the brand set in `flow-reel.json`, beside the key
 }
 ```
 
-See [Brand](../guide/brand.md) for logos and fonts.
+See [Brand](../features/brand.md) for logos and fonts.
 
 ## 9. The whole script
 

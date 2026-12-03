@@ -15,7 +15,7 @@ flow-reel has two parts with the same version:
 | Voice | Composer image | Size on disk |
 |---|---|---|
 | Every compose | `ghcr.io/codeonym-oss/flow-reel:<version>` | about 2.6 GB |
-| The [built-in local voice](../guide/voices.md#the-built-in-local-voice) | `ghcr.io/codeonym-oss/flow-reel-voice:<version>`, the [voice server](../guide/voices.md#the-voice-server) | about 4.4 GB |
+| The [built-in local voice](../features/voices.md#the-built-in-local-voice) | `ghcr.io/codeonym-oss/flow-reel-voice:<version>`, the [voice server](../features/voices.md#the-voice-server) | about 4.4 GB |
 
 ## Requirements
 
@@ -55,7 +55,7 @@ npx flow-reel key set OPENAI_API_KEY   # or GEMINI_API_KEY, ELEVENLABS_API_KEY, 
 
 The key goes in the system keychain, or a file only you can read where there is none, and only to its provider's server.
 flow-reel calls the voice itself, outside the container, so a script never runs beside the key, and it never writes the
-key to a file or a command line. See [Voices](../guide/voices.md) for every provider and the built-in local voice.
+key to a file or a command line. See [Voices](../features/voices.md) for every provider and the built-in local voice.
 
 ## Agent plugin (optional)
 

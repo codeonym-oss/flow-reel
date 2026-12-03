@@ -1,8 +1,8 @@
 # A launch video
 
 A release announcement mixes live footage of the app with designed screens: a title, what's new, a screenshot
-on a phone, a before-and-after, and a call to action. This tutorial builds one with [cards](../guide/cards.md), a
-[brand](../guide/brand.md) and a [custom card](../guide/cards.md#custom-cards).
+on a phone, a before-and-after, and a call to action. This tutorial builds one with [cards](../features/cards/index.md), a
+[brand](../features/brand.md) and a [custom card](../features/cards/custom.md).
 
 ## The folder
 
