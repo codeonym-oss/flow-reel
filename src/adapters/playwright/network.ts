@@ -5,6 +5,8 @@ import type { Page, Request } from "playwright";
 const QUIET_MS = 500;
 const TIMEOUT_MS = 10_000;
 const POLL_MS = 50;
+// How far a gap may stray from the one before and still keep a request's period.
+const PERIOD_TOLERANCE = { ms: 50, share: 0.1 };
 
 export interface NetworkOptions {
   clock?: { now(): number };
@@ -16,15 +18,29 @@ export function trackNetwork(page: Page, options: NetworkOptions = {}) {
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   let inFlight = 0;
   let lastChange = -Infinity;
-  // A server-sent event stream stays open for the life of the page, so it would never let the page go idle.
-  const counted = (request: Request) => request.resourceType() !== "eventsource";
+  const counting = new WeakSet<Request>();
+  // When each request (method and URL) last started, and the gap before that.
+  const starts = new Map<string, { at: number; gap?: number }>();
+  // An app that polls starts a request every few seconds forever, so the page would never go quiet. A request that
+  // starts again after the same gap as the time before keeps a period and isn't waited for; one that breaks the period,
+  // such as a refresh a step asked for, is. A server-sent event stream stays open for the life of the page.
+  const polled = (request: Request) => {
+    const key = `${request.method()} ${request.url()}`;
+    const now = clock.now();
+    const before = starts.get(key);
+    const gap = before ? now - before.at : undefined;
+    starts.set(key, { at: now, gap });
+    return gap !== undefined && before?.gap !== undefined &&
+      Math.abs(gap - before.gap) <= Math.max(PERIOD_TOLERANCE.ms, before.gap * PERIOD_TOLERANCE.share);
+  };
   page.on("request", (request) => {
-    if (!counted(request)) return;
+    if (request.resourceType() === "eventsource" || polled(request)) return;
+    counting.add(request);
     inFlight++;
     lastChange = clock.now();
   });
   const settled = (request: Request) => {
-    if (!counted(request)) return;
+    if (!counting.delete(request)) return;
     inFlight = Math.max(0, inFlight - 1);
     lastChange = clock.now();
   };

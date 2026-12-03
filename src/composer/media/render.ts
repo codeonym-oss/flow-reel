@@ -85,21 +85,31 @@ function normalizeAudio(bus: string, voice: string, samples: number): void {
 
 /**
  * The filters that make the capture (input 0) into the timeline's frames, labelled [master]: spans of the capture,
- * cloned frames (GH-32 decision 003) and cards, each from its rendered clip (GH-76 decision 003), the clips being
- * inputs `firstClip` on. Without insertions, stretches or skips it is the capture itself.
+ * cloned frames (GH-32 decision 003) and cards, each from its rendered clip (GH-76 decision 003), the extra inputs
+ * being numbered from `firstInput` on. Without insertions, stretches or skips it is the capture itself.
+ *
+ * Each span reads the capture as an input of its own, seeked half a frame before its first frame (the capture is a
+ * constant 30 fps from 0), and every input here decodes on one thread: they are all open at once and play one after
+ * another. Spans sharing input 0 made ffmpeg hold every decoded frame for the spans still waiting their turn, which
+ * ran a long, large recording out of memory.
  */
-function masterFilters(timeline: Timeline, clips: Readonly<Record<string, string>>, firstClip: number,
-  [width, height]: [number, number]): { inputs: string[]; filters: string } {
-  if (!timeline.insertions.length && !timeline.stretches.length && !timeline.skips.length) return { inputs: [], filters: "[0:v]null[master]" };
+function masterFilters(timeline: Timeline, capture: string, clips: Readonly<Record<string, string>>, firstInput: number,
+  [width, height]: [number, number]): { inputs: string[]; count: number; filters: string } {
+  if (!timeline.insertions.length && !timeline.stretches.length && !timeline.skips.length) return { inputs: [], count: 0, filters: "[0:v]null[master]" };
   const inputs: string[] = [];
   const filters: string[] = [];
   const labels: string[] = [];
   let from = 0;
-  let clipInputs = 0;
+  let count = 0;
+  const input = (file: string, startFrame = 0) => {
+    if (startFrame) inputs.push("-ss", ((startFrame - 0.5) / timeline.fps).toFixed(6));
+    inputs.push("-threads", "1", "-i", file);
+    return firstInput + count++;
+  };
   const span = (to: number, clone: number) => {
     if (to === from) return;
     const label = `s${labels.length}`;
-    filters.push(`[0:v]trim=start_frame=${from}:end_frame=${to},setpts=PTS-STARTPTS,setsar=1` +
+    filters.push(`[${input(capture, from)}:v]trim=end_frame=${to - from},setpts=PTS-STARTPTS,setsar=1` +
       `${clone ? `,tpad=stop_mode=clone:stop=${clone}` : ""}[${label}]`);
     labels.push(`[${label}]`);
     from = to;
@@ -121,7 +131,7 @@ function masterFilters(timeline: Timeline, clips: Readonly<Record<string, string
       const label = `s${labels.length}`;
       // Output frame i is source frame floor(i × f): frame n is kept when ceil(n/f) < (n+1)/f (GH-61 decision 008).
       const f = insertion.factor;
-      filters.push(`[0:v]trim=start_frame=${from}:end_frame=${to},setpts=PTS-STARTPTS,setsar=1,` +
+      filters.push(`[${input(capture, from)}:v]trim=end_frame=${to - from},setpts=PTS-STARTPTS,setsar=1,` +
         `select='lt(ceil(n/${f}),(n+1)/${f})'[${label}]`);
       labels.push(`[${label}]`);
       from = to;
@@ -131,10 +141,8 @@ function masterFilters(timeline: Timeline, clips: Readonly<Record<string, string
       span(insertion.frame, 0);
       const clip = clips[insertion.card.id];
       if (!clip) throw new Error(`card ${insertion.card.id} wasn't rendered`);
-      const input = firstClip + clipInputs++;
-      inputs.push("-i", clip);
       const label = `s${labels.length}`;
-      filters.push(`[${input}:v]scale=${width}:${height},setsar=1,format=yuv420p,trim=end_frame=${insertion.frames},setpts=PTS-STARTPTS[${label}]`);
+      filters.push(`[${input(clip)}:v]scale=${width}:${height},setsar=1,format=yuv420p,trim=end_frame=${insertion.frames},setpts=PTS-STARTPTS[${label}]`);
       labels.push(`[${label}]`);
       continue;
     }
@@ -142,7 +150,7 @@ function masterFilters(timeline: Timeline, clips: Readonly<Record<string, string
   }
   span(timeline.sourceFrames, 0);
   filters.push(`${labels.join("")}concat=n=${labels.length}:v=1:a=0,setpts=N/(${timeline.fps}*TB)[master]`);
-  return { inputs, filters: filters.join(";") };
+  return { inputs, count, filters: filters.join(";") };
 }
 
 interface RenderOptions {
@@ -177,12 +185,12 @@ export function renderTimeline({ capture, video, voice, audioDir, viewport: [wid
   const dimensions = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries",
     "stream=width,height", "-of", "json", capture], { encoding: "utf8" })).streams[0];
   // The timeline's frames go straight into the one delivery encode: no master file in between.
-  const master = masterFilters(timeline, clips, audio ? 2 : 1, [dimensions.width, dimensions.height]);
+  const master = masterFilters(timeline, capture, clips, audio ? 2 : 1, [dimensions.width, dimensions.height]);
   const camera = { viewport: [width, height] as [number, number], source: [dimensions.width, dimensions.height] as [number, number],
     fps: timeline.fps, frames: timeline.frames - timeline.cutFrames, autoZoom, stretches: timeline.stretches,
     // Nothing is drawn over a card either, and the crop is full (GH-62 decision 003).
     cardSpans: timeline.cards.map(({ startMs, endMs }) => ({ startMs, endMs })) };
-  const polish = polishFilters(events, { ...camera, overlays }, video, (audio ? 2 : 1) + master.inputs.length / 2);
+  const polish = polishFilters(events, { ...camera, overlays }, video, (audio ? 2 : 1) + master.count);
   if (focus) writeFileSync(focus, `${JSON.stringify(focusTrack(events, camera))}\n`);
   const graph = video + ".filters";
   writeFileSync(graph, `${master.filters};[master]trim=start_frame=${timeline.cutFrames},setpts=PTS-STARTPTS[trimmed];${polish.filters}`);
