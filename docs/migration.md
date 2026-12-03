@@ -16,12 +16,12 @@
 4. **Look for reels in the output folder**, `<scripts folder>/out/` by default. Move the ones you have there before you
    compose, so that their clips are reused, and change the paths your CI and pages use.
 5. **Remove what 0.7 left:** `work/` in each reel, and any `*.reel.partial/` folder. 0.8 writes neither.
-6. **Name the voice.** 0.8 has no default voice: with none set, a compose makes a [silent reel](guide/voices.md#no-voice)
+6. **Name the voice.** 0.8 has no default voice: with none set, a compose makes a [silent reel](features/voices.md#no-voice)
    with captions. If your reels used 0.7's built-in voice, set it in `flow-reel.json`:
    `"voice": { "adapter": "qwen3-tts-0.6b" }`. Its clips are the same as 0.7's, so recomposing reuses them.
 7. **Update the images your CI pulls or caches.** One composer image, `ghcr.io/codeonym-oss/flow-reel:<version>`,
    composes with every voice. The `-cloud` tag is gone. The local voice is its own
-   [voice server](guide/voices.md#the-voice-server), `ghcr.io/codeonym-oss/flow-reel-voice:<version>`, which a run
+   [voice server](features/voices.md#the-voice-server), `ghcr.io/codeonym-oss/flow-reel-voice:<version>`, which a run
    starts when it needs it and which stops after 30 minutes without a comment.
 8. **Give a date to scripts whose reels must show the same dates.** The page's clock is now the computer's, so
    logins and payments work. `date: "2026-01-05T09:00:00Z"` in a script's options gives it 0.7's fixed start.
@@ -35,7 +35,7 @@
 | brand paths relative to `flow-reel.json` | relative to the scripts folder (`init` changes them) |
 | a script reads its own folder | a script reads the whole scripts folder |
 | `tour.reel.partial/` after a failure | nothing in the project; `flow-reel logs tour`, `flow-reel resume tour` |
-| `work/` in the reel | in the [run](guide/runs.md#where-runs-are), in flow-reel's data folder |
+| `work/` in the reel | in the [run](features/runs.md#where-runs-are), in flow-reel's data folder |
 | closing the terminal ends the compose | it goes on; Ctrl+C cancels it |
 | exit 1 for everything that fails | 1 failed, 3 stopped, 4 cancelled ([exit codes](reference/cli.md#exit-codes)) |
 | the built-in local voice by default | no voice by default: a silent reel with captions |
@@ -48,7 +48,7 @@ Reels made by 0.7 still verify and compare. The transcript, event log and manife
 
 ## From 0.4 to 0.5
 
-0.5 adds [cards](guide/cards.md), [overlays](guide/overlays.md) and the [brand](guide/brand.md), and retires
+0.5 adds [cards](features/cards/index.md), [overlays](features/overlays.md) and the [brand](features/brand.md), and retires
 `showFrame`: a script calling it fails, naming `card.image`.
 
 | 0.4 | 0.5 |
@@ -71,10 +71,10 @@ Reels made by 0.7 still verify and compare. The transcript, event log and manife
 | `npx flow-reel record demo.ts` | `npx flow-reel compose demo.ts` |
 | `--no-sfx` | `--no-sound` |
 | transcript version 1, step field `narration` | transcript version 2, step field `comment`, and `voice.language` |
-| the voice was always Ryan in English | `--speaker`, `--language` or `flow-reel.json` ([Configure the composer](guide/configuration.md)) |
+| the voice was always Ryan in English | `--speaker`, `--language` or `flow-reel.json` ([Configure the composer](features/configuration.md)) |
 | event log versions 1 and 2, event `{ type: "sfx" }` | event log version 4, event `{ type: "sound" }`, plus effect events and `autoZoom` |
 | `demo.mp4`, `demo.transcript.json`, … beside the script, work files in `.flow-reel/` | one folder, `demo.reel/` (delete old `.flow-reel/` folders) |
 | `flow-reel compare a.transcript.json b.transcript.json` | `flow-reel compare a.reel b.reel` |
 
-0.3 added [cloud voices](guide/voices.md#cloud-voices), and 0.4 added `speedUp` and `skip`. Neither changed
+0.3 added [cloud voices](features/voices.md#cloud-voices), and 0.4 added `speedUp` and `skip`. Neither changed
 existing scripts.

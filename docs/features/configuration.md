@@ -1,7 +1,20 @@
-# Configure the composer
+# Workspaces and settings
 
 The composer's **settings** are the integration that runs the script, the voice that speaks its comments, and the
 brand that cards and overlays follow. They come from four places, and the first one that sets a value wins:
+
+```{raw} html
+<video controls preload="metadata" playsinline poster="../../_static/demos/features/configuration.jpg" style="width:100%;border-radius:12px">
+  <source src="https://cdn.codeonym.work/flow-reel/0/v0.8.0/configuration.mp4" type="video/mp4">
+  <track kind="captions" src="../../_static/demos/features/configuration.vtt" srclang="en" label="English">
+</video>
+```
+
+:::{dropdown} The script of this video
+```{literalinclude} ../demos/features/configuration.reel.ts
+:language: ts
+```
+:::
 
 1. **flags** on `flow-reel compose`;
 2. **`flow-reel.json`** at the workspace's root;
@@ -74,3 +87,9 @@ npx flow-reel config list      # in a workspace: each value, and whether it is l
 The built-in local voice needs none. A cloud voice sends a key saved with `flow-reel key set`, which `voice.key` names;
 `flow-reel.json` never holds the key, and a file with `apiKey` in it is refused. The environment's variables are never
 read. See [Keys](voices.md#keys).
+
+## See also
+
+- [flow-reel.json](../reference/settings.md): every key.
+- [Voices](voices.md).
+- [The studio](studio.md#workspaces): adding a workspace from the browser.

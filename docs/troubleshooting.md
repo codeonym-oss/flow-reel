@@ -15,7 +15,7 @@ browser and renderer printed, and `npx flow-reel runs` says what can be done wit
   voice).
 
 **"no voice is set: the reel is silent, with captions"**
-: The workspace has no voice. Set `voice.adapter` in `flow-reel.json`, or pass `--voice`. See [Voices](guide/voices.md).
+: The workspace has no voice. Set `voice.adapter` in `flow-reel.json`, or pass `--voice`. See [Voices](features/voices.md).
 
 **"--speaker needs a voice"** (or another voice setting)
 : A speaker, language, model, key variable or endpoint was given with no voice to take it. Set `voice.adapter` too.
@@ -33,7 +33,7 @@ browser and renderer printed, and `npx flow-reel runs` says what can be done wit
   Close heavy apps (builds, other containers) and compose again.
 
 **"isn't in a workspace: run `flow-reel init`"**
-: The project has no `flow-reel.json` at its root. See [Configure the composer](guide/configuration.md).
+: The project has no `flow-reel.json` at its root. See [Configure the composer](features/configuration.md).
 
 **"is from before flow-reel 0.8"**
 : The folder has a 0.7 `flow-reel.json`. `flow-reel init` takes it over. See [Migration](migration.md).
@@ -61,7 +61,7 @@ browser and renderer printed, and `npx flow-reel runs` says what can be done wit
 **Speech is slow, or the machine struggles**
 : The built-in local voice runs on the CPU and needs more than 5 GiB of memory, about a minute a comment. Its
   server keeps that memory until 30 minutes after its last comment; `flow-reel voice stop` gives it back at once.
-  Recomposing reuses unchanged comments. Switch to a [cloud voice](guide/voices.md#cloud-voices) to make it fast.
+  Recomposing reuses unchanged comments. Switch to a [cloud voice](features/voices.md#cloud-voices) to make it fast.
 
 **"voice openai needs the global key OPENAI_API_KEY: save it with `flow-reel key set OPENAI_API_KEY --global`"**
 : No key of that name and scope is saved. Run the command it names; it asks for the key without showing it. An
@@ -83,7 +83,7 @@ browser and renderer printed, and `npx flow-reel runs` says what can be done wit
 : flow-reel passes `model` and `speaker` on unchecked. Use names from the provider's current list.
 
 **"unknown speaker" or "unknown language"**
-: A name the built-in local voice doesn't have. See [the built-in local voice](guide/voices.md#the-built-in-local-voice).
+: A name the built-in local voice doesn't have. See [the built-in local voice](features/voices.md#the-built-in-local-voice).
 
 **"voice.apiKey: keys don't go in a settings file"**
 : A key in the file is refused. Save it with `flow-reel key set`, and name it in `voice.key`.

@@ -3,6 +3,21 @@
 Clicks and per-character typing taps sound by themselves. To mark a meaningful moment, play one of the `Sounds`
 constants, chained on the element whose action it belongs to, or standalone from the script's context:
 
+```{raw} html
+<video controls preload="metadata" playsinline poster="../../_static/demos/features/sounds.jpg" style="width:100%;border-radius:12px">
+  <source src="https://cdn.codeonym.work/flow-reel/0/v0.8.0/sounds.mp4" type="video/mp4">
+  <track kind="captions" src="../../_static/demos/features/sounds.vtt" srclang="en" label="English">
+</video>
+```
+
+:::{dropdown} The script of this video
+```{literalinclude} ../demos/features/sounds.reel.ts
+:language: ts
+```
+:::
+
+## Use it
+
 ```ts
 import { script, Sounds } from "flow-reel";
 
@@ -28,23 +43,6 @@ export default script({ url: "http://localhost:4173" }, async ({ page, sound }) 
 - A sound is named only by a `Sounds` constant. A bare string is a type error, and an unknown name fails at run time.
 - There are no other sounds. Music is the script's option, below.
 
-## Music
-
-```ts
-export default script({ url: "http://localhost:4173", music: "sounds/theme.mp3" }, async ({ page, comment }) => {
-  comment("Saved views keep a filter.");
-});
-// Quieter: script({ url: "http://localhost:4173", music: { file: "sounds/theme.mp3", volume: 0.6 } }, …)
-```
-
-- Any MP3, M4A, AAC, Ogg, Opus, FLAC or WAV file in the scripts folder, relative to the script. Bring a track you may
-  use; flow-reel ships none.
-- It plays under the whole reel, cards included: looped (each loop fades through its seam) or cut to the reel's length,
-  faded in over 1 s and out over 2 s.
-- Its level is 20 dB under the voice, `volume` times that (1 by default), and it goes 12 dB lower while a comment is
-  spoken.
-- The reel's manifest names the file with its hash; a changed track makes a different reel. `--no-sound` mutes it.
-
 ## Mute
 
 ```sh
@@ -64,3 +62,8 @@ npx flow-reel compose reels/settings.reel.ts --no-sound
   the sound quieter or the speech fuller if it no longer comes through.
 - The palette is short, related DAEDAL CC0 UI sounds, bundled in the package and image, and they work offline. See
   [asset sources and licences](https://github.com/codeonym-oss/flow-reel/blob/main/docker/sfx/README.md).
+
+## See also
+
+- [Music](music.md): a track under the whole reel.
+- [Script API](../reference/script-api.md#sounds): every sound's name.

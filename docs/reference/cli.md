@@ -53,7 +53,7 @@ leave out; elsewhere `--title` is needed. It takes over the settings of a 0.7 `f
 
 ## `compose`
 
-Composes a script into a reel, as a [run](../guide/runs.md), in the composer image for the package's version and the
+Composes a script into a reel, as a [run](../features/runs.md), in the composer image for the package's version and the
 voice (see [Installation](../getting-started/installation.md)). It pulls the image the first time, or builds it locally
 if it can't be pulled.
 
@@ -71,7 +71,7 @@ if it can't be pulled.
 | `--save-config` | Writes this compose's integration and voice to `flow-reel.json`, if it succeeds. Not with `--detach`. |
 
 Each flag can be given once. Flags win over `flow-reel.json`, and the file wins over the defaults
-([Configure the composer](../guide/configuration.md)).
+([Configure the composer](../features/configuration.md)).
 
 ```sh
 npx flow-reel compose reels/settings.reel.ts
@@ -83,7 +83,7 @@ npx flow-reel compose reels/settings.reel.ts --speaker Serena --language english
 
 ## `check`
 
-Checks a script against the app: a [run](../guide/runs.md#check-a-script-against-the-app) that replays its steps in the
+Checks a script against the app: a [run](../features/checks.md) that replays its steps in the
 app, in the composer image, with no capture, no voice and no video. It writes no reel and needs no voice key. It ends
 done when every step worked, and failed at the first step that didn't.
 
@@ -98,7 +98,7 @@ npx flow-reel check reels/settings.reel.ts
 
 ## `runs`, `watch`, `wait`, `logs`, `cancel`, `resume`, `clean`
 
-See [Runs](../guide/runs.md). A run is named by its script (`settings`), its number (`12`) or its id (`shop/12`).
+See [Runs](../features/runs.md). A run is named by its script (`settings`), its number (`12`) or its id (`shop/12`).
 
 | Command | Does | JSON lines |
 |---|---|---|
@@ -121,67 +121,11 @@ runs go on.
   and the studio refuses every request without it, from another site, or for another host name.
 - `--no-open` prints the address without opening a browser. `--json` prints `{"url": …}`.
 
-The sidebar holds the **workspace switcher**, the pages, Settings, whether the studio still answers, and the light or
-dark theme; on a phone the pages are in a bar at the bottom. The switcher lists every workspace on this computer.
-**Add a workspace** takes a project's full path (`~/` works) or **Browse** to pick its folder, and offers to make its
-`flow-reel.json` as `init` does. A pill at the top shows the run going on, and how many wait their turn.
-
-**Home** lists what needs you, each with the one action that answers it: a held run, a run that stopped or failed, a
-reel whose app changed or whose script changed since it was made, and runs whose files `clean` would remove, after
-showing how much. Below it are the reels made lately, how the reels are doing over 14 days, what happened (runs
-started in a terminal or by an agent appear within 2 seconds) and the last checks.
-
-**Reels** shows each workspace's reels as cards with a still, their length and their state: current, changed, failed or
-not checked lately. Picking several recomposes them together. **New script** makes `<name>.reel.ts` in the scripts
-folder from a starter that opens the app's address and says one comment; it never replaces a script. A script can also
-be opened by its full path, and **Check all now** checks every reel against its app.
-
-**A reel's page** has the reel's state and facts, **Check against the app** and **Recompose**, and six tabs:
-
-- **Watch** plays the reel with its captions beside its transcript, with its length, size and steps. Clicking a line or
-  the score plays from there. Space or `K` plays and pauses, the arrows move 5 seconds, `L` loops the step being
-  played, `C` turns captions on or off and `F` fills the screen; the speed goes from 0.5× to 2×. Under it are the
-  sound's level every half second, in dBFS, and the **score**: one line per kind, a picture of each step, the steps,
-  comments, sounds, effects and cards, on the reel's clock. **Fold** joins steps without a comment; `[` and `]` zoom,
-  `0` fits and `F` folds.
-- **Notes** keeps notes at moments of the reel, marked on its timeline, and copies the open ones as one request for your
-  agent.
-- **Script** opens the script in an editor, with the lines changed since the reel marked; **Save** (or Ctrl+S) writes
-  it. While you type, it completes flow-reel's and Playwright's words with their docs, shows a word's docs when the
-  pointer rests on it, shows the call the caret is in, closes brackets and quotes, and underlines what TypeScript finds
-  wrong; nothing it needs comes from the network. A save never overwrites a change made elsewhere: the save is refused,
-  and the editor offers to load the file or copy your text. **Run again on save** starts a run each time the file is
-  saved with a change; a save while a run is going waits for it. It stays on until it is turned off or the studio stops.
-- **Share** downloads the video and its captions, writes the Markdown export, makes the GIF and the vertical and square
-  reels in the composer image, copies the chapters, and saves a poster from the frame shown.
-- **Versions** compares a version with the one before it: the steps added, removed or changed, the length and the
-  voice, and both reels side by side.
-- **Files** lists the reel's files with their sizes, checked against its manifest.
-
-**Runs** shows the run going on, the runs waiting their turn, every run in a table filtered by how it ended, and trends:
-today's turns at heavy work and where a run's time goes.
-
-**A run's page** watches one run as it goes, wherever it was started: its phases, its steps with how long each took, its
-log, its journal and why it failed. While it records, the stage shows the app live, with the target of each click and
-typing outlined, and **Full screen**; the picture is grabbed only while someone watches. The score writes its steps as
-the script records. **Hold** stops the run at its next gate, and the bar of a held run says where, who holds it and
-until when, with **Step** and **Release** ([Hold a run](../guide/runs.md#hold-a-run)). **Cancel run** (after asking),
-**Resume** and **Run again** do what `cancel`, `resume --detach` and `compose --detach` do. Closing the page or the
-studio doesn't stop the run.
-
-**Settings** shows what `config` and `key` do, grouped by what they change: the voice, keys, runs (browser automation,
-time limits, history), cards and brand, and checks, with every value in **All values**. Each setting shows the level it
-comes from (workspace, global or default), with a reset. Changes wait in their card until **Save changes** or
-**Discard**, saved to this workspace or every workspace; leaving with changes not saved asks first. Saved keys are
-listed by name, scope, server and store; a key typed into a hidden field is emptied once sent, and no page ever shows a
-key's value. **Try it** speaks one line with the workspace's saved voice and key, as a run would; the local voice is
-tried only while its server runs.
-
-The studio needs no account and no internet: its fonts and code come with flow-reel.
+What it shows, and how to use it: [The studio](../features/studio.md).
 
 ## `config`
 
-Shows and changes the [global configuration](../guide/configuration.md#the-global-configuration), which sets the
+Shows and changes the [global configuration](../features/configuration.md#the-global-configuration), which sets the
 defaults of every workspace on this computer, or the workspace's `flow-reel.json`.
 
 ```sh
@@ -203,7 +147,7 @@ npx flow-reel config list                             # what applies here, and f
 
 Saves the API keys voices use in the system keychain (macOS Keychain, Windows Credential Manager, the Secret Service
 on Linux). Where no keychain answers, as on most CI runners, a key goes in `credentials.json` in the
-[data folder](../guide/runs.md#where-runs-are), which only you can read, and `key set` says so each time.
+[data folder](../features/runs.md#where-runs-are), which only you can read, and `key set` says so each time.
 
 ```sh
 npx flow-reel key set OPENAI_API_KEY                       # asks for the key, without showing it
@@ -249,7 +193,7 @@ itself is never changed.
 npx flow-reel notes reels/settings.reel.ts
 ```
 
-Prints the open [notes](../guide/reels.md#notes-on-a-reel) on a script's reel as one request to paste to an agent:
+Prints the open [notes](../features/reels.md#notes-on-a-reel) on a script's reel as one request to paste to an agent:
 each note's time, step and text. `--json`: one line per open note, with `id`, `ms`, `text`, `at`, `step`, `version`.
 Notes are written in the studio; this command only reads them.
 
@@ -274,7 +218,7 @@ npx flow-reel compare reels/out/a.reel /tmp/a.reel
 ```
 
 Verifies both reels, then compares their steps, comments, voice, audio hashes, step starts (±150 ms) and effects.
-Runs without Docker or FFmpeg. See [Compare two reels](../guide/reels.md#compare-two-reels).
+Runs without Docker or FFmpeg. See [Compare two reels](../features/verify-and-compare.md#compare-two-reels).
 
 | Exit | |
 |---|---|
@@ -286,4 +230,4 @@ Runs without Docker or FFmpeg. See [Compare two reels](../guide/reels.md#compare
 
 | Variable | |
 |---|---|
-| `FLOW_REEL_DATA_DIR` | Where [runs are kept](../guide/runs.md#where-runs-are). |
+| `FLOW_REEL_DATA_DIR` | Where [runs are kept](../features/runs.md#where-runs-are). |

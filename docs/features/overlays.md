@@ -1,7 +1,22 @@
 # Overlays
 
-Overlays are drawn over the app while it runs. A **callout** or a **highlight** points at an element, a **lower
-third** titles what is on screen, and the **keys** a script presses show as keycaps.
+Overlays are drawn over the app while it runs. A **callout** or a **highlight** points at an element, and a **lower
+third** titles what is on screen. The [keys](keys.md) a script presses show too.
+
+```{raw} html
+<video controls preload="metadata" playsinline poster="../../_static/demos/features/overlays.jpg" style="width:100%;border-radius:12px">
+  <source src="https://cdn.codeonym.work/flow-reel/0/v0.8.0/overlays.mp4" type="video/mp4">
+  <track kind="captions" src="../../_static/demos/features/overlays.vtt" srclang="en" label="English">
+</video>
+```
+
+:::{dropdown} The script of this video
+```{literalinclude} ../demos/features/overlays.reel.ts
+:language: ts
+```
+:::
+
+## Use it
 
 ```ts
 comment("Saved views are new in Orbit 2.4.");
@@ -18,23 +33,6 @@ await page.getByRole("button", { name: "Share" }).highlight();
 | `await locator.callout(text, options?)` | `detail?`, `ms?`, `theme?` | A spotlight on the element and a bubble beside it, below or above. |
 | `await locator.highlight(options?)` | `ms?`, `theme?` | The spotlight alone. |
 | `await lowerThird({ title, … })` | `subtitle?`, `ms?`, `theme?` | A bar at the bottom left of the screen. |
-
-## Keys
-
-`press` shows the keys it presses at the bottom of the screen, for 1.2 s from the press, over what comes after, or until the next press shows its own:
-
-```ts
-comment("Ctrl K opens the command palette from anywhere.");
-await page.getByRole("main").press("Control+K");
-await page.keyboard.press("Escape");
-```
-
-- Every `press` shows its keys: `locator.press`, `page.press` and `page.keyboard.press`. Keys are named as on a
-  keyboard: `Ctrl`, `⌘` (`Meta`), `Shift`, `Alt`, `Enter`, `Esc`, `Tab`, `⌫`, the arrows `↑ ↓ ← →`.
-- A single character pressed without a modifier (`press("a")`) is typing and shows nothing, so a password never shows.
-  Type text with `fill` or `type`.
-- Inside `speedUp` or `skip`, nothing is shown.
-- Keys are drawn on the screen, like a lower third: the camera goes on under them.
 
 ## How long they show
 
@@ -57,3 +55,8 @@ while the line is spoken.
 - They follow the [brand](brand.md)'s theme and accent, unless they set their own `theme`.
 - The event log records each as an `overlay` event, with its words, its element's box and how long it showed.
   `compare` checks everything but how long.
+
+## See also
+
+- [Keys](keys.md): keycaps for the shortcuts a script presses.
+- [Brand](brand.md): the overlays' theme and accent.

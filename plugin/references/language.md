@@ -73,8 +73,9 @@ character, including `page.keyboard.type`. `page.mouse.wheel` scrolls smoothly. 
   (`Ctrl` + `K`, `Esc`); a single character without a modifier shows nothing, and nothing shows inside `speedUp` or
   `skip`. A locator's `press` keeps its chained `sound`, `flash` and `zoomIn`.
 - `page.evaluate`, `dispatchEvent` and `page.frame()` run without pointer motion, with a warning. They still count as actions of their step, as do `goto`, `reload`, `goBack`, `goForward`.
-- After a step's last action, the composer waits for network quiet (500 ms, at most 10 s). That is not proof the
-  app finished: wait for the visible result yourself (`await locator.waitFor()`, `expect`-style checks).
+- After a step's last action, the composer waits for network quiet (500 ms, at most 10 s). A request the app repeats
+  on a steady period (polling) isn't waited for once it has started three times the same gap apart. Network quiet is
+  not proof the app finished: wait for the visible result yourself (`await locator.waitFor()`, `expect`-style checks).
 
 ## Sounds
 

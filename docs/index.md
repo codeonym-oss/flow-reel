@@ -47,19 +47,21 @@ npx flow-reel compose reels/settings.reel.ts --voice openai # writes reels/out/s
 
 - **Videos as code.** A reel is built from a script in your repository. Review it in a pull request, and compose it
   again when the UI changes, instead of recording the whole thing again.
-- **Narration that fits.** Each comment is spoken over its step. The video holds the frame until the line is
-  finished, so speech is never cut off or rushed.
-- **Polished by default.** A drawn cursor glides between targets, clicks ripple, and the camera zooms in on what you
-  touch, with no editing.
-- **Designed screens.** [Cards](guide/cards.md) (intro, chapters, features, screenshots, before and after, outro, or
-  your own HTML) and [overlays](guide/overlays.md) (callouts, highlights, lower thirds), all in your
-  [brand](guide/brand.md).
-- **Long waits, handled.** [`speedUp`](guide/picture.md#speed-up-a-wait) fast-forwards a wait;
-  [`skip`](guide/picture.md#skip-a-wait) cuts it and says how long was cut.
+- **Narration that fits.** Each [comment](features/steps-and-comments.md) is spoken over its step. The video holds
+  the frame until the line is finished, so speech is never cut off or rushed.
+- **Polished by default.** A drawn cursor glides between targets, clicks ripple, and the
+  [camera](features/camera.md) zooms in on what you touch, with no editing.
+- **Designed screens.** [Cards](features/cards/index.md) (story cards, code, terminals, diagrams, formulas, charts,
+  tables, quotes, steps, or your own HTML) and [overlays](features/overlays.md) (callouts, highlights, lower thirds),
+  all in your [brand](features/brand.md).
+- **Long waits, handled.** [`speedUp`](features/long-waits.md#speed-up-a-wait) fast-forwards a wait;
+  [`skip`](features/long-waits.md#skip-a-wait) cuts it and says how long was cut.
+- **A studio in your browser.** [Watch a run live](features/studio.md), step through it, use its app when a script
+  [asks for a person](features/asking-a-person.md), and replay reels beside their transcript and score.
 - **Deterministic.** A fixed viewport, clock and random seed, in a pinned container. Composing again gives a matching
-  reel, and [`flow-reel compare`](guide/reels.md#compare-two-reels) proves it.
+  reel, and [`flow-reel compare`](features/verify-and-compare.md#compare-two-reels) proves it.
 - **Runs you can leave.** A compose goes on when its terminal closes, can be watched or cancelled from another one,
-  and [resumes](guide/runs.md) after a crash without recording again.
+  and [resumes](features/runs.md#resume-a-run) after a crash without recording again.
 - **Agent-ready.** A [plugin for Claude Code and Codex](tutorials/with-claude.md) teaches an agent to plan, write,
   compose and review reels for you.
 
@@ -69,70 +71,116 @@ npx flow-reel compose reels/settings.reel.ts --voice openai # writes reels/out/s
 **Use a cloud voice.** OpenAI, Gemini, OpenRouter, Together AI, Groq, ElevenLabs or any OpenAI-compatible server
 speaks a whole script in seconds. The built-in local voice runs on your CPU and takes about a minute a comment.
 **Qwen3-TTS 0.6B is the only built-in local voice today**; any other self-hosted voice can be used through
-`openai-compatible`, if its server speaks OpenAI's speech API. See [Voices](guide/voices.md).
+`openai-compatible`, if its server speaks OpenAI's speech API. See [Voices](features/voices.md).
 :::
 
 ## Where to start
 
-[Quickstart](getting-started/quickstart.md)
-: Install flow-reel and compose a first reel in about five minutes.
+::::{grid} 1 2 2 2
+:gutter: 3
 
-[Your first reel](tutorials/first-reel.md)
-: A full tutorial: plan a story, write the script step by step, compose, review and change it.
+:::{grid-item-card} Quickstart
+:link: getting-started/quickstart
+:link-type: doc
 
-[Make reels with Claude](tutorials/with-claude.md)
-: Install the plugin and ask Claude Code for a demo video. It plans the reel, writes and composes it, then reviews
-  the result.
+Install flow-reel and compose a first reel in about five minutes.
+:::
 
-[Use cases](use-cases.md)
-: Release videos, onboarding tours, pull request demos, docs walkthroughs, localized reels.
+:::{grid-item-card} Your first reel
+:link: tutorials/first-reel
+:link-type: doc
 
-[Script API](reference/script-api.md)
-: Every word, option and default on one page.
+Plan a story, write the script step by step, compose, review and change it.
+:::
+
+:::{grid-item-card} Every feature
+:link: features/index
+:link-type: doc
+
+Each feature in a short reel, with its script, how to use it and every option.
+:::
+
+:::{grid-item-card} Make reels with Claude
+:link: tutorials/with-claude
+:link-type: doc
+
+Install the plugin and ask Claude Code for a demo video. It plans, writes, composes and reviews it.
+:::
+
+::::
 
 ```{toctree}
 :hidden:
-:caption: Getting started
+:caption: Get started
 
 getting-started/installation
 getting-started/quickstart
-demos
-features
-use-cases
-```
-
-```{toctree}
-:hidden:
-:caption: Tutorials
-
 tutorials/first-reel
 tutorials/with-claude
+features/index
+demos
+```
+
+```{toctree}
+:hidden:
+:caption: Write scripts
+
+features/scripts
+features/steps-and-comments
+features/keys
+features/asking-a-person
+features/redact
+features/same-every-time
+```
+
+```{toctree}
+:hidden:
+:caption: Voice and sound
+
+features/voices
+features/sounds
+features/music
+```
+
+```{toctree}
+:hidden:
+:caption: Picture
+
+features/camera
+features/long-waits
+features/overlays
+features/cards/index
+features/brand
+```
+
+```{toctree}
+:hidden:
+:caption: Studio and runs
+
+features/studio
+features/runs
+features/checks
+```
+
+```{toctree}
+:hidden:
+:caption: Reels
+
+features/reels
+features/verify-and-compare
+features/share-and-export
+features/configuration
+```
+
+```{toctree}
+:hidden:
+:caption: Guides
+
 tutorials/launch-video
-```
-
-```{toctree}
-:hidden:
-:caption: Guide
-
-guide/scripts
-guide/picture
-guide/cards
-guide/overlays
-guide/brand
-guide/sounds
-guide/voices
-guide/configuration
-guide/runs
-guide/reels
-```
-
-```{toctree}
-:hidden:
-:caption: Recipes
-
 recipes/check-reels-in-ci
 recipes/localized-reels
 recipes/embed-a-reel
+use-cases
 ```
 
 ```{toctree}
