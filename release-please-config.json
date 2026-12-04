@@ -5,7 +5,12 @@
   "include-v-in-tag": true,
   "bump-minor-pre-major": true,
   "packages": {
-    ".": { "changelog-path": "CHANGELOG.md", "initial-version": "0.1.0", "exclude-paths": ["plugin"] },
+    ".": {
+      "package-name": "",
+      "changelog-path": "CHANGELOG.md",
+      "initial-version": "0.1.0",
+      "exclude-paths": ["plugin"]
+    },
     "plugin": {
       "release-type": "simple",
       "component": "flow-reel-plugin",
