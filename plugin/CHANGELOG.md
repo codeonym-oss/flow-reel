@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/codeonym-oss/flow-reel/compare/flow-reel-plugin-v0.9.0...flow-reel-plugin-v0.10.0) (2026-12-08)
+
+
+### Features
+
+* diagram and steps cards build beat by beat ([#324](https://github.com/codeonym-oss/flow-reel/issues/324)) ([#328](https://github.com/codeonym-oss/flow-reel/issues/328)) ([5817a29](https://github.com/codeonym-oss/flow-reel/commit/5817a2982aa1fbf83f7bcdb11ccdc98fc4b87af0))
+
 ## [0.9.0](https://github.com/codeonym-oss/flow-reel/compare/flow-reel-plugin-v0.8.0...flow-reel-plugin-v0.9.0) (2026-12-02)
 
 
