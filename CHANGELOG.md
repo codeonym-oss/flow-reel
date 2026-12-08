@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.0](https://github.com/codeonym-oss/flow-reel/compare/v0.8.1...v0.9.0) (2026-12-08)
+
+
+### Features
+
+* diagram and steps cards build beat by beat ([#324](https://github.com/codeonym-oss/flow-reel/issues/324)) ([#328](https://github.com/codeonym-oss/flow-reel/issues/328)) ([5817a29](https://github.com/codeonym-oss/flow-reel/commit/5817a2982aa1fbf83f7bcdb11ccdc98fc4b87af0))
+
+
+### Bug Fixes
+
+* the composer's browser never offers to save a password ([#326](https://github.com/codeonym-oss/flow-reel/issues/326)) ([0bc8590](https://github.com/codeonym-oss/flow-reel/commit/0bc8590cbfbac3bc8fbc022c783634ca91af9cd3)), closes [#325](https://github.com/codeonym-oss/flow-reel/issues/325)
+
 ## [0.8.1](https://github.com/codeonym-oss/flow-reel/compare/v0.8.0...v0.8.1) (2026-12-03)
 
 
