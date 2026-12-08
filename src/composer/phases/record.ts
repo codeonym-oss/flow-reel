@@ -112,9 +112,21 @@ export function stageOf({ clock, events, timer, scriptsDir, dir, brand, holds, a
     card: cardWords(async (word, args) => {
       timer.outsideStretch(`card.${word}`);
       const request = cardRequest(word, args, { root: scriptsDir, dir }, brand);
-      if (request.card === "diagram") await checkDiagram(request.props.diagram as string);
+      if (request.card === "diagram") {
+        const beats = request.props.beats as { through?: number }[] | undefined;
+        await checkDiagram(request.props.diagram as string, beats?.map((b) => b.through));
+      }
       if (request.card === "formula") await checkFormulas(request.props.formulas as string[]);
+      // Beats (GH-324 decision 001): the first sentence opens the card's step, and each other one is a step with no
+      // action, said while the card shows; the script's next action opens a step of its own.
+      const says = (request.props.beats as (string | { say: string })[] | undefined)?.map((b) => typeof b === "string" ? b : b.say) ?? [];
+      if (says.length) timer.comment(says[0]);
       await timer.action(async () => { events.push({ t: clock.now(), ...request }); });
+      for (const say of says.slice(1)) {
+        timer.comment(say);
+        await timer.action(async () => {});
+      }
+      if (says.length) await timer.close();
     }),
     async interrupt(message, options, appeared) {
       const settings = interruptSettings(message, options as InterruptCall | undefined);

@@ -176,13 +176,13 @@ export default script({ url: "http://localhost:4173/" }, async ({ page, comment,
 | `card.image(image, { … }?)` | `kicker?`, `title?`, `caption?`, `frame?: "browser"` (default), `"phone"` or `"none"`, `fit?: "cover"` or `"contain"`, `url?` (the browser bar's) |
 | `card.compare({ … })` | `before`, `after`, `kicker?`, `title?`, `labels?` (two; "Before" and "After") |
 | `card.code({ … })` | `code` or `file` (in the scripts folder), `lines?` (one range of the file, `"10-30"`), `language?` (from the file's ending), `label?`, `highlight?` (`"4-6,9"`), `reveal?: "lines"` (default), `"type"` or `"none"`, `kicker?`, `title?` |
-| `card.diagram({ … })` | `diagram` (Mermaid) or `file` (a `.mmd` file), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
+| `card.diagram({ … })` | `diagram` (Mermaid) or `file` (a `.mmd` file), `reveal?: "build"` (default) or `"none"`, `beats?` (below), `kicker?`, `title?` |
 | `card.formula({ … })` | `formula` (TeX; a blank line starts the next, up to six) or `file` (a `.tex` file), `reveal?: "build"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.chart({ … })` | `kind: "bar"`, `"line"` or `"donut"`, `labels` (up to 24), `series` (up to six `{ name?, values }`; one for a donut), `unit?`, `reveal?: "grow"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.table({ … })` | `columns` (two to six), `rows` (up to ten, a cell for each column: text or a number), `highlight?` (a row's number, from 1), `reveal?: "rows"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.terminal({ … })` | `lines` (`{ command }` typed, `{ output }` shown), `prompt?` (`"$"`), `label?`, `reveal?: "type"` (default) or `"none"`, `kicker?`, `title?` |
 | `card.quote({ … })` | `quote`, `author?`, `role?` (under the author), `image?` (the author's picture, shown round); the longer the quote, the smaller its words |
-| `card.steps({ … })` | `steps` (two to six short texts), `reveal?: "steps"` (default) or `"none"`, `kicker?`, `title?`; a line draws itself across numbered dots, each step showing as it reaches it |
+| `card.steps({ … })` | `steps` (two to six short texts), `reveal?: "steps"` (default) or `"none"`, `kicker?`, `title?`, `beats?` (one sentence per step, below); a line draws itself across numbered dots, each step showing as it reaches it |
 | `card.outro({ … })` | `title`, `url?` (a button), `links?` (up to four) |
 | `card.custom(page, props?, options?)` | any JSON props, for an HTML page of your own |
 
@@ -236,6 +236,37 @@ export default script({ url: "http://localhost:4173/" }, async ({ comment, card 
   comment is about.
 - **`card.terminal`** runs nothing: it plays what the script writes. At most 24 rows.
 - Give each one a comment long enough to read it: the build takes 60% of the card.
+
+### Beats: a diagram or steps told part by part
+
+A comment said over a whole diagram can't say which part it is about. **Beats** tell it part by part: each beat is a
+sentence, said while its part builds. A flowchart or sequence diagram takes them, and so do steps:
+
+```ts
+import { script } from "flow-reel";
+
+export default script({ url: "http://localhost:4173/" }, async ({ card }) => {
+  await card.diagram({ title: "Who talks to whom", diagram: `sequenceDiagram
+  participant B as Browser
+  participant K as Keycloak
+  B->>K: username and password
+  K->>B: one-time code`, beats: [
+    { through: 3, say: "Two parties: the browser and Keycloak." },
+    { through: 4, say: "The browser sends the password." },
+    { say: "Keycloak answers with a one-time code." },
+  ] });
+  await card.steps({ steps: ["Merge", "Tag", "Publish"], beats: ["We merge.", "Then tag the release.", "And publish it."] });
+});
+```
+
+- A diagram's beat builds the source's lines up to its `through`, counted from 1, the diagram's first line; the last
+  beat builds the rest and takes no `through`. The parts build in the source's order: a participant with its box,
+  name and life line together, then the messages and notes as written; a flowchart's nodes where first named, its
+  edges in order. At least two beats; a beat whose lines draw nothing throws where the card is written.
+- A steps card takes one sentence per step; each step lights as its sentence starts.
+- Each beat is a step, like a comment's, with a caption. The card stays until the last beat is said, so it takes no
+  `ms`; give it no `comment` before it, which would be a step of its own over the app.
+- Other diagram types (class, state, timeline…) take no beats: they build in reading order, under one comment.
 
 ### Custom cards
 

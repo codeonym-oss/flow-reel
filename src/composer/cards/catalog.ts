@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { type ScriptFiles, scriptFile } from "./brand.ts";
 import { type PageContext, esc, scriptUrl } from "./page.ts";
 import { formatDuration } from "../effects.ts";
+import { beatSpans } from "./beats.ts";
 import { codeBody } from "./code.ts";
 import { chartBody } from "./chart.ts";
 import { diagramBody } from "./diagram.ts";
@@ -26,7 +27,12 @@ interface Drawing extends PageContext {
   /** A chapter's place among the script's chapters, counted when the script has run. */
   chapter?: { number: number; total: number };
 }
-interface Kind { props: Record<string, PropSpec>; body(props: Record<string, unknown>, context: Drawing): string }
+interface Kind {
+  props: Record<string, PropSpec>;
+  /** Checks what the props say together, once each is checked on its own; throws naming `word`. */
+  check?(props: Record<string, unknown>, word: string): void;
+  body(props: Record<string, unknown>, context: Drawing): string;
+}
 
 /** Whether a theme's background is light, by its luminance. */
 const isLight = (hex: string) => {
@@ -191,19 +197,30 @@ ${p.image ? `<img src="${p.image}" alt="">` : "<i></i>"}<div>${p.author ? `<b>${
   // lights up as the line reaches it.
   steps: {
     props: { steps: { type: "texts", required: true, min: 2, max: 6 }, kicker: { type: "text" }, title: { type: "text" },
-      reveal: { type: "choice", choices: ["steps", "none"] } },
+      reveal: { type: "choice", choices: ["steps", "none"] }, beats: { type: "texts", min: 2, max: 6 } },
+    // Beats (GH-324): one sentence per step, said as it lights up.
+    check: (p, word) => {
+      if (p.beats === undefined) return;
+      if (p.reveal === "none") throw new Error(`${word}: beats light the steps up, so they don't go with reveal: "none"`);
+      const [steps, beats] = [p.steps as string[], p.beats as string[]];
+      if (beats.length !== steps.length) throw new Error(`${word}: beats must have one sentence per step: ${steps.length}, got ${beats.length}`);
+    },
     body: (p, c) => {
       const steps = p.steps as string[];
       const n = steps.length;
       const playing = p.reveal !== "none";
-      const start = playing ? c.enterMs + 150 : 0;
-      const end = playing ? Math.max(start + 400, c.durationMs * 0.6) : 0;
-      const at = (i: number) => Math.round(start + (end - start) * i / (n - 1));
+      const beats = p.beatsMs as number[] | undefined;
+      const { start, end } = playing ? beatSpans(undefined, c.durationMs, c.enterMs)[0] : { start: 0, end: 0 };
+      // With beats (GH-324), each step lights as its beat starts, the line reaching it then.
+      const at = (i: number) => Math.round(beats ? beatSpans(beats, c.durationMs, c.enterMs)[i].start : start + (end - start) * i / (n - 1));
+      const line = !playing ? "" : beats ? `animation:reach-line ${at(n - 1) - at(0)}ms linear ${at(0)}ms both}
+@keyframes reach-line{${steps.map((_, i) => `${((at(i) - at(0)) / (at(n - 1) - at(0)) * 100).toFixed(2)}%{transform:scaleX(${(i / (n - 1)).toFixed(4)})}`).join("")}`
+        : `animation:fr-grow ${end - start}ms linear ${start}ms both`;
       return `<style>
 .track{position:relative;display:grid;grid-template-columns:repeat(${n},minmax(0,1fr));margin-top:${p.title || p.kicker ? 5.4 : 0}rem}
 .line{position:absolute;top:2.3rem;left:${50 / n}%;right:${50 / n}%;height:.3rem;border-radius:1rem;background:var(--fr-line);overflow:hidden}
 .line i{display:block;height:100%;background:var(--fr-accent);transform-origin:left;
-  ${playing ? `animation:fr-grow ${end - start}ms linear ${start}ms both` : ""}}
+  ${line}}
 .step{position:relative;display:flex;flex-direction:column;align-items:center;gap:2rem;padding:0 1.4rem;text-align:center}
 .step b{width:4.9rem;height:4.9rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fr-font-heading);
   font-size:2rem;font-variant-numeric:tabular-nums;background:var(--fr-accent);color:var(--fr-on-accent);box-shadow:0 0 0 .6rem var(--fr-bg)}
@@ -309,6 +326,7 @@ export function checkProps(kind: Exclude<BuiltInKind, "skip" | "code" | "diagram
     }
     props[name] = v;
   }
+  (KINDS[kind] as Kind).check?.(props, word);
   return { props, files };
 }
 

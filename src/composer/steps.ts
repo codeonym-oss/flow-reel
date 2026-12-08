@@ -186,6 +186,12 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
     });
   }
 
+  /** Ends the open step, so the script's next action opens one of its own: a card's last beat (GH-324) ends there. */
+  async function close() {
+    await ready;
+    await end();
+  }
+
   /** Lays down the comments still queued and ends the last step; call it after the script returns. */
   async function finish() {
     await layDown();
@@ -193,5 +199,5 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
     closeOverlays();
   }
 
-  return { steps, comment, action, speedUp, skip, overlay, keys, outsideStretch, outsideSkip, finish };
+  return { steps, comment, action, speedUp, skip, overlay, keys, outsideStretch, outsideSkip, close, finish };
 }

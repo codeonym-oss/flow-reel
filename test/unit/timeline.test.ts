@@ -227,6 +227,22 @@ describe("cards (GH-76 decision 002)", () => {
     expect([500, 2000].map(plan.mapTime)).toEqual([500, 5000]);
   });
 
+  it("says a card's beats one after another inside it, and lasts until the last one is said (GH-324)", () => {
+    // Clips of 2 s, 3 s and 1 s: each beat holds its clip plus 200 ms, so beats start 0, 2.2 and 5.4 s after the first.
+    const steps = [step(0, 500, 700, 2000), step(1, 800, 1000, 3000), step(2, 1100, 1300, 1000), step(3, 1400, 2000)];
+    const plan = planTimeline(steps, { fps: 30, frames: 600, cutMs: 0, cards: [{ t: 600, beats: 3 }] });
+    expect(plan.cards).toEqual([{ id: "card0", frame: 18, frames: 195, startMs: 600, endMs: 7100 }]);
+    expect(plan.steps.map(({ startMs, actionEndMs, endMs }) => [startMs, actionEndMs, endMs]))
+      .toEqual([[500, 2700, 2700], [2700, 2700, 5900], [5900, 5900, 7800], [7900, 8400, 8500]]);
+    // Nothing is held for a beat: the card covers them all.
+    expect(plan.insertions).toEqual([{ frame: 18, frames: 195, card: { id: "card0" } }]);
+  });
+
+  it("refuses beats its steps can't hold", () => {
+    expect(() => planTimeline([step(0, 500, 700, 2000)], { fps: 30, frames: 600, cutMs: 0, cards: [{ t: 600, beats: 2 }] }))
+      .toThrow(/the card shown at 600 ms has 2 beats, but only 1 step from its own/);
+  });
+
   it("lasts until its step's comment ends, or exactly its ms", () => {
     // A 6 s comment from 500 ms needs the video until 6.7 s; the card starts at 1 s, so it lasts 5.7 s.
     const long = planTimeline([step(0, 500, 1200, 6000)], { fps: 30, frames: 600, cutMs: 0, cards: [{ t: 1000 }] });

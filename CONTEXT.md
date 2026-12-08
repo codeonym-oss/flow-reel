@@ -75,6 +75,11 @@ image, a before and after, code, a diagram, a chart, a table, a terminal session
 left. The skip card is a card too.
 _Avoid:_ slide, title screen, frame (a frame is one picture of the video).
 
+**Beat**
+A part of a diagram or steps card and the sentence said while it builds, written in the card's `beats`. Each beat is
+a step of its own, said while the card shows.
+_Avoid:_ slide, segment, chunk.
+
 **Custom card**
 A card the person writes as an HTML page in the scripts folder, with its own CSS, JavaScript, images and fonts, and
 shows with `card.custom(page, props)`.

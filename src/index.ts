@@ -103,6 +103,12 @@ export interface DiagramCard extends CardOptions {
   file?: string;
   /** `"build"` part by part (the default), or `"none"`: whole from the start. */
   reveal?: "build" | "none";
+  /**
+   * The diagram told part by part, for a flowchart or a sequence diagram: each beat builds the source's lines up to its
+   * `through` (counted from 1, the diagram's first line) while its sentence is said, and the last beat the rest. Each
+   * beat is a step of its own, like a comment's, and the card stays until the last one is said.
+   */
+  beats?: { through?: number; say: string }[];
   kicker?: string;
   title?: string;
 }
@@ -180,6 +186,11 @@ export interface StepsCard extends CardOptions {
   steps: string[];
   /** `"steps"` one after another (the default), or `"none"`: all from the start. */
   reveal?: "steps" | "none";
+  /**
+   * One sentence per step, said as the step lights up. Each beat is a step of its own, like a comment's, and the card
+   * stays until the last one is said.
+   */
+  beats?: string[];
   kicker?: string;
   title?: string;
 }

@@ -21,11 +21,18 @@ A steps card shows a short process: a line draws itself across numbered dots, an
 await card.steps({ title: "Ship a reel", steps: ["Write the script", "Compose it", "Check it in CI", "Share it"] });
 ```
 
+With `beats`, one sentence per step, each step lights as its sentence starts. Each beat is a step with its caption, as
+a comment is, and the card shows until the last one is said:
+
+```ts
+await card.steps({ steps: ["Merge", "Tag", "Publish"], beats: ["We merge.", "Then tag the release.", "And publish it."] });
+```
+
 ## Props
 
 | Word | Props |
 |---|---|
-| `card.steps({ … })` | `steps` (two to six short texts), `reveal?: "steps"` (default) or `"none"`, `kicker?`, `title?`. A line draws itself across numbered dots, and each step shows as it reaches it. |
+| `card.steps({ … })` | `steps` (two to six short texts), `reveal?: "steps"` (default) or `"none"`, `beats?` (one sentence per step), `kicker?`, `title?`. A line draws itself across numbered dots, and each step shows as it reaches it. |
 
 ## See also
 

@@ -207,6 +207,40 @@ describe("diagram cards (GH-247)", () => {
       .toBe(createHash("sha256").update(rgb(clips["diagram-flow-again"])).digest("hex"));
   });
 
+  it("builds a diagram beat by beat, in its source's order, each beat from its own start (GH-324)", async () => {
+    const signIn = `sequenceDiagram
+  participant B as Browser
+  participant W as AiCA web
+  participant K as Keycloak
+  B->>W: open AiCA
+  W->>B: redirect to Keycloak
+  B->>K: username and password
+  K->>B: one-time code`;
+    const beats = [{ through: 4, say: "Three parties." }, { through: 6, say: "The redirect." }, { say: "The sign-in." }];
+    const saved = `flowchart LR
+  UI[Views menu] --> API[/views API/]
+  API --> DB[(Postgres)]
+  API --> Cache{{Cache}}`;
+    // Beats at 0, 2 and 4 s of a 6 s card: each builds by 60% of its span, then holds until the next one.
+    const beatsMs = [0, 2000, 4000];
+    const jobs = [
+      job("diagram-beats", "diagram", { ...props({ diagram: signIn, beats }), beatsMs }, { frames: 180, enter: "cut", exit: "cut" }),
+      job("diagram-beats-flow", "diagram", { ...props({ diagram: saved, beats: [{ through: 2, say: "a" }, { through: 3, say: "b" }, { say: "c" }] }), beatsMs },
+        { frames: 180, enter: "cut", exit: "cut" }),
+    ];
+    const clips = await render(jobs, join(dir, "diagram-beats"));
+    for (const { id } of jobs) {
+      const f = rgb(clips[id]);
+      for (const frame of [50, 110, 170]) still(clips[id], frame, join(dir, `${id}-${frame}.png`));
+      // Still between beats, and more drawn at each one.
+      expect(drawn(f, 50), id).toBe(drawn(f, 59));
+      expect(drawn(f, 110), id).toBe(drawn(f, 119));
+      expect(drawn(f, 50), id).toBeGreaterThan(drawn(f, 0));
+      expect(drawn(f, 110), id).toBeGreaterThan(drawn(f, 59));
+      expect(drawn(f, 170), id).toBeGreaterThan(drawn(f, 119));
+    }
+  });
+
   it("fails the render with Mermaid's message when the diagram has a syntax error", async () => {
     await expect(render([job("diagram-bad", "diagram", props({ diagram: "flowchart LR\n  A --> B\n  B --> --> C\n  C --> D" }))], join(dir, "diagram-bad")))
       .rejects.toThrow(/card.diagram\(\): the card page couldn't get ready: .*Parse error on line 3/s);

@@ -38,6 +38,17 @@ describe("planReel", () => {
     expect(plan.log.events.map((e) => e.type)).toEqual(["click", "card", "card"]);
   });
 
+  it("tells a card with beats where each beat starts in it (GH-324)", () => {
+    const clip = (step: number, durationMs: number) => ({ step, audio: { ...audio, file: `audio/00${step}.wav`, durationMs } });
+    const beats = { ...cues, steps: [{ index: 0, comment: "Merge.", startMs: 500, actionEndMs: 650, endMs: 700 },
+      { index: 1, comment: "Tag.", startMs: 800, actionEndMs: 800, endMs: 1000 }, { index: 2, comment: "Publish.", startMs: 1100, actionEndMs: 1100, endMs: 1300 }],
+    events: [{ t: 600, type: "card" as const, card: "steps" as const, props: { steps: ["Merge", "Tag", "Publish"], beats: ["Merge.", "Tag.", "Publish."] },
+      files: [], enter: "fade" as const, exit: "fade" as const, theme: "ink" as const }] };
+    const plan = planReel(beats, { ...voiced, clips: [clip(0, 2000), clip(1, 3000), clip(2, 1000)] }, { brand: {}, sound: false });
+    expect(plan.cards).toMatchObject([{ id: "card0", kind: "steps", frames: 195, props: { beatsMs: [0, 2100, 5300] } }]);
+    expect(plan.timeline.steps.map((s) => s.startMs)).toEqual([500, 2700, 5900]);
+  });
+
   it("makes a reel's text that is in sync, and refuses one that isn't", () => {
     const plan = planReel(cues, voiced, { brand: {}, sound: true });
     const durationMs = (plan.timeline.frames - plan.timeline.cutFrames) * 1000 / 30;

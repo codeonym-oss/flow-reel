@@ -43,6 +43,15 @@ const pick = (value: Record<string, unknown>, keys: readonly string[]) =>
 
 /** A checked call of `card.<word>(…)`: the card event without its time. */
 export function cardRequest(word: CardWord, args: readonly unknown[], files: ScriptFiles, brand: Brand): Omit<CardEvent, "t"> {
+  const request = checkedRequest(word, args, files, brand);
+  // A card with beats (GH-324) lasts until its last beat is said.
+  if (request.props.beats !== undefined && request.ms !== undefined) {
+    throw new Error(`card.${word}(): a card with beats shows until its last beat is said, so it takes no ms`);
+  }
+  return request;
+}
+
+function checkedRequest(word: CardWord, args: readonly unknown[], files: ScriptFiles, brand: Brand): Omit<CardEvent, "t"> {
   if (word === "custom") {
     const [path, props, options] = args;
     const who = "card.custom()";

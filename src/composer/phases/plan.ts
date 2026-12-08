@@ -22,13 +22,14 @@ export function planReel(cues: CueSheet, voiced: Voiced, { brand, sound }: { bra
   const skips = seen.flatMap((e) => e.type === "skip" ? [e] : []);
   const cards = seen.flatMap((e) => e.type === "card" ? [e] : []);
   const { mapTime, mapDuration, ...timeline } = planTimeline(steps, { fps, frames: cues.capture.frames, cutMs: cues.capture.cutMs, speedUps,
-    skips: skips.map(({ t, durationMs }) => ({ t, durationMs })), cards: cards.map(({ t, ms }) => ({ t, ms })), gaps: cues.capture.gaps });
+    skips: skips.map(({ t, durationMs }) => ({ t, durationMs })), cards: cards.map(({ t, ms, props }) => ({ t, ms, ...(Array.isArray(props.beats) ? { beats: props.beats.length } : {}) })),
+    gaps: cues.capture.gaps });
   const log: EventLog = { version: 6, autoZoom, events: retimeEvents(seen, { ...timeline, mapTime, mapDuration }) };
   const errors = validateEvents(log);
   if (errors.length) throw new Error(`recording events are invalid:\n  ${errors.join("\n  ")}`);
   // Chapters are numbered once the script has run (GH-76 decision 002).
   const chapters = cards.filter((e) => e.card === "chapter");
-  const jobs = timeline.cards.map(({ id, frame, frames }): CardJob => {
+  const jobs = timeline.cards.map(({ id, frame, frames, startMs }): CardJob => {
     const index = Number(id.replace(/^\D+/, ""));
     if (id.startsWith("skip")) {
       const skip = skips[index];
@@ -37,7 +38,11 @@ export function planReel(cues: CueSheet, voiced: Voiced, { brand, sound }: { bra
     }
     const card = cards[index];
     const number = chapters.indexOf(card) + 1;
-    return { id, kind: card.card, props: card.props, ...(card.card === "custom" ? { page: card.files[0].path } : {}),
+    // Where each beat starts in the card (GH-324): its step's start, from the card's.
+    const beats = Array.isArray(card.props.beats) ? card.props.beats.length : 0;
+    const first = beats ? timeline.steps.findIndex((s) => s.startMs <= startMs && startMs < s.endMs) : -1;
+    const props = beats ? { ...card.props, beatsMs: timeline.steps.slice(first, first + beats).map((s) => Math.max(0, Math.round(s.startMs - startMs))) } : card.props;
+    return { id, kind: card.card, props, ...(card.card === "custom" ? { page: card.files[0].path } : {}),
       theme: themeFor(card.theme, brand), enter: card.enter, exit: card.exit, frame, frames,
       ...(number ? { chapter: { number, total: chapters.length } } : {}) };
   });

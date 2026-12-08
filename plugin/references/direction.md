@@ -59,7 +59,8 @@ A card stops the app and plays a designed screen; the app resumes exactly where 
 - **`card.image`** shows what the app can't show live: the mobile view (`frame: "phone"`), a picture
   (`frame: "none"`, `fit: "contain"`), another page (`frame: "browser"`, with its `url`).
 - **Explaining cards** show what lies behind the screen, when the story needs it: **`card.code`** for the few lines a
-  developer would copy, **`card.diagram`** for how the parts talk (Mermaid, never a pasted image of one),
+  developer would copy, **`card.diagram`** for how the parts talk (Mermaid, never a pasted image of one; told part by
+  part with `beats` when it has more than a few parts),
   **`card.chart`** for a gain worth a number ("40% faster"), **`card.terminal`** for the command that sets it up. One
   idea each; the comment says what to look at.
 - **`card.compare`** contrasts the old screen with the new one; take both screenshots, the same size.

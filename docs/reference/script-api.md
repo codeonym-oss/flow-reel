@@ -87,13 +87,13 @@ await page.getByRole("button", { name: "Save" }).comment("Save it.").sound(Sound
 | `card.image(image, { … }?)` | `kicker?`, `title?`, `caption?`, `frame?: "browser" \| "phone" \| "none"`, `fit?: "cover" \| "contain"`, `url?` |
 | `card.compare({ … })` | `before`, `after`, `kicker?`, `title?`, `labels?: [string, string]` |
 | `card.code({ … })` | `code` or `file` (with `lines?`), `language?`, `label?`, `highlight?`, `reveal?: "lines" \| "type" \| "none"`, `kicker?`, `title?` |
-| `card.diagram({ … })` | `diagram` or `file` (Mermaid), `reveal?: "build" \| "none"`, `kicker?`, `title?` |
+| `card.diagram({ … })` | `diagram` or `file` (Mermaid), `reveal?: "build" \| "none"`, `beats?: { through?, say }[]`, `kicker?`, `title?` |
 | `card.formula({ … })` | `formula` or `file` (TeX), `reveal?: "build" \| "none"`, `kicker?`, `title?` |
 | `card.chart({ … })` | `kind: "bar" \| "line" \| "donut"`, `labels`, `series: { name?, values }[]`, `unit?`, `reveal?: "grow" \| "none"`, `kicker?`, `title?` |
 | `card.table({ … })` | `columns`, `rows`, `highlight?` (a row), `reveal?: "rows" \| "none"`, `kicker?`, `title?` |
 | `card.terminal({ … })` | `lines: ({ command } \| { output })[]`, `prompt?`, `label?`, `reveal?: "type" \| "none"`, `kicker?`, `title?` |
 | `card.quote({ … })` | `quote`, `author?`, `role?`, `image?` |
-| `card.steps({ … })` | `steps`, `reveal?: "steps" \| "none"`, `kicker?`, `title?` |
+| `card.steps({ … })` | `steps`, `reveal?: "steps" \| "none"`, `beats?: string[]`, `kicker?`, `title?` |
 | `card.outro({ … })` | `title`, `url?`, `links?` (up to 4) |
 | `card.custom(page, props?, options?)` | any JSON props |
 
