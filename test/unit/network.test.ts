@@ -5,8 +5,8 @@ import { trackNetwork } from "../../src/adapters/playwright/network.ts";
 
 // A page that only emits request events, at times scheduled on a fake clock that sleep() moves forward.
 type Event = "request" | "requestfinished" | "requestfailed";
-const request = (url = "/api/items", resourceType = "fetch") =>
-  ({ method: () => "GET", url: () => url, resourceType: () => resourceType });
+const request = (url = "/api/items", resourceType = "fetch", headers: Record<string, string> = {}) =>
+  ({ method: () => "GET", url: () => url, resourceType: () => resourceType, headers: () => headers });
 
 function fakePage(schedule: readonly (readonly [at: number, event: Event, request: ReturnType<typeof request>])[] = []) {
   const page = new EventEmitter();
@@ -81,5 +81,14 @@ describe("trackNetwork", () => {
     page.emit("request", refresh);
     expect(await network.idle()).toBe(true);
     expect(clock.now()).toBeGreaterThanOrEqual(5500);
+  });
+
+  it("ignores prefetches, which only warm a cache for a page the viewer may open next", async () => {
+    const { page, network, clock } = fakePage();
+    page.emit("request", request("/chats/1?_rsc=a", "fetch", { "next-router-prefetch": "1" }));
+    page.emit("request", request("/chats/2", "document", { "sec-purpose": "prefetch" }));
+    page.emit("request", request("/chats/3", "other", { purpose: "prefetch" }));
+    expect(await network.idle()).toBe(true);
+    expect(clock.now()).toBe(0);
   });
 });

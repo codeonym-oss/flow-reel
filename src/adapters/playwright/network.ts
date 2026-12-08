@@ -8,6 +8,14 @@ const POLL_MS = 50;
 // How far a gap may stray from the one before and still keep a request's period.
 const PERIOD_TOLERANCE = { ms: 50, share: 0.1 };
 
+// A prefetch only warms a cache for a page the viewer may open next: nothing on screen waits for it. An app that
+// prefetches every link it shows (Next.js does) would otherwise keep the page loading for seconds after each step.
+const prefetch = (request: Request) => {
+  const headers = request.headers();
+  return headers["next-router-prefetch"] === "1" ||
+    headers["sec-purpose"]?.startsWith("prefetch") === true || headers["purpose"] === "prefetch";
+};
+
 export interface NetworkOptions {
   clock?: { now(): number };
   sleep?: (ms: number) => Promise<void>;
@@ -34,7 +42,7 @@ export function trackNetwork(page: Page, options: NetworkOptions = {}) {
       Math.abs(gap - before.gap) <= Math.max(PERIOD_TOLERANCE.ms, before.gap * PERIOD_TOLERANCE.share);
   };
   page.on("request", (request) => {
-    if (request.resourceType() === "eventsource" || polled(request)) return;
+    if (request.resourceType() === "eventsource" || prefetch(request) || polled(request)) return;
     counting.add(request);
     inFlight++;
     lastChange = clock.now();

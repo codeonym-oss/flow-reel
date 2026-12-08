@@ -54,7 +54,9 @@ After a step's last action, the composer waits for network quiet (500 ms with no
 captures another 100 ms. A timeout prints a warning and goes on.
 
 A request the app repeats on a steady period, as an app that polls does, isn't waited for once it has started three
-times the same gap apart. A request off its period, such as a refresh the step asked for, is.
+times the same gap apart. A request off its period, such as a refresh the step asked for, is. A prefetch (a request
+sent with `Sec-Purpose: prefetch`, `Purpose: prefetch` or Next.js's `Next-Router-Prefetch: 1`) only warms a cache for
+a page the viewer may open next, so it isn't waited for either.
 
 Network quiet doesn't prove your app has finished. **Wait for the visible result yourself** before marking it with a
 sound or moving on:
