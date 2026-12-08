@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/codeonym-oss/flow-reel/compare/v0.9.0...v0.9.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* the loading wait before a step ignores prefetches ([#329](https://github.com/codeonym-oss/flow-reel/issues/329)) ([6d96d73](https://github.com/codeonym-oss/flow-reel/commit/6d96d73e1720ea178db1c3f113443eb48039ce81))
+
 ## [0.9.0](https://github.com/codeonym-oss/flow-reel/compare/v0.8.1...v0.9.0) (2026-12-08)
 
 
