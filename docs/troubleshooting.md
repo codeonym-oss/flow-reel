@@ -103,7 +103,7 @@ browser and renderer printed, and `npx flow-reel runs` says what can be done wit
   `fill`) where the viewer should see it.
 
 **"the page was still loading after 10 s; going on"**
-: The app keeps polling, or a request hangs. It's harmless and the step continues, but make sure the script waits
+: The app keeps loading something that isn't a poll or a prefetch, or a request hangs. It's harmless and the step continues, but make sure the script waits
   for its real result.
 
 **A wait inside `speedUp` or `skip` times out after 30 s**

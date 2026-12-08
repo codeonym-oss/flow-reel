@@ -21,7 +21,7 @@ browser and renderer printed, and `npx flow-reel runs` says what can be done wit
 | The page shows a login | The composer's browser is fresh. | See `exploring.md`, "Logins and data". |
 | A locator times out | The label changed, the element isn't there yet, or something covers it. | Re-explore that screen; wait for the state that precedes it; close the overlay with a real action. Don't add sleeps. |
 | A warning "`evaluate()` runs without cursor motion" | `evaluate`, `dispatchEvent` or a frame action. | Use a pointer action (`click`, `fill`) where the viewer should see it. |
-| "the page was still loading after 10 s; going on" | The app keeps polling, or a request hangs. | Harmless; the step continues. Make sure the script waits for its real result. |
+| "the page was still loading after 10 s; going on" | The app keeps loading something that isn't a poll or a prefetch, or a request hangs. | Harmless; the step continues. Make sure the script waits for its real result. |
 | A success sound before the success | The sound is placed before the wait. | Move it after `await …waitFor()`. |
 | A zoom cuts off the target | Bounds were taken before the target moved or grew. | Wait for the layout to settle before the step; or frame it with `zoomIn` on a larger container. |
 | A picture looks soft | `zoomIn` scale above 4/3. | Lower the scale, or accept it for small text only. |
