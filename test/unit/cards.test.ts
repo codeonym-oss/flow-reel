@@ -33,6 +33,10 @@ describe("card words (GH-76 decisions 001 and 002)", () => {
     expect(() => cardRequest("quote", [{ author: "Ana" }], files, {})).toThrow("card.quote()");
     expect(cardRequest("steps", [{ steps: ["Merge", "Tag"], reveal: "none" }], files, {})).toMatchObject({ props: { steps: ["Merge", "Tag"], reveal: "none" } });
     expect(() => cardRequest("steps", [{ steps: ["Only one"] }], files, {})).toThrow("card.steps(): steps must be a list of 2 to 6 non-empty texts");
+    expect(cardRequest("steps", [{ steps: ["Merge", "Tag"], beats: ["We merge.", "Then tag."] }], files, {})).toMatchObject({ props: { beats: ["We merge.", "Then tag."] } });
+    expect(() => cardRequest("steps", [{ steps: ["Merge", "Tag", "Publish"], beats: ["We merge.", "Then tag."] }], files, {})).toThrow("card.steps(): beats must have one sentence per step: 3, got 2");
+    expect(() => cardRequest("steps", [{ steps: ["Merge", "Tag"], beats: ["a", "b"], ms: 4000 }], files, {})).toThrow("card.steps(): a card with beats shows until its last beat is said, so it takes no ms");
+    expect(() => cardRequest("steps", [{ steps: ["Merge", "Tag"], beats: ["a", "b"], reveal: "none" }], files, {})).toThrow(`card.steps(): beats light the steps up, so they don't go with reveal: "none"`);
     expect(cardRequest("outro", [{ title: "Try it", links: ["docs", "blog"] }], files, {})).toMatchObject({ props: { title: "Try it", links: ["docs", "blog"] } });
   });
 
@@ -159,6 +163,11 @@ describe("card pages (GH-76 decision 003)", () => {
     expect([...steps.matchAll(/--t:(\d+)ms/g)].map((m) => Number(m[1]))).toEqual([550, 1775, 3000]);
     expect(steps).toContain("animation:fr-grow 2450ms linear 550ms both");
     expect(builtInBody("steps", { steps: ["A", "B"], reveal: "none" }, context)).not.toContain("animation:");
+    // With beats (GH-324), each step lights as its beat starts, and the line reaches it then.
+    const beats = builtInBody("steps", { steps: ["Merge", "Tag", "Publish"], beats: ["a", "b", "c"], beatsMs: [0, 2100, 5300] }, { ...context, durationMs: 6500, enterMs: 400 });
+    expect([...beats.matchAll(/--t:(\d+)ms/g)].map((m) => Number(m[1]))).toEqual([550, 2100, 5300]);
+    expect(beats).toContain("animation:reach-line 4750ms linear 550ms both}");
+    expect(beats).toContain("@keyframes reach-line{0.00%{transform:scaleX(0.0000)}32.63%{transform:scaleX(0.5000)}100.00%{transform:scaleX(1.0000)}");
     const skip = builtInBody("skip", { label: "{duration} skipped", style: "clock" }, { ...context, props: { durationMs: 38_000 } });
     expect(skip).toContain("38 s");
     expect(skip).toContain(">skipped<");

@@ -5,13 +5,17 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** The built diagram check, dist/checks/diagram.js in the image (GH-290), from here in src/ or in dist/ alike. */
 const CHECK = join(fileURLToPath(new URL("../../../", import.meta.url)), "dist", "checks", "diagram.js");
-let check: Promise<(text: string) => Promise<void>> | undefined;
+type Check = (text: string, throughs?: (number | undefined)[]) => Promise<void>;
+let check: Promise<Check> | undefined;
 
-/** Fails with Mermaid's message, which names the line, when the text isn't a diagram Mermaid can draw. */
-export async function checkDiagram(text: string): Promise<void> {
-  check ??= import(pathToFileURL(CHECK).href).then((m: { checkMermaid: (text: string) => Promise<void> }) => m.checkMermaid);
+/**
+ * Fails with Mermaid's message, which names the line, when the text isn't a diagram Mermaid can draw; with beats
+ * (their `through` lines, GH-324), when a beat would show nothing.
+ */
+export async function checkDiagram(text: string, throughs?: (number | undefined)[]): Promise<void> {
+  check ??= import(pathToFileURL(CHECK).href).then((m: { checkMermaid: Check }) => m.checkMermaid);
   try {
-    await (await check)(text);
+    await (await check)(text, throughs);
   } catch (error) {
     throw new Error(`card.diagram(): ${(error as Error).message}`);
   }

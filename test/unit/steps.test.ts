@@ -254,3 +254,17 @@ it("says each step as it opens, with its start on the clock (GH-139 decision 001
   await timer.finish();
   expect(opened).toEqual([{ index: 0, comment: "First.", startMs: 100 }]);
 });
+
+it("makes each beat of a card a step, said while the card shows (GH-324 decision 001)", async () => {
+  const { stageOf } = await import("../../src/composer/phases/record.ts");
+  const { clock, timer, advance } = fake();
+  const events: ComposerEvent[] = [];
+  const stage = stageOf({ clock, events, timer, scriptsDir: "/nowhere", dir: "/nowhere", brand: {} });
+  await stage.card.steps({ steps: ["Merge", "Tag", "Publish"], beats: ["We merge.", "Then tag.", "And publish."] });
+  await timer.action(advance(10));
+  await timer.finish();
+  expect(timer.steps.map((s) => s.comment)).toEqual(["We merge.", "Then tag.", "And publish.", undefined]);
+  expect(events).toHaveLength(1);
+  expect(events[0].t).toBeGreaterThanOrEqual(timer.steps[0].startMs);
+  expect(events[0].t).toBeLessThan(timer.steps[1].startMs);
+});

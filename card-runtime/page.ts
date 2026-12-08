@@ -1,4 +1,5 @@
 // What every card runtime entry shares: the card's context, and when its build runs (GH-245 decision 003).
+import { beatSpans } from "../src/composer/cards/beats.ts";
 
 export interface CardContext {
   props: Record<string, unknown>;
@@ -17,7 +18,6 @@ export function ready(work: () => Promise<void>): void {
 
 /** When a build of `count` parts runs: from the end of the way in to 60% of the card, at least 0.4 s long. */
 export function buildTimes(count: number): { start: number; step: number; end: number } {
-  const start = card.enterMs + 150;
-  const end = Math.max(start + 400, card.durationMs * 0.6);
+  const [{ start, end }] = beatSpans(undefined, card.durationMs, card.enterMs);
   return { start, end, step: count > 0 ? (end - start) / count : 0 };
 }

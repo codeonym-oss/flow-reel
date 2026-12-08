@@ -18,8 +18,11 @@ export interface Insertion { frame: number; frames: number; card?: { id: string 
 export interface TimelineSpeedUp { t: number; durationMs: number; factor: number }
 /** A `skip` call: when it started on the capture's clock and how long it ran. */
 export interface TimelineSkip { t: number; durationMs: number }
-/** A `card` call: when it was made on the capture's clock, and the exact length asked for, if any. */
-export interface TimelineCard { t: number; ms?: number }
+/**
+ * A `card` call: when it was made on the capture's clock, the exact length asked for, if any, and how many beats it
+ * has (GH-324): its own step and the ones after it, each said while the card shows.
+ */
+export interface TimelineCard { t: number; ms?: number; beats?: number }
 /**
  * Where a card shows in the video. `id` is `card<i>` for the i-th card word and `skip<i>` for the i-th skip's card;
  * `frame` is the source frame it is inserted before (indices include calibration pre-roll).
@@ -112,6 +115,19 @@ export function planTimeline(
   const mapWith = (t: number) => t - ms(dropped(sourceAt(t))) +
     ms(insertions.filter((i) => t >= ms(i.frame - cutFrames) - 1e-9).reduce((n, i) => n + i.frames, 0));
   const placed: Insertion[] = [];
+  // A card's beats (GH-324): by the index of the step the card was shown in, the index of its last beat's step.
+  const beatRuns = new Map<number, number>();
+  for (const { t, beats } of cards) {
+    if (!beats) continue;
+    const first = steps.findIndex((s) => s.startMs <= t && t <= s.endMs);
+    if (first < 0 || first + beats > steps.length) {
+      const has = first < 0 ? 0 : steps.length - first;
+      throw new Error(`the card shown at ${Math.round(t)} ms has ${beats} beats, but only ${has} step${has === 1 ? "" : "s"} from its own`);
+    }
+    beatRuns.set(first, first + beats - 1);
+  }
+  // The beats being said: where the next one starts in the video, and its card's last beat's step.
+  let beat: { next: number; last: number } | undefined;
   // Inserts the cards shown by `until`; unless its length is exact, each lasts until `speechEnd` at least (GH-62
   // decision 003, GH-76 decision 002).
   const placeCards = (until: number, speechEnd = 0) => {
@@ -124,18 +140,38 @@ export function planTimeline(
       order();
     }
   };
+  // How long a step's comment needs: its clip and 200 ms, or, with no voice, the time to read its caption (GH-198 decision 001).
+  const holdOf = (s: TranscriptStep) => s.audio ? s.audio.durationMs + 200 : readingMs(s.comment);
+  // Where the picture of source frame `frame` ends in the video, after whatever was inserted before it.
+  const visualEndOf = (frame: number) => ms(frame - cutFrames - dropped(frame)) +
+    ms(insertions.filter((i) => i.frame < frame).reduce((n, i) => n + i.frames, 0));
   const finalSteps = steps.map((step) => {
     // A step that ends where a hold joined two parts ends with the first part: its voice holds that part's last frame.
     const at = frameAt(step.endMs);
     const frame = gapped.find((g) => at > g.frame && at < g.frame + g.frames)?.frame ?? at;
     if (frame <= 0 || frame > frames) throw new Error(`step ${step.index + 1} extends beyond the capture`);
     const startMs = mapWith(step.startMs);
-    // A comment with no clip (no voice) stays on screen long enough to read its caption (GH-198 decision 001).
-    const holdMs = step.audio ? step.audio.durationMs + 200 : readingMs(step.comment);
+    const holdMs = holdOf(step);
+    if (beat && step.index <= beat.last) {
+      // A beat after the first, said inside its card from where the beat before it ends; the card covers it.
+      const from = beat.next;
+      beat.next = from + holdMs;
+      if (step.index < beat.last) return { ...step, startMs: from, actionEndMs: from, endMs: beat.next };
+      // The last one ends with its step's picture, after the card, which lasts until it is said.
+      beat = undefined;
+      return { ...step, startMs: from, actionEndMs: from, endMs: visualEndOf(frame) };
+    }
+    const last = beatRuns.get(step.index);
+    if (last !== undefined) {
+      // A card's first beat: the card lasts until its last beat is said.
+      const said = steps.slice(step.index, last + 1).reduce((n, s) => n + holdOf(s), 0);
+      placeCards(step.endMs, startMs + said);
+      beat = { next: startMs + holdMs, last };
+      return { ...step, startMs, actionEndMs: Math.min(mapWith(step.actionEndMs), beat.next), endMs: beat.next };
+    }
     placeCards(step.endMs, holdMs ? startMs + holdMs : 0);
     // The step's picture ends at its frame, after whatever was inserted inside the step.
-    const visualEnd = ms(frame - cutFrames - dropped(frame)) +
-      ms(insertions.filter((i) => i.frame < frame).reduce((n, i) => n + i.frames, 0));
+    const visualEnd = visualEndOf(frame);
     const needed = holdMs ? startMs + holdMs : visualEnd;
     const extra = Math.max(0, Math.ceil((needed - visualEnd) * fps / 1000 - 1e-9));
     // A step that opens where a hold joined two parts acts there too: its start and its action's end meet.
