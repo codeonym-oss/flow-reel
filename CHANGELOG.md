@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/codeonym-oss/flow-reel/compare/v0.9.1...v0.10.0) (2026-12-23)
+
+
+### Features
+
+* the studio is redesigned, with search, filters and pages for notes, checks and activity ([#332](https://github.com/codeonym-oss/flow-reel/issues/332)) ([#334](https://github.com/codeonym-oss/flow-reel/issues/334)) ([5382855](https://github.com/codeonym-oss/flow-reel/commit/5382855b318ef924dad8563ac4cde1f3d04e94ce))
+
 ## [0.9.1](https://github.com/codeonym-oss/flow-reel/compare/v0.9.0...v0.9.1) (2026-12-08)
 
 
