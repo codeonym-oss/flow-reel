@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
@@ -43,7 +43,7 @@ describe("containerArgs", () => {
     writeFileSync(join(dri, "card0"), "");
     expect(findGpu(engine, dri, "linux")).toBeUndefined();
     writeFileSync(join(dri, "renderD128"), "");
-    expect(findGpu(engine, dri, "linux")).toEqual({ path: dri, groups: [process.getgid!()] });
+    expect(findGpu(engine, dri, "linux")).toEqual({ path: dri, groups: [statSync(join(dri, "renderD128")).gid] });
     expect(findGpu(engine, dri, "darwin")).toBeUndefined();
     expect(findGpu({ ...engine, desktop: true }, dri, "linux")).toBeUndefined();
     expect(findGpu(engine, join(dri, "none"), "linux")).toBeUndefined();
