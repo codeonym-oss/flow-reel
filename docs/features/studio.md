@@ -5,7 +5,7 @@ live, step through it, use its app when a script asks for a person, replay a ree
 leave notes on it, edit its script and share it. It runs on your computer and never leaves it.
 
 ```{image} ../_static/studio.jpg
-:alt: A reel's page in the studio: the reel playing a code card, its transcript with the current step marked, and the sound's level under the player
+:alt: A reel's page in the studio: the reel playing a code card over its timeline, and its transcript with the current step marked
 ```
 
 ```sh
@@ -22,50 +22,49 @@ studio stops. The browser keeps it as a cookie, and the studio refuses every req
 or for another host name. A port in use is an error: it never moves to another port by itself.
 :::
 
-## Workspaces
+## Finding your way
 
-The sidebar holds the **workspace switcher**, the pages, Settings, whether the studio still answers, and the light or
-dark theme. On a phone, the pages are in a bar at the bottom.
+The side bar holds the workspace picker, **New script**, the search, the pages, the latest reels and, while one goes on,
+the run. It folds to its icons; on a phone it is behind the menu button.
 
-The switcher lists every workspace on this computer. **Add a workspace** takes a project's full path (`~/` works), or
-**Browse** to pick its folder, and offers to make its `flow-reel.json` as [`init`](../reference/cli.md#init) does.
-A pill at the top shows the run going on, and how many wait their turn.
+- **The workspace picker** shows every workspace on this computer, or one of them on every page.
+- **Search** (Ctrl+K) finds a reel, a run, a page or a workspace by its name.
+- **New script** makes `<name>.reel.ts` in the scripts folder from a starter that opens the app's address and says one
+  comment. It never replaces a script. It also opens a script by its full path.
+
+Filters, groups, tabs and the moment of a note are in the page's address, so a reload or a bookmark keeps them.
 
 ## Home
 
-Home lists **what needs you**, each with the one action that answers it:
+Home lists **what needs you**, once for each cause, with the one action that answers it. Fifteen reels whose app didn't
+answer are one thing to do:
 
 - a run held for a person, or one that stopped or failed;
 - a reel whose app changed, or whose script changed since it was made;
 - runs whose files `clean` would remove, after showing how much.
 
-Below it are the reels made lately, how the reels are doing over 14 days, what happened (runs started in a terminal
-or by an agent appear within 2 seconds) and the last [checks](checks.md).
+Beside it is the newest reel; below are the reels made before, the runs of the last two weeks, what happened (runs
+started in a terminal or by an agent appear within 5 seconds) and the last [checks](checks.md).
 
 ## Reels
 
-Each workspace's reels as cards, with a still, their length and their state: current, changed, failed or not checked
-lately.
+Every reel with its picture, its length and its state: current, changed, failed or not checked lately. Move over a
+picture to skim the reel.
 
-- **Pick several** to recompose them together.
-- **New script** makes `<name>.reel.ts` in the scripts folder from a starter that opens the app's address and says
-  one comment. It never replaces a script.
-- **Open a script** by its full path.
-- **Check all now** checks every reel against its app.
+- **Find, filter, group and sort** them: by state, workspace or folder, as cards or as a list.
+- **Pick several** to check or recompose them together.
+- **Check all** checks the reels the filters leave against their app.
 
 ## A reel's page
 
-The reel's state and facts, **Check against the app** and **Recompose**, and six tabs.
+The reel's state and facts, **Check** and **Recompose**, and six tabs.
 
 Watch
-: The reel with its captions, beside its transcript. Clicking a line or the score plays from there. Under the video
-  are the sound's level every half second, in dBFS, and the **score**: one line per kind of word, a picture of each
-  step, the steps, comments, sounds, effects and cards, on the reel's clock. **Fold** joins steps without a comment.
-
-Notes
-: Notes at moments of the reel, marked on its timeline. Pause where something should change and add one: it keeps the
-  time, the step and the version. **Hand the notes to your agent** copies the open ones as one request. See
-  [Reels](reels.md#notes-on-a-reel).
+: The reel with its captions, over a timeline of its sound with a mark for each step and note. Move over the timeline to
+  see the step there. Beside it are the transcript, where clicking a line plays from there, and the **notes**: pause
+  where something should change and press `N`. A note keeps the time, the step and the version. **Hand the notes to your
+  agent** copies the open ones as one request. See [Reels](reels.md#notes-on-a-reel). **What happens when** opens the
+  **score**: a picture of each step, the steps, comments, sounds, effects and cards, on the reel's clock.
 
 Script
 : The script in an editor, with the lines changed since the reel marked. It completes flow-reel's and Playwright's
@@ -74,13 +73,16 @@ Script
   refused, and the editor offers to load the file or copy your text. **Run again on save** starts a run each time the
   file is saved with a change, until it is turned off or the studio stops.
 
-Share
-: The video and its captions, the Markdown export, the GIF and the vertical and square reels, the chapters, and a
-  poster from the frame shown. See [Share and export](share-and-export.md).
+Runs
+: The runs, checks and exports of this script.
 
 Versions
 : Each version of the reel compared with the one before it: the steps added, removed or reworded, the change in
   length and voice, and both reels side by side. See [Reels](reels.md#a-reels-versions).
+
+Share
+: The video and its captions, the Markdown export, the GIF and the vertical and square reels, the chapters, and a
+  poster from the frame shown. See [Share and export](share-and-export.md).
 
 Files
 : The reel's files with their sizes, checked against its manifest.
@@ -93,6 +95,7 @@ Files
 | `←` `→` | move 5 seconds |
 | `L` | loop the step being played |
 | `C` | captions on or off |
+| `N` | write a note at this moment |
 | `F` | fill the screen; on the score, fold |
 | `[` `]` | zoom the score in and out |
 | `0` | fit the score |
@@ -101,13 +104,13 @@ The speed goes from 0.5× to 2×.
 
 ## Runs
 
-**Watch** shows the runs going on and the ones waiting their turn. **History** lists every run, how it ended and what
-can be done with it. **Trends** shows today's turns at heavy work, and where a run's time goes, phase by phase.
+The runs going on, with their live picture, and the ones waiting their turn. Below is every run that ended: find one,
+filter by how it ended, what it made, where it was started from and when, and group them by day, script or workspace.
 
 ## A run's page
 
-A run's page follows it live: its phases, its steps as they open, the **live picture** of its browser while it
-records, and its journal. When it ends, **Open the reel** or **Run again**.
+A run's page follows it live: its phases and the time each took, its steps as they open, the **live picture** of its browser while it
+records, and its journal. When it ends, it shows the reel it made, to open, or to **Run again**.
 
 When a step fails, the page shows **the app as the step failed**: the picture kept at that moment, what the step
 **looked for** and what was **on the page** instead, and **a fix to try**. **Copy the fix for your agent** copies it
@@ -140,19 +143,37 @@ None of it is in the reel, and none of it is written anywhere: not the run's fol
 your browser keeps for itself, such as Ctrl+W or Ctrl+T, don't reach the app. Copying from the app to your computer
 and dragging files in aren't there yet; a file chooser the app opens can be used in the picture.
 
+## Notes, Checks and Activity
+
+- **Notes** lists the notes on every reel, by reel, open or resolved. Each opens the reel at its moment, and a reel's
+  open notes go to your agent as one request.
+- **Checks** shows which reels still match their app, those whose check failed first, and each workspace's
+  [schedule](checks.md#scheduled-checks).
+- **Activity** shows the runs of each day and how they ended, how long a reel takes, where the time goes phase by phase,
+  today's turns at heavy work, the scripts that ran most, and the space their files take.
+
+## Workspaces
+
+Each workspace with its scripts, runs and files, and what needs you there. **Add a workspace** takes a project's full
+path (`~/` works), or **Browse** to pick its folder, and offers to make its `flow-reel.json` as
+[`init`](../reference/cli.md#init) does. **Clean** removes what [`flow-reel clean`](runs.md) would, after
+showing how much.
+
 ## Settings
 
-Settings edits the [settings](configuration.md) of **this workspace** or of **every workspace** (the global
+Settings edits the [settings](configuration.md) of the picked workspace, or of **every workspace** (the global
 configuration), each value showing the level it comes from:
 
 - **Voice:** the voice, model, speaker and language, and **Try it** to hear the saved voice speak.
 - **Keys:** the keys saved for cloud voices. A key is typed once and never shown again.
-- **Cards and brand:** theme, accent, logo, fonts and how cards come in and go out.
+- **Runs:** the time limits, and how many runs keep their files.
+- **Cards and brand:** theme, accent, logo, fonts and how cards come in and go out, with a sketch of a card.
 - **Checks:** how often the studio [checks](checks.md#scheduled-checks) the workspace's reels: only when you
   check, every night or every week.
-- **Time limits** and **Runs that keep their files**.
+- **All values:** every setting, with a search.
 
-Changes are saved together with **Save changes**, or dropped with **Discard**.
+A dot marks a part with changes not saved yet. They are saved together with **Save changes**, or dropped with
+**Discard**.
 
 ## See also
 

@@ -1,12 +1,11 @@
 // What Home shows (GH-156), apart from how: what needs the person (decision 001), what happened since they last looked,
-// and how the reels are doing.
+// and the one thing to do for each cause.
 import type { RunView, ScriptsView, WorkspaceView } from "../../src/studio/api.ts";
 import { isGoing } from "./data.ts";
 import { type ReelItem, groupReels } from "./reels.ts";
 
 /** A project's runs' files from this size on are worth cleaning. */
 export const CLEAN_BYTES = 1024 ** 3;
-const DAY = 86_400_000;
 
 export type Need =
   | { kind: "held"; run: RunView }
@@ -42,25 +41,6 @@ export function happened(runs: RunView[], seen: string | undefined, most = 12): 
     .map((one) => ({ ...one, fresh: seen !== undefined && Date.parse(one.at) > Date.parse(seen) }));
 }
 
-export interface Trends { needYou: number; others: number; noReel: number; perDay: number[]; medianSeconds?: number }
-
-/** Over the last 14 days, today last: runs started each day, and the median time a run took to make a reel. */
-export function trends(reels: ScriptsView[], runs: RunView[], now = new Date(), days = 14): Trends {
-  const { needYou, others, noReel } = groupReels(reels);
-  const today = new Date(now); today.setHours(0, 0, 0, 0);
-  const first = today.getTime() - (days - 1) * DAY;
-  const perDay = Array.from({ length: days }, () => 0);
-  for (const run of runs) {
-    const day = Math.floor((Date.parse(run.startedAt) - first) / DAY);
-    if (day >= 0 && day < days) perDay[day]!++;
-  }
-  const took = runs.filter((run) => run.state === "done" && run.endedAt && Date.parse(run.startedAt) >= first)
-    .map((run) => (Date.parse(run.endedAt!) - Date.parse(run.startedAt)) / 1000).sort((a, b) => a - b);
-  const middle = took.length / 2;
-  const medianSeconds = took.length ? (took.length % 2 ? took[Math.floor(middle)]! : (took[middle - 1]! + took[middle]!) / 2) : undefined;
-  return { needYou: needYou.length, others: others.length, noReel: noReel.length, perDay, ...(medianSeconds === undefined ? {} : { medianSeconds }) };
-}
-
 /** What a workspace's last scheduled checks found (GH-172): how many are still going, worked, failed, and were skipped. */
 export function checkSummary({ checked }: WorkspaceView, runs: RunView[]): { at: string; going: number; worked: number; failed: string[]; skipped: string[] } | undefined {
   if (!checked) return undefined;
@@ -78,4 +58,33 @@ export function checkWords({ going, worked, failed, skipped }: NonNullable<Retur
   const parts = [checked ? `${worked} of ${checked} still work${failed.length ? `, ${failed.join(", ")} ${failed.length === 1 ? "doesn't" : "don't"}` : ""}` : "",
     going ? `${going} still checking` : "", skipped.length ? `skipped ${skipped.join(", ")}: the app didn't answer` : ""];
   return parts.filter(Boolean).join(" · ") || "nothing to check";
+}
+
+/** Why something failed, without what is particular to one step, so that one cause reads as one. */
+export function causeOf(why: string): string {
+  const gone = /net::ERR_(?:CONNECTION_\w+|NAME_NOT_RESOLVED|ADDRESS_UNREACHABLE)\b(?: at (\S+))?/.exec(why);
+  if (gone) {
+    let at = gone[1];
+    try { if (at) at = new URL(at).origin; } catch { /* shown as it was said */ }
+    return `The app didn't answer${at ? ` at ${at}` : ""}`;
+  }
+  return why.split("\n")[0]!.replace(/^step \d+ \(".*?"\) failed: /, "");
+}
+
+export interface NeedGroup { key: string; kind: Need["kind"]; workspace: string; cause: string; needs: Need[] }
+
+const workspaceOfNeed = (need: Need) => need.kind === "clean" ? need.workspace.id : "item" in need ? need.item.workspace.id : need.run.workspace;
+const causeOfNeed = (need: Need): string => need.kind === "app" || need.kind === "failed" ? causeOf(need.run.why ?? "It failed")
+  : need.kind === "changed" ? "The script changed since the reel" : need.kind === "clean" ? "Run files to clean" : need.kind === "held" ? "Waits for you" : "Stopped, and can go on";
+
+/** What needs you, one entry for each thing to do: fifteen reels whose app didn't answer are one. A held run is always its own. */
+export function groupNeeds(all: Need[]): NeedGroup[] {
+  const groups = new Map<string, NeedGroup>();
+  for (const need of all) {
+    const workspace = workspaceOfNeed(need), cause = causeOfNeed(need);
+    const key = [need.kind, workspace, cause, ...(need.kind === "held" || need.kind === "stopped" ? [need.run.id] : [])].join("\n");
+    const group = groups.get(key);
+    if (group) group.needs.push(need); else groups.set(key, { key, kind: need.kind, workspace, cause, needs: [need] });
+  }
+  return [...groups.values()];
 }

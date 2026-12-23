@@ -116,11 +116,14 @@ describe("the Workspaces screen's data", () => {
     const { data, root } = setUp();
     await run(data, root, 0, done);
     const resumable = await run(data, root, 20, failedInRender);
+    // Sizes are remembered while a run's folder stays as it is: cleaning is seen at once.
+    const before = (await workspaces(data))[0]!.bytes;
     const preview = await cleanPreview(data, CONFIG.workspace.id);
     expect(preview).toMatchObject({ runs: 1 });
     expect(await clean(data, CONFIG.workspace.id)).toEqual(preview);
     expect(existsSync(join(resumable.dir, "record"))).toBe(true);
     expect((await runs(data)).map(({ id, files }) => [id, files])).toEqual([["shop/2", true], ["shop/1", false]]);
+    expect((await workspaces(data))[0]!.bytes).toBe(before - preview.bytes);
     await expect(clean(data, "nope")).rejects.toThrow(/no workspace nope/);
   });
 });

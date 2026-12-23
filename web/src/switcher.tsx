@@ -21,8 +21,8 @@ const short = (path: string) => {
   return names.length > 2 ? `…/${names.slice(-2).join("/")}` : path;
 };
 
-export function Switcher({ workspaces, chosen, toast, added, compact = false }: {
-  workspaces: WorkspaceView[]; chosen?: WorkspaceView; toast: (text: string) => void; added: () => void; compact?: boolean;
+export function Switcher({ workspaces, chosen, toast, added, folded = false }: {
+  workspaces: WorkspaceView[]; chosen?: WorkspaceView; toast: (text: string) => void; added: () => void; folded?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -35,22 +35,21 @@ export function Switcher({ workspaces, chosen, toast, added, compact = false }: 
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button aria-label={`Workspace: ${chosen?.title ?? "All workspaces"}`}
-          className={cn("group flex min-w-0 items-center gap-2.5 rounded-lg border border-border bg-card text-left transition-colors hover:border-ink-3 hover:bg-accent/50 aria-expanded:border-ink-3",
-            compact ? "h-8 max-w-56 px-2" : "h-11 w-full px-2.5")}>
-          {chosen ? <WorkspaceMark title={chosen.title} className={compact ? "size-5" : "size-7"} />
-            : <span className={cn("grid shrink-0 place-items-center rounded-md border border-border bg-raised text-ink-2", compact ? "size-5" : "size-7")}><LayoutGrid className="size-3.5" /></span>}
-          <span className="flex min-w-0 flex-1 flex-col leading-tight">
-            {!compact && <span className="text-2xs text-ink-3">Workspace</span>}
-            <span className="truncate text-sm font-medium">{chosen?.title ?? "All workspaces"}</span>
-          </span>
-          <ChevronsUpDown className="size-3.5 shrink-0 text-ink-3 group-hover:text-foreground" aria-hidden />
+          className={cn("group flex min-w-0 items-center gap-2.5 rounded-xl text-left transition-colors hover:bg-foreground/5 aria-expanded:bg-foreground/5", folded ? "p-1" : "h-12 w-full px-2")}>
+          {chosen ? <WorkspaceMark title={chosen.title} className="size-8 bg-card text-xs shadow-lift-sm" />
+            : <span className="grid size-8 shrink-0 place-items-center rounded-md bg-card text-ink-2 shadow-lift-sm"><LayoutGrid className="size-4" /></span>}
+          {!folded && <span className="flex min-w-0 flex-1 flex-col leading-tight">
+            <span className="truncate font-medium">{chosen?.title ?? "All workspaces"}</span>
+            <span className="truncate text-xs text-ink-3">{chosen ? `${chosen.scripts} ${chosen.scripts === 1 ? "script" : "scripts"}` : `${scripts} scripts in ${workspaces.length}`}</span>
+          </span>}
+          {!folded && <ChevronsUpDown className="size-4 shrink-0 text-ink-3 group-hover:text-foreground" aria-hidden />}
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" sideOffset={6} className="w-[min(420px,calc(100vw-24px))] gap-0 p-0">
         {adding
           ? <Add back={() => setAdding(false)} added={(id, text) => { toast(text); added(); pick(id); }} />
           : <Command>
-            <CommandInput placeholder="Find a workspace…" />
+            <CommandInput placeholder="Find a workspace" />
             <CommandList className="max-h-[min(420px,60vh)]">
               <CommandEmpty>No workspace by that name.</CommandEmpty>
               <CommandGroup>
@@ -64,7 +63,7 @@ export function Switcher({ workspaces, chosen, toast, added, compact = false }: 
                 </CommandItem>
               </CommandGroup>
               <CommandSeparator />
-              <CommandGroup heading={`Workspaces · ${workspaces.length}`}>
+              <CommandGroup heading={"Workspaces"}>
                 {listed.map((w) => (
                   <CommandItem key={w.id} value={`${w.title} ${w.root} ${w.id}`} onSelect={() => pick(w.id)} className="gap-3 py-2">
                     <WorkspaceMark title={w.title} className="size-7" muted={w.missing} />
@@ -81,7 +80,7 @@ export function Switcher({ workspaces, chosen, toast, added, compact = false }: 
             </CommandList>
             <div className="border-t border-border p-1.5">
               <Button variant="ghost" className="w-full justify-start text-muted-foreground" onClick={() => setAdding(true)}>
-                <FolderPlus />Add a workspace…
+                <FolderPlus />Add a workspace
               </Button>
             </div>
           </Command>}
@@ -90,7 +89,7 @@ export function Switcher({ workspaces, chosen, toast, added, compact = false }: 
   );
 }
 
-function Add({ back, added }: { back: () => void; added: (id: string, text: string) => void }) {
+export function Add({ back, added }: { back?: () => void; added: (id: string, text: string) => void }) {
   const [path, setPath] = useState("");
   const [browsing, setBrowsing] = useState(false);
   const [offer, setOffer] = useState<Extract<AddedWorkspace, { needs: "init" }>>();
@@ -109,7 +108,7 @@ function Add({ back, added }: { back: () => void; added: (id: string, text: stri
   };
   return (
     <form className="flex flex-col gap-3 p-3" onSubmit={(event) => { event.preventDefault(); if (path.trim()) void submit(); else setProblem("Choose or type a folder first."); }}>
-      <div className="flex items-center gap-2">
+      <div className={cn("flex items-center gap-2", !back && "hidden")}>
         <Button type="button" variant="ghost" size="icon-sm" aria-label="Back to the workspaces" onClick={back}><ArrowLeft /></Button>
         <span className="text-sm font-semibold">Add a workspace</span>
       </div>
@@ -124,17 +123,17 @@ function Add({ back, added }: { back: () => void; added: (id: string, text: stri
           : !offer && !browsing && <FieldDescription>With no flow-reel.json there, the studio offers to make it, as <code>flow-reel init</code> does.</FieldDescription>}
       </Field>
       {browsing && <Browser from={path.trim()} chosen={(folder) => { setPath(folder); setBrowsing(false); setOffer(undefined); void submit(folder); }} />}
-      {offer && <div className="flex flex-col gap-2.5 rounded-lg border border-now/30 bg-now-soft p-3">
+      {offer && <div className="flex flex-col gap-2.5 rounded-lg bg-now-soft p-3">
         <p className="text-xs leading-relaxed">
           <span className="font-mono">{offer.root}</span> has no flow-reel.json yet. Make it a workspace, with its scripts in{" "}
           <span className="font-mono">{offer.scripts}/</span>, as <code>flow-reel init</code> does:
         </p>
         <div className="flex gap-2">
           <Input aria-label="The workspace's title" value={title} onChange={(event) => setTitle(event.target.value)} />
-          <Button type="button" variant="brand" disabled={busy || !title.trim()} onClick={() => void submit(path.trim(), { title: title.trim() })}>Make it a workspace</Button>
+          <Button type="button" disabled={busy || !title.trim()} onClick={() => void submit(path.trim(), { title: title.trim() })}>Make it a workspace</Button>
         </div>
       </div>}
-      {!offer && <Button type="submit" variant="brand" disabled={busy}>{busy ? "Adding…" : "Add the workspace"}</Button>}
+      {!offer && <Button type="submit" disabled={busy}>{busy ? "Adding…" : "Add the workspace"}</Button>}
     </form>
   );
 }
@@ -193,7 +192,7 @@ function Browser({ from, chosen }: { from: string; chosen: (folder: string) => v
       </ScrollArea>
       <div className="flex items-center justify-between gap-2 border-t border-border p-1.5 pl-3">
         <span className="text-xs text-muted-foreground">{at.workspace ? "This folder is a workspace." : "Choose your app's folder."}</span>
-        <Button type="button" size="sm" variant="brand" onClick={() => chosen(at.path)}>Use this folder</Button>
+        <Button type="button" size="sm" onClick={() => chosen(at.path)}>Use this folder</Button>
       </div>
       {problem && <p className="border-t border-border p-2 text-xs text-fail" role="alert">{problem}</p>}
     </div>

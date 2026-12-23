@@ -34,7 +34,7 @@ The studio can also check a workspace's reels on its own, while it runs: each ni
 one after the other. It is off until `checks` in `flow-reel.json` turns it on, because a check clicks and types in the
 app for real: turn it on only for scripts whose app is safe to use every night, such as one on your computer. A reel
 whose app doesn't answer is skipped, and Home says so with what the checks found. A time missed while the studio was
-closed is not caught up: Reels' "Check all now" does it.
+closed is not caught up: "Check all" on the Reels page does it.
 
 ```json
 {

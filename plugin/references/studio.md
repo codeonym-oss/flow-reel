@@ -1,7 +1,7 @@
 # The studio
 
 `npx flow-reel studio` opens a page in the person's browser, on this computer only, with no account. It shows every
-workspace on the computer, and runs started by you in a terminal appear in it within 2 seconds. You don't use it
+workspace on the computer, and runs started by you in a terminal appear in it within 5 seconds. You don't use it
 yourself: it is where the person watches, answers and leaves feedback while you work.
 
 ## What the person can do there
@@ -9,9 +9,11 @@ yourself: it is where the person watches, answers and leaves feedback while you 
 | Page | What it does |
 |---|---|
 | **Home** | What needs them: a held run, a run that stopped or failed, a reel whose app or script changed. |
-| **Reels** | Every reel as a card with its state; **New script**, **Check all now**, recompose several. |
-| **A reel's page** | **Watch** (the reel, its transcript and its score), **Notes**, **Script** (an editor; **Run again on save**), **Share** (GIF, vertical, square, Markdown, poster), **Versions**, **Files**. |
+| **Reels** | Every reel as a card with its state; find, filter and group them, **Check all**, check or recompose several. |
+| **A reel's page** | **Watch** (the reel, its transcript, its notes and its score), **Script** (an editor; **Run again on save**), **Share** (GIF, vertical, square, Markdown, poster), **Versions**, **Files**. |
 | **Runs** | Every run; a run's page shows the app live while it records, its steps, log and journal. |
+| **Notes**, **Checks**, **Activity** | The notes on every reel; which reels still match their app; how runs went and where their time goes. |
+| **Workspaces** | Each workspace, what needs the person there, adding one and cleaning its files. |
 | **Settings** | The voice, keys, runs, cards and brand of a workspace or of every workspace; **Try it** speaks a line. |
 
 ## While a run composes
@@ -28,7 +30,7 @@ yourself: it is where the person watches, answers and leaves feedback while you 
 
 ## Feedback as notes
 
-The person can leave **notes** at moments of a reel on its Notes tab. `npx flow-reel notes <script>` prints the open
+The person can leave **notes** at moments of a reel on its Watch tab. `npx flow-reel notes <script>` prints the open
 ones as one request, each with its time and step. Read it at the start of a reshoot, and map each note to its step as
 `skills/reshoot/SKILL.md` says.
 

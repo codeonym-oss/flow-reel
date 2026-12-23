@@ -1,14 +1,13 @@
-// The Settings screen (GH-209): what `flow-reel config` and `flow-reel key` do, as controls grouped by what they change,
+// The Settings page (GH-209), a part at a time, each at its address (/settings/keys): what `flow-reel config` and `flow-reel key` do, as controls grouped by what they change,
 // and a voice tried on one line. A card's changes wait in a draft until they are saved or discarded. A key is typed into a
 // hidden field, sent once to be saved, and the field is emptied; no answer ever holds a key's value.
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Brush, ChevronDown, Clock, KeyRound, ListTree, Mic, Play, RotateCcw, ShieldCheck, Trash2, Undo2 } from "lucide-react";
+import { Brush, Clock, KeyRound, ListTree, Mic, Play, RotateCcw, ShieldCheck, Trash2, Undo2 } from "lucide-react";
 import type { ChangedSetting, KeyView, SettingsView, TriedVoice } from "../../src/studio/api.ts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -16,16 +15,19 @@ import { Select as Choose, SelectContent, SelectItem, SelectTrigger, SelectValue
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Notice, PageHeader, Screen } from "@/components/studio";
+import { SearchBox, Segments } from "@/components/filters";
 import { cn } from "@/lib/utils";
 import { send, usePolled } from "./data.ts";
 import { useProject } from "./project.ts";
+import { navigate } from "./route.ts";
+import { useStudio } from "./studio-data.tsx";
 
 type Toast = (text: string) => void;
 type Level = "local" | "global";
 type Row = SettingsView["rows"][number];
 const show = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
 
-const LEVEL_WORD = { local: "workspace", global: "global", default: "default" } as const;
+const LEVEL_WORD = { local: "Workspace", global: "Global", default: "Default" } as const;
 
 /** The voice block as one object, from its dotted rows: it is written whole, so a level never holds half a voice. */
 function voiceOf(rows: Row[]): Record<string, unknown> | undefined {
@@ -47,11 +49,16 @@ type Apply = (changes: [string, Pending][]) => Promise<boolean>;
 
 // The cards with changes not saved yet: leaving the page asks first.
 const dirty = new Set<string>();
+const watching = new Set<() => void>();
+const say = () => { for (const tell of watching) tell(); };
+/** The cards with changes not saved, for the list of parts to mark them. */
+const useUnsaved = () => useSyncExternalStore((tell) => { watching.add(tell); return () => { watching.delete(tell); }; }, () => [...dirty].join(" ")).split(" ");
 addEventListener("beforeunload", (event) => { if (dirty.size) event.preventDefault(); });
 function useDirty(card: string, count: number) {
   useEffect(() => {
     if (count) dirty.add(card); else dirty.delete(card);
-    return () => { dirty.delete(card); };
+    say();
+    return () => { dirty.delete(card); say(); };
   }, [card, count]);
 }
 
@@ -81,23 +88,20 @@ function useDraft(card: string, apply: Apply, at: Level) {
 }
 type Draft = ReturnType<typeof useDraft>;
 
-/** Scrolls the studio's main area, not the page, to a section. */
-const jump = (id: string) => {
-  const main = document.querySelector("main"), to = document.getElementById(id);
-  if (main && to) main.scrollTo({ top: to.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 24, behavior: "smooth" });
-};
-
 const SECTIONS: [string, string, LucideIcon][] = [
   ["voice", "Voice", Mic], ["keys", "Keys", KeyRound], ["runs", "Runs", Clock], ["brand", "Cards and brand", Brush], ["checks", "Checks", ShieldCheck], ["all", "All values", ListTree],
 ];
 
-export function Settings({ toast }: { toast: Toast }) {
+export function Settings({ part }: { part?: string }) {
+  const { toast } = useStudio();
   const project = useProject();
   const view = usePolled<SettingsView>(`/api/settings${project ? `?workspace=${encodeURIComponent(project)}` : ""}`);
   const data = view.data;
   const [level, setLevel] = useState<Level>(project ? "local" : "global");
   const [keyName, setKeyName] = useState("");
+  const unsaved = useUnsaved();
   useEffect(() => setLevel(project ? "local" : "global"), [project]);
+  const shown = SECTIONS.some(([id]) => id === part) ? part! : "voice";
   const workspace = data?.workspace;
   const at: Level = workspace ? level : "global";
   const apply: Apply = async (changes) => {
@@ -115,42 +119,36 @@ export function Settings({ toast }: { toast: Toast }) {
     } finally { view.refresh(); }
   };
   const props = { view: data!, apply, at };
+  // Every part stays on the page, the others hidden: changes not saved wait while another part is looked at.
+  const only = (id: string, children: ReactNode) => <div hidden={shown !== id}>{children}</div>;
   return (
-    <Screen className="max-w-[1120px]">
-      <PageHeader title="Settings" description={workspace ? `What applies in ${workspace.title}, and where it comes from` : "The global configuration, for every workspace on this computer"} />
+    <Screen>
+      <PageHeader title="Settings" note={workspace?.title ?? "Every workspace"} />
       {view.error && !data && <Notice>{view.error}</Notice>}
-      {!data && !view.error && <div className="flex max-w-3xl flex-col gap-4"><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-72 rounded-xl" /></div>}
-      {data && <div className="grid items-start gap-8 xl:grid-cols-[180px_minmax(0,1fr)]">
-        <nav aria-label="Settings sections" className="hidden flex-col gap-0.5 xl:sticky xl:top-6 xl:flex">
+      <div className="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,820px)] lg:gap-10">
+        <nav aria-label="Parts of the settings" className="flex gap-0.5 overflow-x-auto no-scrollbar max-lg:-mx-1 max-lg:px-1 lg:sticky lg:top-8 lg:flex-col">
           {SECTIONS.map(([id, label, Icon]) => (
-            <a key={id} href={`#${id}`} onClick={(event) => { event.preventDefault(); jump(id); }}
-              className="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-              <Icon className="size-4" aria-hidden />{label}
+            <a key={id} href={`/settings/${id}`} aria-current={shown === id ? "page" : undefined}
+              className="flex h-9 shrink-0 items-center gap-3 rounded-lg px-3 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground">
+              <Icon className="size-4" strokeWidth={1.75} aria-hidden />{label}
+              {unsaved.includes(id) && <i title="Changes not saved" className="ml-auto size-2 rounded-full bg-you" />}
             </a>
           ))}
         </nav>
-        <div className="flex min-w-0 flex-col gap-5">
-          <Card className="gap-4 p-5">
-            <div className="flex flex-col gap-1">
-              <h2 className="text-sm font-semibold">Save changes to</h2>
-              <p className="text-xs leading-relaxed text-muted-foreground">Changes wait in each card until you save them. The nearest level that sets a value wins: the
-                workspace, then global, then the default. The same as <code className="font-mono">flow-reel config</code> and <code className="font-mono">flow-reel key</code>.</p>
-            </div>
-            <Levels value={at} onChange={setLevel} label="Save changes to" options={[
-              ["local", "This workspace", workspace ? `${workspace.title}'s flow-reel.json` : "Pick a workspace first", !workspace],
-              ["global", "Every workspace", "The global configuration", false],
-            ]} />
-          </Card>
-          <div className="flex flex-col gap-5" key={workspace?.id ?? ""}>
-            <Voice {...props} toast={toast} addKey={(name) => { setKeyName(name); document.getElementById("key-name")?.focus(); }} />
-            <Keys view={data} name={keyName} setName={setKeyName} changed={view.refresh} toast={toast} />
-            <Runs {...props} />
-            <Brand {...props} />
-            <Checks {...props} />
-            <Everything {...props} />
-          </div>
-        </div>
-      </div>}
+        {!data ? !view.error && <Skeleton className="h-96 rounded-2xl" /> : <div className="flex min-w-0 flex-col gap-4" key={workspace?.id ?? ""}>
+          {(shown === "voice" || shown === "runs" || shown === "all") && (!workspace ? <p className="text-muted-foreground">These apply to every workspace. Pick one at the top of the side bar to give it its own.</p> : <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="text-muted-foreground">Save changes to</span>
+            <Segments label="Save changes to" value={at} onChange={(next) => setLevel(next as Level)} options={[{ key: "local", label: workspace.title }, { key: "global", label: "Every workspace" }]} />
+            <span className="text-xs text-ink-3">A workspace's own value wins</span>
+          </div>)}
+          {only("voice", <Voice {...props} toast={toast} addKey={(name) => { setKeyName(name); navigate("/settings/keys"); setTimeout(() => document.getElementById("key-value")?.focus(), 50); }} />)}
+          {only("keys", <Keys view={data} name={keyName} setName={setKeyName} changed={view.refresh} toast={toast} />)}
+          {only("runs", <Runs {...props} />)}
+          {only("brand", <Brand {...props} />)}
+          {only("checks", <Checks {...props} />)}
+          {only("all", <Everything {...props} />)}
+        </div>}
+      </div>
     </Screen>
   );
 }
@@ -162,8 +160,8 @@ function Levels<T extends string>({ value, onChange, options, label, className }
   return (
     <RadioGroup value={value} onValueChange={(next) => onChange(next as T)} aria-label={label} className={cn("grid gap-2 sm:grid-cols-2", className)}>
       {options.map(([one, title, hint, disabled]) => (
-        <Label key={one} htmlFor={`${label}-${one}`} className={cn("flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 font-normal transition-colors hover:bg-accent/60",
-          value === one && "border-ink-3 bg-accent/50", disabled && "cursor-not-allowed opacity-50 hover:bg-transparent")}>
+        <Label key={one} htmlFor={`${label}-${one}`} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3.5 font-normal transition-colors hover:bg-accent/60",
+          value === one && "border-foreground bg-accent/40", disabled && "cursor-not-allowed opacity-50 hover:bg-transparent")}>
           <RadioGroupItem id={`${label}-${one}`} value={one} disabled={disabled} className="mt-0.5" />
           <span className="flex flex-col gap-0.5"><span className="text-sm font-medium">{title}</span>{hint && <span className="text-xs text-muted-foreground">{hint}</span>}</span>
         </Label>
@@ -176,23 +174,20 @@ function Levels<T extends string>({ value, onChange, options, label, className }
 function Confirm({ count, busy, save, discard, where }: { count: number; busy: boolean; save: () => void; discard: () => void; where: string }) {
   if (!count) return null;
   return (
-    <div role="region" aria-label="Changes not saved" className="sticky bottom-3 z-10 mx-3 mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-now/40 bg-popover px-3.5 py-2.5 shadow-lg">
-      <span aria-hidden className="size-2 animate-pulse-soft rounded-full bg-you" />
-      <span className="flex-1 text-sm"><b className="font-semibold">{count} {count === 1 ? "change" : "changes"}</b> <span className="text-muted-foreground">not saved · to {where}</span></span>
+    <div role="region" aria-label="Changes not saved" className="sticky bottom-3 z-10 mx-3 mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-popover px-3.5 py-2.5 shadow-lift">
+      <span aria-hidden className="size-2 rounded-full bg-you" />
+      <span className="flex-1 text-sm"><b className="font-semibold">{count} {count === 1 ? "change" : "changes"}</b> <span className="text-muted-foreground">not saved, for {where}</span></span>
       <Button size="sm" variant="ghost" disabled={busy} onClick={discard}>Discard</Button>
-      <Button size="sm" variant="brand" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save changes"}</Button>
+      <Button size="sm" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save changes"}</Button>
     </div>
   );
 }
 
-function Group({ id, icon: Icon, title, hint, children, aside, footer }: {
-  id: string; icon: LucideIcon; title: string; hint: string; children: ReactNode; aside?: ReactNode; footer?: ReactNode;
-}) {
+function Group({ title, hint, children, aside, footer }: { title: string; hint: string; children: ReactNode; aside?: ReactNode; footer?: ReactNode }) {
   return (
-    <Card id={id} className="scroll-mt-6 gap-0 py-0">
-      <div className="flex items-start gap-3 border-b border-border px-5 py-4">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-raised text-ink-2"><Icon className="size-4" aria-hidden /></span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5"><h2 className="text-base font-semibold">{title}</h2><p className="text-xs leading-relaxed text-muted-foreground">{hint}</p></div>
+    <Card className="gap-0 py-0">
+      <div className="flex items-start gap-4 border-b border-border px-5 py-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-1"><h2 className="title text-lg">{title}</h2><p className="text-[0.8125rem] leading-relaxed text-muted-foreground">{hint}</p></div>
         {aside}
       </div>
       <div className="flex flex-col divide-y divide-border">{children}</div>
@@ -202,7 +197,7 @@ function Group({ id, icon: Icon, title, hint, children, aside, footer }: {
 }
 
 /** A heading inside a card, above a few fields. */
-const Sub = ({ children }: { children: ReactNode }) => <div className="bg-muted/30 px-5 py-2 eyebrow">{children}</div>;
+const Sub = ({ children }: { children: ReactNode }) => <div className="px-5 pt-6 pb-2 font-medium">{children}</div>;
 
 interface FieldState { row?: Row; edited?: boolean; reset?: () => void; undo?: () => void }
 
@@ -215,7 +210,7 @@ function Field({ label, hint, row, edited, reset, undo, children }: FieldState &
       <TooltipContent>{name}</TooltipContent>
     </Tooltip>);
   return (
-    <div className={cn("relative grid gap-x-6 gap-y-2.5 px-5 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,320px)] sm:items-center",
+    <div className={cn("relative grid gap-x-6 gap-y-2.5 px-5 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,400px)] sm:items-center",
       edited && "bg-now-soft/50")}>
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-sm font-medium">{label}</span>
@@ -224,8 +219,8 @@ function Field({ label, hint, row, edited, reset, undo, children }: FieldState &
       <div className="flex min-w-0 items-center gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
         {edited
-          ? <Badge variant="now" className="w-[72px] justify-center" title="Changed, not saved yet">edited</Badge>
-          : <Badge variant={level === "default" ? "outline" : "muted"} className={cn("w-[72px] justify-center font-normal", level === "default" && "text-muted-foreground")}
+          ? <Badge variant="now" className="w-[84px] justify-center" title="Changed, not saved yet">Edited</Badge>
+          : <Badge variant={level === "default" ? "outline" : "muted"} className={cn("w-[84px] justify-center font-normal", level === "default" && "text-muted-foreground")}
             title={`This value comes from ${level === "default" ? "flow-reel's default" : level === "local" ? "this workspace" : "the global configuration"}`}>{LEVEL_WORD[level]}</Badge>}
         <span className="flex w-7 justify-center">
           {edited && undo ? tool("Undo this change", <Undo2 />, undo)
@@ -326,8 +321,8 @@ function Voice({ view, at, apply, toast, addKey }: { view: SettingsView; at: Lev
     ? <Select label={label} value={(voice?.[field] as string) || fallback} options={list} onChange={set(field)} />
     : <Typed label={label} value={(voice?.[field] as string) ?? ""} placeholder={`${fallback} (default)`} onChange={set(field)} />;
   return (
-    <Group id="voice" icon={Mic} title="Voice" hint="Who speaks the comments of your reels. With no voice, a reel is silent, with captions."
-      aside={<Button size="sm" variant="brand" disabled={!view.workspace || trying || count > 0}
+    <Group title="Voice" hint="Who speaks the comments of your reels. With no voice, a reel is silent, with captions."
+      aside={<Button size="sm" variant="outline" disabled={!view.workspace || trying || count > 0}
         title={!view.workspace ? "Pick a workspace to try its voice" : count ? "Save or discard the changes first: it speaks the saved voice" : undefined} onClick={tryIt}>
         <Play className="fill-current" />{trying ? "Speaking…" : "Try it"}</Button>}
       footer={<Confirm count={count} busy={busy} save={save} discard={() => setDraft(undefined)} where={where(draft?.voice === null ? draft.level : at)} />}>
@@ -338,8 +333,8 @@ function Voice({ view, at, apply, toast, addKey }: { view: SettingsView; at: Lev
         edited={changed("adapter")} undo={() => setDraft(undefined)} reset={from && (() => propose(null, from))}>
         <Select label="Voice" value={(voice?.adapter as string) ?? ""}
           onChange={(v) => (v ? propose(v === saved?.adapter ? saved! : { adapter: v }) : elsewhere
-            ? toast("This voice comes from the global configuration: choose Every workspace above, then None.") : propose(null, from ?? at))}
-          options={[["", "None: silent, with captions"], ...view.voices.map(({ name, cloud }): [string, string] => [name, `${name}${cloud ? " · cloud" : " · local"}`])]} />
+            ? toast("This voice comes from the global configuration: choose Every workspace, then None.") : propose(null, from ?? at))}
+          options={[["", "None: silent, with captions"], ...view.voices.map(({ name, cloud }): [string, string] => [name, `${name}${cloud ? " (cloud)" : " (local)"}`])]} />
       </Field>
       {known && <>
         <Field label="Speaker" hint={known.speakers ? "One of the model's voices." : "Any of the provider's voices."} {...state("speaker")}>
@@ -362,7 +357,7 @@ function Voice({ view, at, apply, toast, addKey }: { view: SettingsView; at: Lev
           </div>}
         </>}
       </>}
-      {said && <p className="px-5 py-3 text-sm">“{said.text}” <span className="ml-1 font-mono text-2xs text-muted-foreground">{said.voice.adapter} · {said.voice.voice} · {said.voice.language}</span></p>}
+      {said && <p className="px-5 py-3 text-sm">“{said.text}” <span className="ml-1 font-mono text-2xs text-muted-foreground">{said.voice.adapter}, {said.voice.voice}, {said.voice.language}</span></p>}
       {!known?.cloud && voice && <p className="px-5 py-3 text-xs text-muted-foreground">The local voice is tried only while its server runs: <code className="font-mono">flow-reel voice start</code>.</p>}
     </Group>
   );
@@ -393,13 +388,13 @@ function Keys({ view, name, setName, changed, toast }: { view: SettingsView; nam
     } catch (error) { toast((error as Error).message); }
   };
   return (
-    <Group id="keys" icon={KeyRound} title="Keys" hint="Kept in the system keychain, or a file only you can read. A key goes only to the server it was saved for.">
+    <Group title="Keys" hint="Kept in the system keychain, or a file only you can read. A key goes only to the server it was saved for.">
       <ul className="flex flex-col divide-y divide-border">
         {view.keys.map((key) => {
           const id = `${key.scope}/${key.name}`;
           return (
             <li key={id} className={cn("flex flex-wrap items-center gap-3 px-5 py-3", removing === id && "bg-fail-soft")}>
-              <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-raised text-ink-2"><KeyRound className="size-3.5" /></span>
+              <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-raised text-ink-2"><KeyRound className="size-3.5" /></span>
               <span className="flex min-w-0 flex-1 flex-col"><b className="truncate font-mono text-sm font-medium">{key.name}</b><span className="truncate font-mono text-2xs text-muted-foreground">{key.server}</span></span>
               {removing === id ? <>
                 <span className="text-sm text-fail">Remove it? It can't be brought back.</span>
@@ -414,8 +409,8 @@ function Keys({ view, name, setName, changed, toast }: { view: SettingsView; nam
         })}
         {!view.keys.length && <li className="px-5 py-4 text-sm text-muted-foreground">No keys are saved. A cloud voice needs one.</li>}
       </ul>
-      <form className="flex flex-col gap-4 bg-muted/20 px-5 py-4" autoComplete="off" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        <span className="eyebrow">Save a key</span>
+      <form className="flex flex-col gap-4 px-5 py-4" autoComplete="off" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+        <span className="font-medium">Save a key</span>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="key-name" className="text-xs font-normal text-muted-foreground">Name</Label>
@@ -423,12 +418,12 @@ function Keys({ view, name, setName, changed, toast }: { view: SettingsView; nam
             <datalist id="usual-keys">{[...usual].map((key) => <option key={key} value={key} />)}</datalist>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="key-server" className="text-xs font-normal text-muted-foreground">Server {usual.has(name) && "· known, can stay empty"}</Label>
+            <Label htmlFor="key-server" className="text-xs font-normal text-muted-foreground">Server {usual.has(name) && "(known, can stay empty)"}</Label>
             <Input id="key-server" className="font-mono text-xs" placeholder={usual.has(name) ? "its provider's" : "https://tts.example.com"} value={server} onChange={(e) => setServer(e.currentTarget.value)} />
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="key-value" className="text-xs font-normal text-muted-foreground">Key · not shown, and never sent back</Label>
+          <Label htmlFor="key-value" className="text-xs font-normal text-muted-foreground">Key (not shown, and never sent back)</Label>
           <Input id="key-value" className="font-mono text-xs" type="password" placeholder="••••••••••••" autoComplete="new-password" spellCheck={false}
             value={value} onChange={(e) => setValue(e.currentTarget.value)} />
         </div>
@@ -437,7 +432,7 @@ function Keys({ view, name, setName, changed, toast }: { view: SettingsView; nam
             <Label className="flex items-center gap-2 font-normal"><RadioGroupItem value="global" />Every workspace</Label>
             <Label className={cn("flex items-center gap-2 font-normal", !workspace && "opacity-50")}><RadioGroupItem value="local" disabled={!workspace} />This workspace</Label>
           </RadioGroup>
-          <Button type="submit" variant="brand" disabled={!name.trim() || !value}>Save key</Button>
+          <Button type="submit" disabled={!name.trim() || !value}>Save key</Button>
         </div>
       </form>
     </Group>
@@ -455,7 +450,7 @@ function Runs({ view, apply, at }: CardProps) {
   const draft = useDraft("runs", apply, at);
   const { value, set, field } = binder(view, draft, at);
   return (
-    <Group id="runs" icon={Clock} title="Runs" hint="How runs record, how long each phase may take before it stops, and how much history keeps its files."
+    <Group title="Runs" hint="How runs record, how long each phase may take before it stops, and how much history keeps its files."
       footer={<Confirm {...draft} where={where(at)} />}>
       <Field label="Browser automation" hint="What runs your scripts." {...field("integration")}>
         <Select label="Browser automation" value={value("integration")} options={[...view.settable.integration!.choices!]} onChange={set("integration")} />
@@ -475,24 +470,32 @@ function Runs({ view, apply, at }: CardProps) {
 
 /** Settings only a workspace's own file takes: shown, but asking for a workspace without one. */
 function needsWorkspace(view: SettingsView) {
-  return !view.workspace && <p className="px-5 py-6 text-sm text-muted-foreground">These belong to one workspace. Pick one with the workspace switcher in the sidebar.</p>;
+  return !view.workspace && <p className="px-5 py-6 text-sm text-muted-foreground">These belong to one workspace. Pick one at the top of the side bar.</p>;
 }
 
 function Brand({ view, apply }: CardProps) {
   const draft = useDraft("brand", apply, "local");
   const { value, set, field } = binder(view, draft, "local");
   const transitions = [...view.settable["brand.enter"]!.choices!];
-  const theme = value("brand.theme");
+  const theme = value("brand.theme"), look = view.themes.find((t) => t.name === theme);
   return (
-    <Group id="brand" icon={Brush} title="Cards and brand" hint="How cards and overlays look in this workspace's reels."
+    <Group title="Cards and brand" hint="How cards and overlays look in this workspace's reels."
       footer={<Confirm {...draft} where="this workspace" />}>
       {needsWorkspace(view) || <>
+        {look && <figure className="flex max-w-xl flex-col gap-2 p-5">
+          <div className="@container relative flex aspect-video flex-col justify-end overflow-hidden rounded-xl p-[7%] shadow-lift-sm" style={{ background: look.bg, color: look.fg }}>
+            <i className="mb-[3%] h-[1.4%] w-[9%] rounded-full" style={{ background: value("brand.accent") || look.accent }} />
+            <span className="text-[7cqw] leading-[1.05] font-semibold tracking-tight text-balance">{view.workspace!.title}</span>
+            <span className="mt-[2%] text-[2.6cqw] opacity-70">What it does, in a minute</span>
+          </div>
+          <figcaption className="text-xs text-ink-3">A sketch of a card with these colours; your fonts and logo show in the reel</figcaption>
+        </figure>}
         <div className={cn("relative flex flex-col gap-3 px-5 py-4", draft.has("brand.theme") && "bg-now-soft/50")}>
           <div className="flex flex-col gap-0.5"><span className="text-sm font-medium">Theme</span><span className="text-xs text-muted-foreground">Every card uses it unless it sets its own.</span></div>
           <RadioGroup value={theme} onValueChange={set("brand.theme")} aria-label="Theme" className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2">
             {view.themes.map((t) => (
               <Label key={t.name} className={cn("flex cursor-pointer flex-col gap-2 rounded-lg border border-border p-2 font-normal transition-colors hover:border-ink-3",
-                theme === t.name && "border-ink-3 bg-accent/50")}>
+                theme === t.name && "border-foreground bg-accent/40")}>
                 <RadioGroupItem value={t.name} className="sr-only" />
                 <span className="relative flex h-14 items-end self-stretch rounded-md p-2 text-lg font-semibold ring-1 ring-black/5" style={{ background: t.bg, color: t.fg }}>
                   Aa<i className="absolute top-2 right-2 size-3 rounded-full" style={{ background: t.accent }} />
@@ -535,7 +538,7 @@ function Checks({ view, apply }: CardProps) {
   const { value, set, field } = binder(view, draft, "local");
   const order = Object.keys(EVERY_WORDS);
   return (
-    <Group id="checks" icon={ShieldCheck} title="Checks" hint="The studio runs the reels' scripts against your app to find the ones it broke. It clicks and types in the app for real."
+    <Group title="Checks" hint="The studio runs the reels' scripts against your app to find the ones it broke. It clicks and types in the app for real."
       footer={<Confirm {...draft} where="this workspace" />}>
       {needsWorkspace(view) || <>
         <div className={cn("relative px-5 py-4", draft.has("checks.every") && "bg-now-soft/50")}>
@@ -555,37 +558,30 @@ function Checks({ view, apply }: CardProps) {
 function Everything({ view, apply, at }: CardProps) {
   const [key, setKey] = useState("");
   const [value, setValue] = useState("");
+  const [find, setFind] = useState("");
+  const rows = view.rows.filter((r) => `${r.key} ${show(r.value)}`.toLowerCase().includes(find.toLowerCase()));
   return (
-    <Collapsible asChild>
-      <Card id="all" className="group/all scroll-mt-6 gap-0 py-0">
-        <CollapsibleTrigger className="flex items-start gap-3 px-5 py-4 text-left">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-raised text-ink-2"><ListTree className="size-4" aria-hidden /></span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="text-base font-semibold">All values</span>
-            <span className="text-xs text-muted-foreground">Everything that applies, as <code className="font-mono">flow-reel config list</code> shows it, and any key by name.</span></span>
-          <ChevronDown className="mt-2 size-4 text-ink-3 transition-transform group-data-[state=open]/all:rotate-180" aria-hidden />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="border-t border-border">
+    <Group title="All values" hint="Everything that applies, as flow-reel config list shows it, and any key by name.">
+          <div className="px-5 py-3"><SearchBox value={find} onChange={setFind} placeholder="Find a value" /></div>
           <ul className="flex flex-col divide-y divide-border">
-            {view.rows.map((r) => (
-              <li key={r.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_72px_auto] items-center gap-3 px-5 py-2">
+            {rows.map((r) => (
+              <li key={r.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_84px_auto] items-center gap-3 px-5 py-2">
                 <span className="truncate font-mono text-xs">{r.key}</span>
                 <span className="truncate font-mono text-xs text-muted-foreground" title={show(r.value)}>{show(r.value)}</span>
                 <Badge variant={r.level === "default" ? "outline" : "muted"} className="justify-center font-normal">{LEVEL_WORD[r.level]}</Badge>
                 <Button size="xs" variant="ghost" onClick={() => { setKey(r.key); setValue(show(r.value)); }}>Edit</Button>
               </li>))}
-            {!view.rows.length && <li className="px-5 py-4 text-sm text-muted-foreground">Nothing is set: every workspace uses the defaults.</li>}
+            {!rows.length && <li className="px-5 py-4 text-sm text-muted-foreground">{find ? "No value matches" : "Nothing is set: every workspace uses the defaults"}</li>}
           </ul>
-          <form className="flex flex-wrap items-center gap-2 border-t border-border bg-muted/20 px-5 py-3" onSubmit={async (event) => {
+          <form className="flex flex-wrap items-center gap-2 px-5 py-4" onSubmit={async (event) => {
             event.preventDefault();
             if (await apply([[key.trim(), { value, level: at }]])) { setKey(""); setValue(""); }
           }}>
             <Input className="w-48 font-mono text-xs" aria-label="Key" placeholder="voice.speaker" value={key} onChange={(e) => setKey(e.currentTarget.value)} />
             <Input className="min-w-48 flex-1 font-mono text-xs" aria-label="Value" placeholder={'nova, 30, or {"adapter":"openai"}'} value={value} onChange={(e) => setValue(e.currentTarget.value)} />
-            <Button type="submit" variant="brand" disabled={!key.trim() || !value}>Set in {where(at)}</Button>
+            <Button type="submit" disabled={!key.trim() || !value}>Set in {where(at)}</Button>
           </form>
-        </CollapsibleContent>
-      </Card>
-    </Collapsible>
+    </Group>
   );
 }
 

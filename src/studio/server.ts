@@ -23,7 +23,7 @@ import { fixFor, markAppBug } from "../host/fix.ts";
 import { failedPage } from "../host/results.ts";
 import { scheduleChecks } from "./schedule.ts";
 import { compare, versions } from "./versions.ts";
-import { addNote, notesOf, resolveNote } from "./notes.ts";
+import { addNote, allNotes, notesOf, resolveNote } from "./notes.ts";
 import { exportFileOf, exportMarkdown, exportsOf } from "./exports.ts";
 import type { OtherKind } from "../run/phases.ts";
 import { scoreOf, stepPicture } from "../host/score.ts";
@@ -305,6 +305,7 @@ async function api(request: IncomingMessage, url: URL, { data, version, onSave, 
       exportMarkdown(data, id, name);
       return exportsOf(data, id, name);
     }
+    case "GET /api/notes/all": return allNotes(data);
     case "GET /api/notes": return notesOf(data, text(url.searchParams.get("workspace"), "workspace"), text(url.searchParams.get("name"), "name"));
     case "POST /api/notes": {
       const asked = await body(request) as { workspace?: unknown; name?: unknown; ms?: unknown; text?: unknown } | null;

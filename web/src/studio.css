@@ -1,5 +1,6 @@
-/* The studio's look (GH-109 decision 006): Tailwind v4 with shadcn/ui, on the brand's tokens. Ink and paper, fine
-   rules, one yellow for what needs a person and for "now". Dark is the default; <html data-theme> switches it. */
+/* The studio's look (GH-109 decision 006): Tailwind v4 with shadcn/ui, on the brand's tokens. A quiet frame holds the
+   open page on its own pane; the reels' pictures carry the colour. Yellow is the playhead: "now", and what waits for a
+   person, and nothing else. Dark is the default; <html data-theme> switches it. */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -7,40 +8,46 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root, :root[data-theme="dark"] {
-  /* The brand */
-  --paper: #0a0a0a; --sheet: #111111; --raised: #191919;
-  --ink: #f5f5f0; --ink-2: #a3a39e; --ink-3: #85857f;
-  --rule: #262626; --rule-2: #1c1c1c; --glass: #ffffff0a;
-  --now: #ffd400; --now-soft: rgb(255 212 0 / .12); --you: #ffd400; --on-you: #0a0a0a;
-  --run: #10b981; --run-ink: #34d399; --run-soft: rgb(16 185 129 / .14);
-  --fail: #ff6b5c; --fail-soft: rgb(255 107 92 / .12);
-  --ui: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  /* The brand: the frame, the pane on it, the cards on the pane, and what is raised on a card. */
+  --frame: #080808; --paper: #101010; --sheet: #181817; --raised: #232322;
+  --ink: #f3f3ee; --ink-2: #aeaea8; --ink-3: #8b8b85;
+  --rule: rgb(255 255 255 / .09); --rule-2: rgb(255 255 255 / .055); --glass: #ffffff0a;
+  --now: #ffd400; --now-soft: rgb(255 212 0 / .11); --you: #ffd400; --on-you: #0a0a0a;
+  --run: #10b981; --run-ink: #45cf9a; --run-soft: rgb(16 185 129 / .13);
+  --fail: #ff7a6c; --fail-soft: rgb(255 107 92 / .12);
+  --mark: #6f6f6a; --mark-2: #3b3b39;
+  --lift: inset 0 1px 0 rgb(255 255 255 / .05), 0 0 0 1px rgb(255 255 255 / .08), 0 28px 56px -20px rgb(0 0 0 / .8);
+  --lift-sm: inset 0 1px 0 rgb(255 255 255 / .035), 0 0 0 1px rgb(255 255 255 / .065);
+  --ui: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   color-scheme: dark;
 
   /* shadcn/ui's tokens, from the brand */
   --background: var(--paper); --foreground: var(--ink);
   --card: var(--sheet); --card-foreground: var(--ink);
-  --popover: #141414; --popover-foreground: var(--ink);
-  --primary: var(--ink); --primary-foreground: var(--paper);
+  --popover: #1e1e1d; --popover-foreground: var(--ink);
+  --primary: var(--ink); --primary-foreground: #101010;
   --secondary: var(--raised); --secondary-foreground: var(--ink);
-  --muted: #161616; --muted-foreground: var(--ink-2);
-  --accent: #1d1d1d; --accent-foreground: var(--ink);
+  --muted: #212120; --muted-foreground: var(--ink-2);
+  --accent: #262625; --accent-foreground: var(--ink);
   --destructive: var(--fail);
-  --border: var(--rule); --input: #2c2c2c; --ring: var(--ink-3);
-  --radius: 0.5rem;
+  --border: var(--rule); --input: rgb(255 255 255 / .15); --ring: #d9d9d0;
+  --radius: 0.625rem;
 }
 
 :root[data-theme="light"] {
-  --paper: #fafaf7; --sheet: #ffffff; --raised: #f2f2ec;
-  --ink: #0a0a0a; --ink-2: #52524d; --ink-3: #6b6b64;
-  --rule: #e2e2da; --rule-2: #efefe8; --glass: #0a0a0a08;
-  --now: #8a6d00; --now-soft: rgb(255 212 0 / .22); --you: #ffd400; --on-you: #0a0a0a;
-  --run: #047857; --run-ink: #047857; --run-soft: rgb(5 150 105 / .1);
-  --fail: #c62828; --fail-soft: rgb(198 40 40 / .08);
+  --frame: #e8e8e4; --paper: #f7f7f4; --sheet: #ffffff; --raised: #eeeeea;
+  --ink: #131312; --ink-2: #52524d; --ink-3: #696963;
+  --rule: rgb(0 0 0 / .09); --rule-2: rgb(0 0 0 / .055); --glass: #0a0a0a08;
+  --now: #7a6000; --now-soft: rgb(255 212 0 / .22); --you: #ffd400; --on-you: #0a0a0a;
+  --run: #047857; --run-ink: #046c4e; --run-soft: rgb(5 150 105 / .11);
+  --fail: #b9261c; --fail-soft: rgb(198 40 40 / .08);
+  --mark: #8f8f88; --mark-2: #d2d2cb;
+  --lift: 0 0 0 1px rgb(19 19 18 / .07), 0 6px 12px -4px rgb(19 19 18 / .08), 0 28px 56px -20px rgb(19 19 18 / .22);
+  --lift-sm: 0 0 0 1px rgb(19 19 18 / .07), 0 1px 2px rgb(19 19 18 / .05), 0 4px 10px -6px rgb(19 19 18 / .1);
   color-scheme: light;
 
-  --popover: #ffffff; --muted: #f4f4ef; --accent: #efefe8; --input: #dcdcd2;
+  --popover: #ffffff; --primary-foreground: #f7f7f4; --muted: #f0f0ec; --accent: #ecece7; --input: rgb(0 0 0 / .18); --ring: #3a3a34;
 }
 
 @theme inline {
@@ -65,6 +72,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-frame: var(--frame);
   --color-paper: var(--paper);
   --color-sheet: var(--sheet);
   --color-raised: var(--raised);
@@ -83,11 +91,18 @@
   --color-run-soft: var(--run-soft);
   --color-fail: var(--fail);
   --color-fail-soft: var(--fail-soft);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --color-mark: var(--mark);
+  --color-mark-2: var(--mark-2);
+  --shadow-lift: var(--lift);
+  --shadow-lift-sm: var(--lift-sm);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: calc(var(--radius) + 6px);
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --text-sm: 0.84375rem;
+  --text-sm--line-height: 1.25rem;
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
   --animate-pulse-soft: pulse-soft 1.6s ease-in-out infinite;
@@ -97,7 +112,16 @@
 @layer base {
   * { @apply border-border outline-ring/60; }
   html, body, #app { height: 100%; overflow: hidden; }
-  body { @apply bg-background text-foreground font-sans text-sm antialiased; }
+  body { @apply bg-frame text-foreground font-sans text-sm antialiased; }
+  button:not(:disabled), summary, label:has(input, [role="checkbox"], [role="radio"]) { cursor: pointer; }
+  p { text-wrap: pretty; }
+  /* Slim, in the page's own greys. */
+  @media not (pointer: coarse) {
+    ::-webkit-scrollbar { width: 12px; height: 12px; }
+    ::-webkit-scrollbar-thumb { border: 3.5px solid transparent; border-radius: 12px; background: var(--input) content-box; }
+    ::-webkit-scrollbar-thumb:hover { background-color: var(--ink-3); }
+    ::-webkit-scrollbar-corner { background: transparent; }
+  }
   ::selection { background: var(--now-soft); }
   code, kbd, pre { font-family: var(--mono); }
   @media (prefers-reduced-motion: reduce) {
@@ -106,11 +130,16 @@
 }
 
 @utility tabular { font-variant-numeric: tabular-nums; }
-@utility eyebrow { font-size: 0.6875rem; line-height: 1rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 500; color: var(--ink-3); }
+/* A small label above what it names. */
+@utility eyebrow { font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: var(--ink-3); }
+/* A page's or a reel's name, and the big figures. */
+@utility title { font-weight: 600; letter-spacing: -.022em; }
+/* What stands on the pane. */
+@utility panel { border-radius: var(--radius-2xl); background: var(--card); box-shadow: var(--lift-sm); }
 
 /* A video or the live app in a 16:9 frame. Pictures of the app stay on a dark ground in both themes. */
 @layer components {
-  .frame { position: relative; aspect-ratio: 16 / 9; width: 100%; overflow: hidden; border-radius: var(--radius-xl);
+  .frame { position: relative; aspect-ratio: 16 / 9; width: 100%; overflow: hidden; border-radius: var(--radius-2xl);
     container-type: inline-size; isolation: isolate; background: #0d0e11; box-shadow: 0 0 0 1px var(--rule); }
   .frame:fullscreen { aspect-ratio: auto; border-radius: 0; box-shadow: none; }
   .frame > img, .frame > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }

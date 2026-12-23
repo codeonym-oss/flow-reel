@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { RunView, ScriptsView, ScriptView, WorkspaceView } from "../../src/studio/api.ts";
 import { seeHome } from "../../src/studio/seen.ts";
-import { CLEAN_BYTES, happened, needs, trends } from "../../web/src/home.ts";
+import { CLEAN_BYTES, groupNeeds, happened, needs } from "../../web/src/home.ts";
 
 const ws = { id: "w", slug: "shop", title: "Shop", root: "/shop", scripts: "reels" };
 const run = (id: string, script: string, state: RunView["state"], at: string, more: Partial<RunView> = {}): RunView =>
@@ -35,14 +35,14 @@ describe("Home", () => {
     expect(happened(runs, undefined).every(({ fresh }) => !fresh)).toBe(true);
   });
 
-  it("counts runs per day and the median time to a reel over 14 days", () => {
-    const now = new Date("2026-11-28T12:00:00");
-    const runs = [run("shop/1", "a", "done", "00", { endedAt: "2026-11-28T10:01:00Z" }), run("shop/2", "a", "done", "10", { endedAt: "2026-11-28T10:13:00Z" }),
-      run("shop/3", "a", "failed", "20"), { ...run("shop/0", "a", "done", "00"), startedAt: "2026-10-01T10:00:00Z" }];
-    const t = trends([], runs, now);
-    expect(t.perDay).toHaveLength(14);
-    expect(t.perDay.at(-1)).toBe(3);
-    expect(t.medianSeconds).toBe(120);
+  it("asks once for one cause: reels whose app didn't answer are one thing to do, a run that waits is always its own", () => {
+    const refused = (path: string) => `step 1 ("Open ${path}") failed: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:4173/${path}`;
+    const check = (id: string, name: string, why: string) => run(id, name, "failed", "30", { kind: "check", why, endedAt: "2026-11-28T10:31:00Z" });
+    const reels: ScriptsView[] = [{ workspace: ws, scripts: [script("a", { reel, check: check("shop/3", "a", refused("a")) }),
+      script("b", { reel, check: check("shop/4", "b", refused("b")) }), script("c", { reel, check: check("shop/5", "c", 'step 2 ("Save.") failed: no button "Save"') })] }];
+    const held = [run("shop/6", "x", "held", "40"), run("shop/7", "y", "held", "41")];
+    expect(groupNeeds(needs(reels, held, [])).map(({ kind, cause, needs }) => [kind, cause, needs.length])).toEqual([
+      ["held", "Waits for you", 1], ["held", "Waits for you", 1], ["app", "The app didn't answer at http://localhost:4173", 2], ["app", 'no button "Save"', 1]]);
   });
 
   it("remembers when it was last seen, in the data folder", () => {

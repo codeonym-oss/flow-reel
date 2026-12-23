@@ -1,10 +1,10 @@
 // Notes on a reel (GH-185, story decisions 002 and 003): a person's remarks at moments of a reel's versions, kept in the
 // data folder, and the request that hands the open ones to an agent.
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, join, posix } from "node:path";
-import { localSlug, workspaceDir } from "../host/data.ts";
+import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, join, posix, relative, sep } from "node:path";
+import { knownWorkspaces, localSlug, workspaceDir } from "../host/data.ts";
 import { writeDurable } from "../host/files.ts";
-import type { NoteView, NotesView } from "./api.ts";
+import type { NoteView, NotedReel, NotesView } from "./api.ts";
 import { scriptOf, workspaceOf } from "./scripts.ts";
 import { made } from "./versions.ts";
 import { Refused } from "./workspaces.ts";
@@ -43,6 +43,21 @@ export function notesOf(data: string, id: string, name: string): NotesView {
   }).sort((a, b) => Number(!!a.resolved) - Number(!!b.resolved) || a.ms - b.ms);
   const open = notes.filter(({ resolved }) => !resolved);
   return { notes, ...(newest ? { version: newest } : {}), ...(open.length ? { request: handOver(posix.join(workspace.config.scripts, script.path), open, newest) } : {}) };
+}
+
+/** Every reel's notes, in every workspace; a script that is gone, or a workspace whose folder is, is left out. */
+export function allNotes(data: string): NotedReel[] {
+  return knownWorkspaces(data).flatMap(({ id }) => {
+    const folder = join(workspaceDir(data, id), "notes");
+    if (!existsSync(folder)) return [];
+    return readdirSync(folder, { recursive: true, withFileTypes: true }).filter((file) => file.isFile() && file.name.endsWith(".json")).flatMap((file) => {
+      const name = relative(folder, join(file.parentPath, file.name)).split(sep).join("/").slice(0, -".json".length);
+      try {
+        const view = notesOf(data, id, name);
+        return view.notes.length ? [{ workspace: id, name, ...view }] : [];
+      } catch (error) { if (error instanceof Refused) return []; throw error; }
+    });
+  });
 }
 
 /** The open notes as one request to an agent (story decision 003). */

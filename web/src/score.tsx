@@ -111,7 +111,7 @@ export function Score({ run, entries, snapshots }: { run: LiveRun; entries: RunE
       failedAt={run.state === "failed" && run.phase === "record" ? steps.at(-1)?.index : undefined}
       hint={recorded ? undefined : recording || !isEndedRun(run) ? "Fills in once the recording is done" : "None: the run has no recording"}
       empty={recording ? "The steps show as the script reaches them" : "No steps"}
-      note={recording ? "· writes itself as the script records" : "· on the recording's clock"} />
+      note={recording ? "writes itself as the script records" : "on the recording's clock"} />
   );
 }
 
@@ -218,11 +218,11 @@ export function ScoreView({ steps, marks, duration, playhead, current, voiced, f
     <div className={`lane l-${name.toLowerCase()}`} role="group" aria-label={name}>{children}{empty && <span className="lane-empty" style={{ left: `${PAD}px` }}>{empty}</span>}</div>);
 
   return (
-    <section className="flex flex-col overflow-hidden rounded-xl border border-border bg-card" aria-label="Score" onKeyDown={onKey}>
+    <section className="flex flex-col overflow-hidden panel" aria-label="Score" onKeyDown={onKey}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2.5">
         <Rows3 className="size-4 text-ink-3" aria-hidden />
         <span className="text-sm font-semibold">Score</span>
-        <span className="font-mono text-xs text-muted-foreground tabular">{steps.length} {steps.length === 1 ? "step" : "steps"} · {clock(duration)}</span>
+        <span className="text-[0.8125rem] text-muted-foreground">{steps.length} {steps.length === 1 ? "step" : "steps"}, {clock(duration)}</span>
         <span className="hidden text-xs text-muted-foreground sm:inline">{note}</span>
         <div className="ml-auto flex items-center gap-2">
           <ToggleGroup type="single" variant="outline" size="sm" value={pictures ? "on" : "off"} onValueChange={(v) => { if (v) setPicturesOn(v === "on"); }} aria-label="Step pictures">
@@ -239,7 +239,7 @@ export function ScoreView({ steps, marks, duration, playhead, current, voiced, f
         </div>
       </div>
       <div className="grid grid-cols-[96px_minmax(0,1fr)]">
-        <div className="score-lanes-h border-r border-border bg-muted/30 text-2xs font-medium tracking-wide text-ink-3 uppercase" aria-hidden="true">
+        <div className="score-lanes-h border-r border-border text-xs text-ink-3" aria-hidden="true">
           <div className="h-ruler" />
           {pictures && <div className="h-pictures">Pictures</div>}
           <div className="h-steps">Steps</div><div className="h-comments">Comments</div><div className="h-sounds">Sounds</div>
