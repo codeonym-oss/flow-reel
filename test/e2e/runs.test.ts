@@ -258,14 +258,11 @@ export default script({ url: "http://localhost:PORT/", viewport: [960, 540] }, a
   expect(await holding.exited).toBe(0);
   control.close();
 
-  const cues = readCues(run);
-  expect(cues.capture.gaps).toHaveLength(3);
-  expect(readFileSync(join(run, "log.txt"), "utf8")).not.toContain("capture-");
   const reel = (project: Project) => JSON.parse(readFileSync(join(project.output, "demo.reel", "transcript.json"), "utf8")) as
     { video: { durationMs: number }; steps: { startMs: number; endMs: number }[] };
   const [a, b] = [reel(never), reel(held)];
   expect(b.steps).toHaveLength(a.steps.length);
-  // The holds' 1.5 s and each part's marker are left out: a few frames apart, where the parts meet.
+  // The holds' 1.5 s are left out.
   expect(Math.abs(b.video.durationMs - a.video.durationMs)).toBeLessThan(1000);
   expect(await cli(held, "verify", join(held.output, "demo.reel"))).toMatchObject({ status: 0 });
 }, 300_000);
@@ -355,7 +352,6 @@ export default script({ url: "http://localhost:PORT/form", viewport: [960, 540] 
     return text.includes(code) || text.includes(note) ? [path] : [];
   });
   expect([...holding(run), ...holding(join(project.output, "demo.reel"))]).toEqual([]);
-  expect(readCues(run).capture.gaps).toHaveLength(2);
   expect(await cli(project, "verify", join(project.output, "demo.reel"))).toMatchObject({ status: 0 });
 }, 300_000);
 

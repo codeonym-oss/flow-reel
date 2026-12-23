@@ -1,11 +1,12 @@
-// Chromium, headed in kiosk mode on the virtual display, with the variance story decision 009 asks to remove taken
-// out: fixed viewport and device scale, reduced motion, a seeded Math.random. The page's clock is the computer's, or
+// Chromium, with the variance story decision 009 asks to remove taken out: fixed viewport and device scale, a seeded
+// Math.random. The app's animations play, as its users see them. The page's clock is the computer's, or
 // starts at the script's `date` (GH-220).
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type BrowserContext, type Page, chromium } from "playwright";
-import { DISPLAY, SCALE } from "../../composer/media/display.ts";
+import { SCALE } from "../../composer/capture.ts";
+import { drawing } from "../chromium/gpu.ts";
 
 const SEED = 0;
 
@@ -18,20 +19,18 @@ export function newProfile(): string {
   return dir;
 }
 
-// A persistent context, because its first page is Chromium's startup window, the only one --kiosk applies to;
-// newContext() would open an ordinary window with tabs and an address bar. With no viewport emulation the window,
-// and so the viewport, is the whole display: the CSS viewport at device scale 4/3.
+/** The script's browser: headless, so that it can draw on the GPU, at device scale `SCALE`. */
 export async function launchBrowser(viewport: [number, number], date?: string): Promise<{ context: BrowserContext; page: Page }> {
   const [width, height] = viewport;
+  const { env, args } = await drawing();
   const context = await chromium.launchPersistentContext(newProfile(), {
-    headless: false,
-    env: { ...process.env, DISPLAY },
-    ignoreDefaultArgs: ["--enable-automation"],
-    viewport: null,
-    reducedMotion: "reduce",
+    headless: true,
+    env,
+    ignoreDefaultArgs: ["--enable-automation", "--hide-scrollbars"],
+    viewport: { width, height },
+    deviceScaleFactor: SCALE,
     args: [
-      "--kiosk", "--window-position=0,0", `--window-size=${width},${height}`, `--force-device-scale-factor=${SCALE}`,
-      "--no-first-run", "--no-default-browser-check", "--disable-infobars", "--disable-features=Translate",
+      ...args, "--no-first-run", "--no-default-browser-check", "--disable-features=Translate",
       ...(process.env.FLOW_REEL_HOST_MAP === "1" ? ["--host-resolver-rules=MAP localhost host.docker.internal"] : []),
     ],
   });

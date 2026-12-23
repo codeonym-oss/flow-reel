@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { BREATH_MS } from "../../src/composer/pacing.ts";
 import { planReel } from "../../src/composer/phases/plan.ts";
 import { reelText } from "../../src/composer/reel.ts";
 import { type CueSheet, validateCues } from "../../src/composer/schema/cues.ts";
@@ -11,7 +12,7 @@ import { type Voiced, validateVoiced } from "../../src/composer/schema/voiced.ts
 
 const audio = { file: "audio/000.wav", durationMs: 2000, sha256: "a".repeat(64) };
 const cues: CueSheet = { version: 1, script: { file: "admin/refund.reel.ts", sha256: "b".repeat(64) }, integration: "playwright",
-  platform: "linux/amd64", viewport: [960, 540], fps: 30, autoZoom: true, capture: { file: "capture.mp4", frames: 180, cutMs: 1000 },
+  platform: "linux/amd64", viewport: [960, 540], fps: 30, autoZoom: true, capture: { dir: "capture", frames: 180, cutMs: 1000, changes: [] },
   steps: [{ index: 0, comment: "Refund it.", startMs: 500, actionEndMs: 900, endMs: 1200 }, { index: 1, startMs: 1300, actionEndMs: 1500, endMs: 1800 }],
   events: [{ t: 600, type: "click", at: [10, 20], button: "left", target: "button" },
     { t: 1400, type: "card", card: "chapter", props: { title: "One" }, files: [], enter: "fade", exit: "fade", theme: "ink" },
@@ -30,7 +31,7 @@ describe("planReel", () => {
     expect(plan).toMatchObject({ version: 1, viewport: [960, 540], fps: 30, sound: false, log: { version: 6, autoZoom: true } });
     const [first, second] = plan.timeline.steps;
     expect(first).toMatchObject({ audio, startMs: 500 });
-    expect(first.endMs - first.startMs).toBeGreaterThanOrEqual(audio.durationMs + 200);
+    expect(first.endMs - first.startMs).toBeGreaterThanOrEqual(audio.durationMs + BREATH_MS);
     expect(second.audio).toBeUndefined();
     expect(plan.cards).toMatchObject([
       { id: "card0", kind: "chapter", props: { title: "One" }, chapter: { number: 1, total: 2 }, theme: { accent: "#46d3c8" }, frames: 90 },
@@ -39,7 +40,7 @@ describe("planReel", () => {
   });
 
   it("tells a card with beats where each beat starts in it (GH-324)", () => {
-    const clip = (step: number, durationMs: number) => ({ step, audio: { ...audio, file: `audio/00${step}.wav`, durationMs } });
+    const clip = (step: number, durationMs: number) => ({ step, audio: { ...audio, file: `audio/00${step}.wav`, durationMs: durationMs + 200 - BREATH_MS } });
     const beats = { ...cues, steps: [{ index: 0, comment: "Merge.", startMs: 500, actionEndMs: 650, endMs: 700 },
       { index: 1, comment: "Tag.", startMs: 800, actionEndMs: 800, endMs: 1000 }, { index: 2, comment: "Publish.", startMs: 1100, actionEndMs: 1100, endMs: 1300 }],
     events: [{ t: 600, type: "card" as const, card: "steps" as const, props: { steps: ["Merge", "Tag", "Publish"], beats: ["Merge.", "Tag.", "Publish."] },
@@ -72,7 +73,7 @@ describe("the files between phases", () => {
       expect(read({ ...cues, version: 2 })).toThrow("cues.json is invalid:\n  version must be 1");
       expect(read({ ...cues, viewport: [960] })).toThrow("viewport must be");
       expect(read({ ...cues, steps: [{ ...cues.steps[0], endMs: 0 }] })).toThrow("steps[0]: endMs must be >= actionEndMs");
-      expect(read({ ...cues, capture: {} })).toThrow("capture.file must be a string");
+      expect(read({ ...cues, capture: {} })).toThrow("capture.dir must be a string");
     } finally { rmSync(dir, { recursive: true, force: true }); }
     expect(validateVoiced(voiced)).toEqual([]);
     expect(validateVoiced({ ...voiced, clips: [{ step: -1, audio: {} }] })).toContain("clips[0]: step must be a number >= 0");

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import type { PhaseProgress } from "../../src/composer/progress.ts";
 import { type ContainerMessage, type ContainerRequest, messageReader } from "../../src/container/protocol.ts";
-import { type PhaseContainer, containerArgs, runContainer } from "../../src/host/container.ts";
+import { type PhaseContainer, containerArgs, findGpu, runContainer } from "../../src/host/container.ts";
 import { resolveSettings } from "../../src/settings.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "flow-reel-container-"));
@@ -21,6 +21,32 @@ describe("containerArgs", () => {
   it("Linux Docker: the host's network and uid, and only what the phase reads", () => {
     expect(containerArgs(phase())).toEqual(["run", "--rm", "--init", "--interactive", "--shm-size=1g", "--name", "flow-reel-1",
       "-v", `${join("/data/1", "scripts")}:/scripts:ro`, "-v", "/data/1/out.tmp:/out", "--user", "1000:1000", "--network", "host", "image", JSON.stringify(record)]);
+  });
+
+  it("gives the phases that draw the computer's GPU, with the groups that may open it", () => {
+    const gpu = { path: "/dev/dri", groups: [989] };
+    const given = (request: ContainerRequest, engine: Partial<PhaseContainer["engine"]> = {}) => {
+      const args = containerArgs({ ...phase(request, engine), gpu });
+      const at = args.indexOf("--device");
+      return at < 0 ? [] : args.slice(at, at + 4);
+    };
+    expect(given(record)).toEqual(["--device", "/dev/dri", "--group-add", "989"]);
+    expect(given({ phase: "render", brand: {} })).toEqual(["--device", "/dev/dri", "--group-add", "989"]);
+    expect(given(record, { command: "podman", kind: "podman" })).toEqual(["--device", "/dev/dri", "--group-add", "keep-groups"]);
+    expect(given(local)).toEqual([]);
+  });
+
+  it("finds a GPU by its render nodes, and none on another system or in Docker Desktop", () => {
+    const engine = phase().engine;
+    const dri = mkdtempSync(join(dir, "dri-"));
+    expect(findGpu(engine, dri, "linux")).toBeUndefined();
+    writeFileSync(join(dri, "card0"), "");
+    expect(findGpu(engine, dri, "linux")).toBeUndefined();
+    writeFileSync(join(dri, "renderD128"), "");
+    expect(findGpu(engine, dri, "linux")).toEqual({ path: dri, groups: [process.getgid!()] });
+    expect(findGpu(engine, dri, "darwin")).toBeUndefined();
+    expect(findGpu({ ...engine, desktop: true }, dri, "linux")).toBeUndefined();
+    expect(findGpu(engine, join(dri, "none"), "linux")).toBeUndefined();
   });
 
   it("mounts the project nowhere, and the scripts only where they are used", () => {

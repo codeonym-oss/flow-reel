@@ -79,6 +79,6 @@ has music, names its file in the scripts folder and its SHA-256.
 
 | File | Format |
 |---|---|
-| `video.mp4` | H.264, 1920×1080, 30 fps. AAC-LC, 48 kHz stereo, 192 kb/s, normalized to -16 LUFS, -1.5 dBTP peak. No audio stream when there's neither speech nor sound. |
+| `video.mp4` | H.264, 1920×1080, 60 fps. AAC-LC, 48 kHz stereo, 192 kb/s, normalized to -16 LUFS, -1.5 dBTP peak. No audio stream when there's neither speech nor sound. |
 | `audio/NNN.wav` | 24 kHz mono 16-bit WAV, one per spoken step, named by step index. Skipped steps leave gaps in the numbers. |
 | `captions.srt`, `captions.vtt` | One cue per commented step, from `startMs` to `endMs`. |

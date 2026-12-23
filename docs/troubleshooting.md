@@ -58,6 +58,15 @@ browser and renderer printed, and `npx flow-reel runs` says what can be done wit
 
 ## Voices
 
+**Composing is slow**
+: On Linux, the composer draws on the computer's GPU when Docker or Podman can reach `/dev/dri`; the render's log says
+  `drawing on` and the GPU's name, or `the CPU: no GPU was found`. Docker Desktop has no GPU to give, and an NVIDIA
+  card needs a Mesa driver. Without a GPU everything works, more slowly.
+
+**A native `<select>`'s list doesn't show in the reel**
+: The browser draws an open `<select>`'s list outside the page, so it isn't recorded; the chosen value is. Lists the
+  app draws itself show as usual.
+
 **Speech is slow, or the machine struggles**
 : The built-in local voice runs on the CPU and needs more than 5 GiB of memory, about a minute a comment. Its
   server keeps that memory until 30 minutes after its last comment; `flow-reel voice stop` gives it back at once.

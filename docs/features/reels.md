@@ -12,7 +12,7 @@ Reels go to the workspace's **output folder**, or to `--out <dir>`. Every reel h
 
 | File | What it is |
 |---|---|
-| `video.mp4` | The polished video: 1920×1080, 30 fps, with AAC speech and sounds. |
+| `video.mp4` | The polished video: 1920×1080, 60 fps, with AAC speech and sounds. |
 | `transcript.json` | Each step's original `comment`, and its `startMs`, `actionEndMs` and `endMs` on the video's timeline. |
 | `events.json` | Every move, click, keystroke run, scroll, sound, effect, card and overlay, timed the same way, and whether zoom is automatic. |
 | `captions.srt` | Captions for a video player. |

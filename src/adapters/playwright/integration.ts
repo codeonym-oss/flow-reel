@@ -1,14 +1,15 @@
-// The Playwright integration: loads a script, opens its app in Chromium on the composer's display, and replays the
+// The Playwright integration: loads a script, opens its app in Chromium, and replays the
 // script body with a page that animates and logs what it does.
 import type { Page } from "playwright";
 import type { Integration } from "../../composer/ports.ts";
 import type { ScriptContext } from "../../index.ts";
 import { launchBrowser } from "./browser.ts";
+import { filmContext } from "./filming.ts";
+import { playInput } from "./hands.ts";
 import { loadScript } from "./load.ts";
 import { trackNetwork } from "./network.ts";
 import { wrapScript } from "./wrap.ts";
 
-const MARK_ID = "__flow_reel_mark";
 const MAX_ELEMENTS = 30;
 
 export const playwright: Integration = {
@@ -30,17 +31,8 @@ export const playwright: Integration = {
           let looking: () => string | undefined = () => undefined;
           return {
             idle: () => network.idle(),
-            async showMarker(rgb) {
-              await page.evaluate(([id, colour]) => {
-                const mark = document.createElement("div");
-                mark.id = id;
-                mark.style.cssText = `position:fixed;inset:0;z-index:2147483647;background:rgb(${colour})`;
-                document.documentElement.append(mark);
-              }, [MARK_ID, rgb.join(",")]);
-            },
-            async hideMarker() {
-              await page.evaluate((id) => document.getElementById(id)?.remove(), MARK_ID);
-            },
+            film: (shot) => filmContext(context, page, viewport, shot),
+            play: (input) => playInput(context.pages().at(-1) ?? page, input, viewport),
             async run(stage) {
               const { clock, events, fps, comment, sound, speedUp, skip, card } = stage;
               const { page: wrapped, flash, zoomIn, zoomOut, looking: looked } = wrapScript(page, { clock, events, fps, viewport, stage });

@@ -1,3 +1,4 @@
+import { BREATH_MS } from "../../src/composer/pacing.ts";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -214,9 +215,9 @@ describe("overlays (GH-76 decision 007)", () => {
   it("shows an overlay until the next action on the video's clock, holds included, and never over a card", async () => {
     const { planTimeline, retimeEvents } = await import("../../src/composer/timeline.ts");
     const overlay = { type: "overlay" as const, overlay: "callout" as const, props: { text: "x" }, ms: 1500, theme: "ink" as const };
-    // A 3 s comment over a 1.5 s step: 1.7 s held at its end, which the callout lasts through.
+    // A comment that needs 3.2 s over a 1.5 s step: 1.7 s held at its end, which the callout lasts through.
     const plan = planTimeline([{ index: 0, comment: "Look.", startMs: 500, actionEndMs: 2000, endMs: 2000,
-      audio: { file: "a.wav", durationMs: 3000, sha256: "a".repeat(64) } }], { fps: 30, frames: 300, cutMs: 0, cards: [{ t: 2500, ms: 1000 }] });
+      audio: { file: "a.wav", durationMs: 3200 - BREATH_MS, sha256: "a".repeat(64) } }], { fps: 30, frames: 300, cutMs: 0, cards: [{ t: 2500, ms: 1000 }] });
     const [held, cut] = retimeEvents([{ t: 500, ...overlay, durationMs: 1700 }, { t: 500, ...overlay, durationMs: 5000 }], plan);
     expect(held).toMatchObject({ t: 500, durationMs: 3400 }); // to 2.2 s, plus the 1.7 s held
     // One running past the card stops where the card starts.

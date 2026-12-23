@@ -6,6 +6,7 @@
 // frame before them, held for at least 1.5 s or until the step's comment ends (GH-62 decision 003). A card (GH-76
 // decision 002) is inserted at its frame for 3 s, or until its step's comment ends, or for exactly its `ms`; the skip
 // card is a card too, drawn by the same renderer (GH-76 decision 008).
+import { BREATH_MS } from "./pacing.ts";
 import type { ComposerEvent } from "./schema/events.ts";
 import type { TranscriptStep } from "./schema/transcript.ts";
 
@@ -64,6 +65,9 @@ export const readingMs = (comment?: string): number => {
   return text ? Math.max(1500, Math.ceil(text.length / 15 * 1000)) : 0;
 };
 
+/** How long a step's comment needs: its clip and a breath, or, with no voice, the time to read its caption (GH-198 decision 001). */
+export const commentMs = (s: TranscriptStep): number => s.audio ? s.audio.durationMs + BREATH_MS : readingMs(s.comment);
+
 const SKIP_CARD_MS = 1500;
 const CARD_MS = 3000;
 
@@ -72,7 +76,7 @@ export function planTimeline(
   { fps, frames, cutMs, speedUps = [], skips = [], cards = [], gaps = [] }:
     { fps: number; frames: number; cutMs: number; speedUps?: readonly TimelineSpeedUp[];
       skips?: readonly TimelineSkip[]; cards?: readonly TimelineCard[];
-      /** Where a hold joined two parts of the capture: left out, with no card (GH-222 decision 001). */
+      /** The silences left out, with no card (pacing.ts). */
       gaps?: readonly TimelineSkip[] },
 ): PlannedTimeline {
   const cutFrames = Math.round(cutMs * fps / 1000);
@@ -140,13 +144,12 @@ export function planTimeline(
       order();
     }
   };
-  // How long a step's comment needs: its clip and 200 ms, or, with no voice, the time to read its caption (GH-198 decision 001).
-  const holdOf = (s: TranscriptStep) => s.audio ? s.audio.durationMs + 200 : readingMs(s.comment);
+  const holdOf = commentMs;
   // Where the picture of source frame `frame` ends in the video, after whatever was inserted before it.
   const visualEndOf = (frame: number) => ms(frame - cutFrames - dropped(frame)) +
     ms(insertions.filter((i) => i.frame < frame).reduce((n, i) => n + i.frames, 0));
   const finalSteps = steps.map((step) => {
-    // A step that ends where a hold joined two parts ends with the first part: its voice holds that part's last frame.
+    // A step that ends in a silence that is left out ends where it starts.
     const at = frameAt(step.endMs);
     const frame = gapped.find((g) => at > g.frame && at < g.frame + g.frames)?.frame ?? at;
     if (frame <= 0 || frame > frames) throw new Error(`step ${step.index + 1} extends beyond the capture`);
@@ -174,7 +177,7 @@ export function planTimeline(
     const visualEnd = visualEndOf(frame);
     const needed = holdMs ? startMs + holdMs : visualEnd;
     const extra = Math.max(0, Math.ceil((needed - visualEnd) * fps / 1000 - 1e-9));
-    // A step that opens where a hold joined two parts acts there too: its start and its action's end meet.
+    // A step that opens in a silence that is left out acts there too: its start and its action's end meet.
     const result = { ...step, startMs, actionEndMs: Math.max(startMs, mapWith(step.actionEndMs)), endMs: visualEnd + ms(extra) };
     if (extra) {
       insertions.push({ frame, frames: extra });

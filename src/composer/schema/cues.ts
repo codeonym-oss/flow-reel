@@ -17,8 +17,8 @@ export interface CueSheet {
   autoZoom: boolean;
   /** The music under the reel (GH-266): its path in the scripts folder, its hash, and its volume from 0 to 1. */
   music?: { file: string; sha256: string; volume: number };
-  /** The capture's frames, where in it the video starts, and the spans left out where a hold joined two parts (GH-222). */
-  capture: { file: string; frames: number; cutMs: number; gaps?: { t: number; durationMs: number }[] };
+  /** The capture's folder, how many frames it lasts, where in it the video starts, and the frames at which the picture changed. */
+  capture: { dir: string; frames: number; cutMs: number; changes: number[] };
   /** The script's steps, without audio. */
   steps: TranscriptStep[];
   events: ComposerEvent[];
@@ -47,11 +47,10 @@ export function validateCues(value: unknown): Errors {
   }
   if (!isObject(value.capture)) errors.push("capture must be an object");
   else {
-    text(errors, "capture.", value.capture, "file");
+    text(errors, "capture.", value.capture, "dir");
     for (const key of ["frames", "cutMs"]) nonNegative(errors, "capture.", value.capture, key);
-    const { gaps } = value.capture;
-    if (gaps !== undefined && !(Array.isArray(gaps) && gaps.every((gap) => isObject(gap) && typeof gap.t === "number" && gap.t >= 0
-      && typeof gap.durationMs === "number" && gap.durationMs >= 0))) errors.push("capture.gaps must be a list of { t, durationMs }");
+    const { changes } = value.capture;
+    if (!(Array.isArray(changes) && changes.every((n) => Number.isInteger(n) && n >= 0))) errors.push("capture.changes must be a list of frame numbers");
   }
   // The steps and the events have the transcript's and the event log's shapes.
   const video = { file: "video.mp4", width: viewport[0], height: viewport[1], fps: value.fps, durationMs: 0 };

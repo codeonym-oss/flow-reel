@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { normalize, previousClips, sha256 } from "../clips.ts";
+import { clipPace } from "../pacing.ts";
 import type { ClipRequest, Voice } from "../ports.ts";
 import type { TranscriptStep } from "../schema/transcript.ts";
 
@@ -24,6 +25,18 @@ function clipMetadata(job: ClipRequest, audioDir: string) {
   }
 }
 
+/** Trims a clip to its speech and slows one that rushes (pacing.ts), in its own voice's pitch. */
+function paceClip({ file, text }: ClipRequest): void {
+  const RATE = 24000;
+  const raw = execFileSync("ffmpeg", ["-v", "error", "-nostdin", "-i", file, "-f", "s16le", "-ar", String(RATE), "-ac", "1", "-"], { maxBuffer: 256 << 20 });
+  const pace = clipPace(new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + (raw.length & ~1))), RATE, text);
+  if (!pace) return;
+  const paced = `${file}.paced.wav`;
+  execFileSync("ffmpeg", ["-v", "error", "-nostdin", "-y", "-i", file, "-af", `atrim=${pace.startMs / 1000}:${pace.endMs / 1000},asetpts=PTS-STARTPTS` +
+    (pace.tempo < 1 ? `,atempo=${pace.tempo}` : ""), "-c:a", "pcm_s16le", paced], { stdio: ["ignore", "ignore", "pipe"] });
+  renameSync(paced, file);
+}
+
 /** `previous` is the folder of the reel already on disk, whose clips may be reused. */
 export async function voiceSteps(
   steps: readonly TranscriptStep[], audioDir: string, adapter: Voice, previous?: string,
@@ -42,6 +55,10 @@ export async function voiceSteps(
       return !clip;
     });
     if (fresh.length) await adapter.synthesize(fresh);
+    for (const job of jobs) {
+      clipMetadata(job, audioDir); // throws for a clip that isn't one
+      paceClip(job);
+    }
     const audio = new Map(jobs.map((job) => [job.index, clipMetadata(job, audioDir)]));
     for (const entry of readdirSync(audioDir, { withFileTypes: true })) {
       if (entry.isFile() && /^\d{3,}\.wav$/.test(entry.name)) rmSync(join(audioDir, entry.name));

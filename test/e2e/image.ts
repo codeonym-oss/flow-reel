@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { type ImageName, buildArgs, imageFor } from "../../src/host/engine.ts";
 
 const CANDIDATES = { composer: "FLOW_REEL_TEST_IMAGE", voice: "FLOW_REEL_TEST_IMAGE_VOICE" } as const;
@@ -25,29 +26,60 @@ export function prepareImage(target: ImageName): string {
   return image;
 }
 
-let prepared: string | undefined;
+/** The capture an MP4 stands for: a folder with a picture for each of its frames. */
+export function captureOf(video: string): string {
+  const dir = `${video}.frames`;
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", video, "-q:v", "1", "-start_number", "0", join(dir, "%d.jpg")]);
+  return dir;
+}
 
-/**
- * Draws cards with the composer's own renderer (GH-76 decision 003): in this process when the tests run inside the
- * image, else in the image, with the folders mounted at the same paths. CI runners have no Chromium of their own.
- */
-export async function renderCardsInImage(jobs: readonly import("../../src/composer/cards/job.ts").CardJob[],
-  options: Omit<import("../../src/composer/media/cards.ts").CardRenderOptions, "painter">): Promise<Record<string, string>> {
-  if (process.env.FLOW_REEL_IN_CONTAINER === "1") {
-    const { renderCards } = await import("../../src/composer/media/cards.ts");
-    const { chromiumPainter } = await import("../../src/adapters/chromium/painter.ts");
-    return renderCards(jobs, { ...options, painter: chromiumPainter });
+type Timeline = import("../../src/composer/timeline.ts").Timeline;
+type Render = Omit<Parameters<typeof import("../../src/composer/media/render.ts").renderTimeline>[0], "frames" | "projector" | "cardFiles"> & {
+  /** An MP4 standing for the capture. */
+  capture: string;
+  /** MP4s standing for drawn cards, by their id. */
+  clips?: Record<string, string>;
+  cardFiles?: Record<string, string[]>;
+};
+
+/** Renders with the composer's own projector, whose browser and ffmpeg are the image's: these tests run in it. */
+export async function renderVideo({ capture, clips = {}, cardFiles, ...options }: Render): Promise<void> {
+  const { renderTimeline } = await import("../../src/composer/media/render.ts");
+  const { captureFrames } = await import("../../src/composer/media/capture-frames.ts");
+  const { chromiumProjector } = await import("../../src/adapters/chromium/projector.ts");
+  const files = cardFiles ?? Object.fromEntries(Object.entries(clips).map(([id, clip]) => {
+    const dir = captureOf(clip);
+    return [id, readdirSync(dir).map((_, i) => join(dir, `${i}.jpg`))];
+  }));
+  await renderTimeline({ ...options, frames: captureFrames(captureOf(capture)), projector: chromiumProjector, cardFiles: files });
+}
+
+/** The files showing each card's frames, drawn by the composer's own renderer (GH-76 decision 003). */
+export async function drawCards(jobs: readonly import("../../src/composer/cards/job.ts").CardJob[],
+  { capture, ...options }: Omit<import("../../src/composer/media/cards.ts").CardRenderOptions, "painter" | "sourceFile"> & { capture: string }): Promise<Record<string, string[]>> {
+  const { renderCards } = await import("../../src/composer/media/cards.ts");
+  const { captureFrames } = await import("../../src/composer/media/capture-frames.ts");
+  const { chromiumPainter } = await import("../../src/adapters/chromium/painter.ts");
+  return renderCards(jobs, { ...options, sourceFile: captureFrames(captureOf(capture)).file, painter: chromiumPainter });
+}
+
+/** Each card as it plays in a video, transitions included: a lossless 640×360 clip of its frames. */
+export async function renderCardClips(jobs: readonly import("../../src/composer/cards/job.ts").CardJob[],
+  options: Parameters<typeof drawCards>[1]): Promise<Record<string, string>> {
+  const drawn = await drawCards(jobs, options);
+  const { fps, viewport, work, capture } = options;
+  const clips: Record<string, string> = {};
+  for (const job of jobs) {
+    const video = join(work, `${job.id}.mp4`);
+    const at = { frame: job.frame, frames: job.frames };
+    // The video starts at the card, and ends with one frame of the app.
+    const timeline: Timeline = { fps, sourceFrames: job.frame + 1, cutFrames: job.frame, frames: job.frame + job.frames + 1, stretches: [], skips: [], steps: [],
+      insertions: [{ ...at, card: { id: job.id } }], cards: [{ id: job.id, ...at, startMs: 0, endMs: job.frames * 1000 / fps }] };
+    await renderVideo({ capture, video, voice: join(work, `${job.id}.wav`), audioDir: work, viewport, timeline, cards: [job], cardFiles: drawn, sound: false });
+    clips[job.id] = join(work, `${job.id}.mkv`);
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-i", video, "-frames:v", String(job.frames), "-vf", "scale=640:360:flags=lanczos", "-c:v", "ffv1", clips[job.id]]);
   }
-  prepared ??= prepareImage("composer");
-  const { dirname } = await import("node:path");
-  const mounts = [...new Set([options.work, options.scriptsDir, dirname(options.capture)])].flatMap((dir) => ["-v", `${dir}:${dir}`]);
-  const code = `const [jobs, options] = JSON.parse(process.argv[1]);
-const { renderCards } = await import("/opt/flow-reel/dist/composer/media/cards.js");
-const { chromiumPainter } = await import("/opt/flow-reel/dist/adapters/chromium/painter.js");
-console.log(JSON.stringify(await renderCards(jobs, { ...options, painter: chromiumPainter })));`;
-  const { promisify } = await import("node:util");
-  const { execFile } = await import("node:child_process");
-  const { stdout } = await promisify(execFile)("docker", ["run", "--rm", "--init", "--shm-size=1g", "--user", `${process.getuid!()}:${process.getgid!()}`,
-    ...mounts, "--entrypoint", "node", prepared, "--input-type=module", "-e", code, JSON.stringify([jobs, options])], { maxBuffer: 1 << 24 });
-  return JSON.parse(stdout.trim().split("\n").at(-1)!);
+  return clips;
 }

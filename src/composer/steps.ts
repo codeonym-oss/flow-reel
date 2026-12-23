@@ -37,7 +37,7 @@ export interface StepTimerOptions {
   gate?: (index: number) => Promise<void>;
   /** Awaited before the first action: the video starts then, and what the script does before it is done first
    * (GH-225 decision 002). */
-  ready?: Promise<unknown>;
+  ready?: () => Promise<unknown>;
 }
 
 export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.warn, opened = () => {}, gate, ready }: StepTimerOptions) {
@@ -97,7 +97,7 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
   const action: Stage["action"] = async (run) => {
     // Before any wait: the stack still holds the script's call.
     const line = scriptLine(new Error().stack);
-    await ready;
+    await ready?.();
     if (queued.length) await layDown();
     else if (!open) await start(undefined);
     // After the step before ended, so an overlay lasts through the hold that lets its comment finish.
@@ -188,7 +188,7 @@ export function stepTimer({ clock, idle, sleep: wait = sleep, warn = console.war
 
   /** Ends the open step, so the script's next action opens one of its own: a card's last beat (GH-324) ends there. */
   async function close() {
-    await ready;
+    await ready?.();
     await end();
   }
 

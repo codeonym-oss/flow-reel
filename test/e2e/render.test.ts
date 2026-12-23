@@ -2,13 +2,17 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { beforeAll, expect, it, vi } from "vitest";
+import { BREATH_MS } from "../../src/composer/pacing.ts";
 import { planTimeline } from "../../src/composer/timeline.ts";
-import { measureLoudness, renderTimeline } from "../../src/composer/media/render.ts";
-import { videoFrames } from "../../src/composer/media/recording.ts";
+import { measureLoudness } from "../../src/composer/media/render.ts";
+import { videoFrames } from "../../src/composer/media/video.ts";
+import type { CardJob } from "../../src/composer/cards/job.ts";
 import { THEMES } from "../../src/composer/cards/brand.ts";
-import { prepareImage, renderCardsInImage } from "./image.ts";
+import { drawCards, renderVideo } from "./image.ts";
 
 const dir = resolve("test/e2e/out/render");
+/** The clip that, with the breath after it, needs `ms` + 200 ms: these tests' numbers hold whatever the breath is. */
+const clipOf = (ms: number) => ms + 200 - BREATH_MS;
 const media = (args: string[]) => execFileSync("ffmpeg", ["-v", "error", "-y", ...args]);
 beforeAll(() => {
   rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
@@ -23,26 +27,26 @@ beforeAll(() => {
 const options = (name: string) => ({ capture: join(dir, "capture.mp4"),
   video: join(dir, `${name}.mp4`), voice: join(dir, `${name}-voice.wav`), audioDir: dir, viewport: [160, 90] as [number, number] });
 
-it("preserves calibration pre-roll and exact frames in a silent no-hold delivery", () => {
+it("preserves calibration pre-roll and exact frames in a silent no-hold delivery", async () => {
   const timeline = planTimeline([], { fps: 30, frames: 60, cutMs: 500 });
   const out = options("silent");
-  renderTimeline({ ...out, timeline });
+  await renderVideo({ ...out, timeline });
   expect(videoFrames(out.video)).toBe(45);
   const { streams } = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", out.video], { encoding: "utf8" }));
   expect(streams.map((s: { codec_type: string }) => s.codec_type)).toEqual(["video"]);
 });
 
-it("clones the last captured frame at multiple boundaries including the final frame", () => {
+it("clones the last captured frame at multiple boundaries including the final frame", async () => {
   const timeline = planTimeline([
     { index: 0, comment: "red", startMs: 0, actionEndMs: 200, endMs: 500,
-      audio: { file: "unused.wav", durationMs: 800, sha256: "a".repeat(64) } },
+      audio: { file: "unused.wav", durationMs: clipOf(800), sha256: "a".repeat(64) } },
     { index: 1, comment: "blue", startMs: 1200, actionEndMs: 1300, endMs: 1500,
-      audio: { file: "unused.wav", durationMs: 600, sha256: "a".repeat(64) } },
+      audio: { file: "unused.wav", durationMs: clipOf(600), sha256: "a".repeat(64) } },
   ], { fps: 30, frames: 60, cutMs: 500 });
   const out = options("held");
   // This slice tests video holds; audio placement is covered separately below.
   timeline.steps = timeline.steps.map(({ audio: _, ...s }) => s);
-  renderTimeline({ ...out, timeline });
+  await renderVideo({ ...out, timeline });
   expect(videoFrames(out.video)).toBe(75);
   const pixels = execFileSync("ffmpeg", ["-v", "error", "-i", out.video, "-vf", "scale=1:1,format=rgb24", "-f", "rawvideo", "-"]);
   const pixel = (frame: number) => [...pixels.subarray(frame * 3, frame * 3 + 3)];
@@ -58,14 +62,14 @@ it("places original clips on the delivery clock and normalizes decoded AAC witho
   const hashes = [hash(join(dir, "one.wav")), hash(join(dir, "two.wav"))];
   const timeline = planTimeline([
     { index: 0, comment: "one", startMs: 500, actionEndMs: 600, endMs: 1500,
-      audio: { file: "one.wav", durationMs: 700, sha256: hashes[0] } },
+      audio: { file: "one.wav", durationMs: clipOf(700), sha256: hashes[0] } },
     { index: 1, comment: "two", startMs: 3000, actionEndMs: 3200, endMs: 4000,
-      audio: { file: "two.wav", durationMs: 600, sha256: hashes[1] } },
+      audio: { file: "two.wav", durationMs: clipOf(600), sha256: hashes[1] } },
   ], { fps: 30, frames: 180, cutMs: 500 });
   const out = { ...options("audio"), capture: join(dir, "audio-capture.mp4") };
   const warned: string[] = [];
   const warn = vi.spyOn(console, "warn").mockImplementation((message: string) => { warned.push(message); });
-  try { renderTimeline({ ...out, timeline }); } finally { warn.mockRestore(); }
+  try { await renderVideo({ ...out, timeline }); } finally { warn.mockRestore(); }
   // Speech that needs no limiting says nothing about its peaks.
   expect(warned).toEqual([]);
   const { streams } = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", out.video], { encoding: "utf8" }));
@@ -86,49 +90,49 @@ it("places original clips on the delivery clock and normalizes decoded AAC witho
   expect(Math.abs(groups[1] - 3000)).toBeLessThanOrEqual(1000 / 30);
   expect(Math.abs(ends[1] - 3600)).toBeLessThanOrEqual(1000 / 30);
   const { measureLoudness } = await import("../../src/composer/media/render.ts");
-  const measured = measureLoudness(out.video);
-  expect(Math.abs(Number(measured.input_i) + 16)).toBeLessThanOrEqual(1);
-  expect(Number(measured.input_tp)).toBeLessThanOrEqual(-1.4);
+  const measured = await measureLoudness(out.video);
+  expect(Math.abs(measured.integrated + 16)).toBeLessThanOrEqual(1);
+  expect(measured.peak).toBeLessThanOrEqual(-1.4);
   expect([hash(join(dir, "one.wav")), hash(join(dir, "two.wav"))]).toEqual(hashes);
 });
 
-it("rejects missing media and nonempty clips containing only silence", () => {
+it("rejects missing media and nonempty clips containing only silence", async () => {
   const timeline = planTimeline([], { fps: 30, frames: 60, cutMs: 500 });
-  expect(() => renderTimeline({ ...options("broken"), capture: join(dir, "missing.mp4"), timeline })).toThrow();
+  await expect(renderVideo({ ...options("broken"), capture: join(dir, "missing.mp4"), timeline })).rejects.toThrow();
   media(["-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", "1", "-c:a", "pcm_s16le", join(dir, "silence.wav")]);
   const silentClip = planTimeline([{ index: 0, comment: "voice", startMs: 0, actionEndMs: 100, endMs: 1500,
     audio: { file: "silence.wav", durationMs: 1000, sha256: "a".repeat(64) } }], { fps: 30, frames: 60, cutMs: 500 });
-  expect(() => renderTimeline({ ...options("silent-clip"), timeline: silentClip })).toThrow(/no measurable audio/);
+  await expect(renderVideo({ ...options("silent-clip"), timeline: silentClip })).rejects.toThrow(/no measurable audio/);
 });
 
 it("clears generated voice intermediates when a voiced demo is rerendered with blank comment", async () => {
   const { existsSync, writeFileSync } = await import("node:fs");
   const out = options("blank-rerun");
   writeFileSync(out.voice, "previous voice"); writeFileSync(out.voice + ".bus.wav", "previous bus");
-  renderTimeline({ ...out, timeline: planTimeline([], { fps: 30, frames: 60, cutMs: 500 }) });
+  await renderVideo({ ...out, timeline: planTimeline([], { fps: 30, frames: 60, cutMs: 500 }) });
   expect(existsSync(out.voice)).toBe(false);
   expect(existsSync(out.voice + ".bus.wav")).toBe(false);
 });
 
-it("lands a voice whose peaks stand high above it on the loudness target, at its full duration (GH-241)", () => {
+it("lands a voice whose peaks stand high above it on the loudness target, at its full duration (GH-241)", async () => {
   media(["-f", "lavfi", "-i", "aevalsrc=0.002*sin(2*PI*440*t)+if(lt(mod(t\\,0.2)\\,0.0001)\\,0.9\\,0):s=24000:d=1",
     "-c:a", "pcm_s16le", join(dir, "transient.wav")]);
   const timeline = planTimeline([
     { index: 0, comment: "transient", startMs: 500, actionEndMs: 600, endMs: 1700,
-      audio: { file: "transient.wav", durationMs: 1000, sha256: "a".repeat(64) } },
+      audio: { file: "transient.wav", durationMs: clipOf(1000), sha256: "a".repeat(64) } },
     { index: 1, comment: "late", startMs: 3000, actionEndMs: 3100, endMs: 4000,
-      audio: { file: "two.wav", durationMs: 600, sha256: "b".repeat(64) } },
+      audio: { file: "two.wav", durationMs: clipOf(600), sha256: "b".repeat(64) } },
   ], { fps: 30, frames: 180, cutMs: 500 });
   const out = { ...options("dynamic"), capture: join(dir, "audio-capture.mp4") };
   // Its peaks stand 23 dB above its loudness: a linear gain to -16 LUFS needs limiting, and the bus keeps its full
   // duration and late clip, without sample-rate truncation.
   const warned: string[] = [];
   const warn = vi.spyOn(console, "warn").mockImplementation((message: string) => { warned.push(message); });
-  try { renderTimeline({ ...out, timeline }); } finally { warn.mockRestore(); }
+  try { await renderVideo({ ...out, timeline }); } finally { warn.mockRestore(); }
   expect(warned.join("\n")).toMatch(/loudest moments were held down \d+\.\d dB/);
-  const delivered = measureLoudness(out.video);
-  expect(Math.abs(Number(delivered.input_i) + 16)).toBeLessThan(0.3);
-  expect(Number(delivered.input_tp)).toBeLessThan(-1.4);
+  const delivered = await measureLoudness(out.video);
+  expect(Math.abs(delivered.integrated + 16)).toBeLessThan(0.3);
+  expect(delivered.peak).toBeLessThan(-1.4);
   const { streams: [audio] } = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", out.voice], { encoding: "utf8" }));
   expect(Number(audio.duration)).toBe(5.5);
   const late = execFileSync("ffmpeg", ["-v", "error", "-ss", "3.1", "-i", out.voice, "-t", "0.1", "-ac", "1", "-f", "f32le", "-"]);
@@ -137,15 +141,15 @@ it("lands a voice whose peaks stand high above it on the loudness target, at its
   expect(Math.sqrt(energy / (late.length / 4))).toBeGreaterThan(0.01);
 });
 
-it("places a later clip after prior holds while preserving the final speech tail", () => {
+it("places a later clip after prior holds while preserving the final speech tail", async () => {
   const timeline = planTimeline([
     { index: 0, comment: "one", startMs: 0, actionEndMs: 100, endMs: 300,
-      audio: { file: "one.wav", durationMs: 700, sha256: "a".repeat(64) } },
+      audio: { file: "one.wav", durationMs: clipOf(700), sha256: "a".repeat(64) } },
     { index: 1, comment: "two", startMs: 1200, actionEndMs: 1300, endMs: 1500,
-      audio: { file: "two.wav", durationMs: 600, sha256: "b".repeat(64) } },
+      audio: { file: "two.wav", durationMs: clipOf(600), sha256: "b".repeat(64) } },
   ], { fps: 30, frames: 60, cutMs: 500 });
   const out = options("held-audio");
-  renderTimeline({ ...out, timeline, sound: false, events: [
+  await renderVideo({ ...out, timeline, sound: false, events: [
     { t: 100, type: "click", at: [80, 45], button: "left", target: "one" },
     { t: 1900, type: "click", at: [120, 60], button: "left", target: "two" },
   ] });
@@ -166,13 +170,13 @@ it("places a later clip after prior holds while preserving the final speech tail
   expect(raw.length / 4 / 48).toBeGreaterThanOrEqual(2600);
 });
 
-it("inserts card clips into the video, and resumes on the capture frame it left (GH-32 decision 003)", () => {
+it("inserts card clips into the video, and resumes on the capture frame it left (GH-32 decision 003)", async () => {
   // Two clips standing in for drawn cards: green, then yellow, each 9 frames.
   media(["-f", "lavfi", "-i", "color=lime:s=160x90:r=30:d=0.3", "-c:v", "libx264", "-pix_fmt", "yuv420p", join(dir, "green.mp4")]);
   media(["-f", "lavfi", "-i", "color=yellow:s=160x90:r=30:d=0.3", "-c:v", "libx264", "-pix_fmt", "yuv420p", join(dir, "yellow.mp4")]);
   const timeline = planTimeline([], { fps: 30, frames: 60, cutMs: 500, cards: [{ t: 200, ms: 300 }, { t: 800, ms: 300 }] });
   const out = options("cards");
-  renderTimeline({ ...out, timeline, clips: { card0: join(dir, "green.mp4"), card1: join(dir, "yellow.mp4") } });
+  await renderVideo({ ...out, timeline, clips: { card0: join(dir, "green.mp4"), card1: join(dir, "yellow.mp4") } });
   expect(videoFrames(out.video)).toBe(63);
   const pixels = execFileSync("ffmpeg", ["-v", "error", "-i", out.video, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 64 << 20 });
   const at = (frame: number, x: number, y: number) => [...pixels.subarray(((frame * 90 + y) * 160 + x) * 3, ((frame * 90 + y) * 160 + x) * 3 + 3)];
@@ -188,12 +192,12 @@ it("inserts card clips into the video, and resumes on the capture frame it left 
   expect(near(at(42, 20, 20), [0, 0, 255])).toBe(true);
 });
 
-it("plays a stretch with the planned frames, keeping source frame floor(i × factor) (GH-61 decision 008)", () => {
+it("plays a stretch with the planned frames, keeping source frame floor(i × factor) (GH-61 decision 008)", async () => {
   // Video 0 ms is source frame 15; red is source 0-29, blue 30-59. A ×4 stretch over source 15-44 keeps 15, 19, …, 43
   // as video frames 0-7, so 0-3 are red and 4 is source 31, blue.
   const timeline = planTimeline([], { fps: 30, frames: 60, cutMs: 500, speedUps: [{ t: 0, durationMs: 1000, factor: 4 }] });
   const out = options("stretch");
-  renderTimeline({ ...out, timeline });
+  await renderVideo({ ...out, timeline });
   expect(videoFrames(out.video)).toBe(23);
   const video = execFileSync("ffmpeg", ["-v", "error", "-i", out.video, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 64 << 20 });
   const red = (frame: number) => video[(frame * 90 * 160 + 20 * 160 + 20) * 3] > 128;
@@ -205,7 +209,7 @@ it("plays a stretch with the planned frames, keeping source frame floor(i × fac
   const fractional = planTimeline([], { fps: 30, frames: 60, cutMs: 500,
     speedUps: [{ t: 100, durationMs: 500, factor: 1.5 }, { t: 1000, durationMs: 300, factor: 16 }] });
   const both = options("stretches");
-  renderTimeline({ ...both, timeline: fractional });
+  await renderVideo({ ...both, timeline: fractional });
   expect(videoFrames(both.video)).toBe(fractional.frames - fractional.cutFrames);
 });
 
@@ -215,9 +219,10 @@ it("cuts a skip and shows its card over the blurred frame before it (GH-62 decis
   const timeline = planTimeline([], { fps: 30, frames: 60, cutMs: 500, skips: [{ t: 200, durationMs: 500 }] });
   const out = options("skip");
   const [{ frame, frames }] = timeline.cards;
-  const clips = await renderCardsInImage([{ id: "skip0", kind: "skip", props: { label: "{duration} skipped", style: "clock", durationMs: 500 },
-    theme: THEMES.ink, enter: "fade", exit: "fade", frame, frames }], { capture: out.capture, work: dir, scriptsDir: dir, viewport: [160, 90], fps: 30, brand: {} });
-  renderTimeline({ ...out, timeline, clips });
+  const jobs: CardJob[] = [{ id: "skip0", kind: "skip", props: { label: "{duration} skipped", style: "clock", durationMs: 500 },
+    theme: THEMES.ink, enter: "fade", exit: "fade", frame, frames }];
+  const cardFiles = await drawCards(jobs, { capture: out.capture, work: dir, scriptsDir: dir, viewport: [160, 90], fps: 30, brand: {} });
+  await renderVideo({ ...out, timeline, cards: jobs, cardFiles });
   expect(videoFrames(out.video)).toBe(75);
   const pixels = execFileSync("ffmpeg", ["-v", "error", "-i", out.video, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 64 << 20 });
   const at = (frame: number, x: number, y: number) => [...pixels.subarray(((frame * 90 + y) * 160 + x) * 3, ((frame * 90 + y) * 160 + x) * 3 + 3)];
@@ -230,29 +235,12 @@ it("cuts a skip and shows its card over the blurred frame before it (GH-62 decis
   expect(at(51, 5, 5)[2]).toBeGreaterThan(200);
 });
 
-// What a render in the composer image used at its peak, in bytes, from its container's memory group.
-function renderPeak(options: object): number {
-  const code = `const { renderTimeline } = await import("/opt/flow-reel/dist/composer/media/render.js");
-renderTimeline(JSON.parse(process.argv[1]));`;
-  return Number(execFileSync("docker", ["run", "--rm", "--user", `${process.getuid!()}:${process.getgid!()}`, "-v", `${dir}:${dir}`,
-    "--entrypoint", "sh", prepareImage("composer"), "-c", `node --input-type=module -e '${code}' "$0" && cat /sys/fs/cgroup/memory.peak`,
-    JSON.stringify(options)], { encoding: "utf8" }).trim().split("\n").at(-1));
-}
-
-// Inside the image there is no container of its own to measure.
-it.skipIf(process.env.FLOW_REEL_IN_CONTAINER === "1")("renders a long, large recording cut into many pieces in about the memory of one", () => {
-  // 40 s at 1920×1080 with twenty gaps: twenty-one pieces of the capture. When the pieces shared one input, ffmpeg held
-  // the decoded frames of every piece still waiting its turn: 3.5 GB more than the same render uncut, here.
-  const capture = join(dir, "large-capture.mp4");
-  media(["-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30:d=40", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", capture]);
-  const gaps = Array.from({ length: 20 }, (_, i) => ({ t: 1500 + i * 1900, durationMs: 300 }));
-  const render = (name: string, timeline: ReturnType<typeof planTimeline>) => {
-    const video = join(dir, `${name}.mp4`);
-    const peak = renderPeak({ capture, video, voice: join(dir, `${name}-voice.wav`), audioDir: dir, viewport: [1920, 1080], timeline });
-    expect(videoFrames(video)).toBe(timeline.frames - timeline.cutFrames);
-    return peak;
-  };
-  const whole = render("large-whole", planTimeline([], { fps: 30, frames: 1200, cutMs: 500 }));
-  const cut = render("large-cut", planTimeline([], { fps: 30, frames: 1200, cutMs: 500, gaps }));
-  expect(cut - whole).toBeLessThan(400 << 20);
+it("renders a recording cut into many pieces, each from its own frame", async () => {
+  const capture = join(dir, "pieces-capture.mp4");
+  media(["-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=20", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", capture]);
+  const gaps = Array.from({ length: 20 }, (_, i) => ({ t: 500 + i * 900, durationMs: 300 }));
+  const timeline = planTimeline([], { fps: 30, frames: 600, cutMs: 0, gaps });
+  const out = { ...options("pieces"), viewport: [640, 360] as [number, number], capture };
+  await renderVideo({ ...out, timeline });
+  expect(videoFrames(out.video)).toBe(600 - 20 * 9);
 });

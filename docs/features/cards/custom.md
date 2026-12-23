@@ -56,6 +56,11 @@ What a custom card's page gets:
   card's clock on until it settles, then draws the first frame; if it rejects, the reel fails with its message. It
   must settle within 30 s.
 
+`window.flowReelDraw`
+: A function the page may set to draw itself as a film: it is called for every frame with that frame's exact time in
+  milliseconds, and may return a promise. Draw from that time alone, not from the frame before: a long card is drawn
+  in several parts at once. Titles, camera moves, particles and canvas scenes all play at 60 fps.
+
 Colours
 : `--fr-bg`, `--fr-surface`, `--fr-line`, `--fr-fg`, `--fr-muted`, `--fr-accent`, `--fr-on-accent`, from the theme
   and the brand.

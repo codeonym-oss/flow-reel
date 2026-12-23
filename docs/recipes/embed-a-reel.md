@@ -27,7 +27,7 @@ the UI.
 
 ## As a social post
 
-`video.mp4` is 1920×1080, 30 fps, with AAC audio normalized to -16 LUFS, which is ready for most platforms. Upload
+`video.mp4` is 1920×1080, 60 fps, with AAC audio normalized to -16 LUFS, which is ready for most platforms. Upload
 `captions.srt` along with it where the platform takes captions.
 
 ## From the transcript

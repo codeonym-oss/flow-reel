@@ -2,12 +2,13 @@
 // event log. Pure: the same inputs give the same plan.
 import { type Brand, themeFor } from "../cards/brand.ts";
 import type { CardJob } from "../cards/job.ts";
+import { quietGaps } from "../pacing.ts";
 import type { CueSheet } from "../schema/cues.ts";
 import { type EventLog, validateEvents } from "../schema/events.ts";
 import type { Plan } from "../schema/plan.ts";
 import type { TranscriptStep } from "../schema/transcript.ts";
 import type { Voiced } from "../schema/voiced.ts";
-import { dropSkipped, planTimeline, retimeEvents } from "../timeline.ts";
+import { commentMs, dropSkipped, planTimeline, retimeEvents } from "../timeline.ts";
 
 export function planReel(cues: CueSheet, voiced: Voiced, { brand, sound }: { brand: Brand; sound: boolean }): Plan {
   const { events, fps, viewport, autoZoom } = cues;
@@ -21,9 +22,11 @@ export function planReel(cues: CueSheet, voiced: Voiced, { brand, sound }: { bra
   const seen = dropSkipped(events);
   const skips = seen.flatMap((e) => e.type === "skip" ? [e] : []);
   const cards = seen.flatMap((e) => e.type === "card" ? [e] : []);
-  const { mapTime, mapDuration, ...timeline } = planTimeline(steps, { fps, frames: cues.capture.frames, cutMs: cues.capture.cutMs, speedUps,
+  const { frames, cutMs, changes } = cues.capture;
+  const gaps = quietGaps({ steps, events: seen, changes: changes.map((n) => n * 1000 / fps - cutMs), endMs: frames * 1000 / fps - cutMs, speechMs: commentMs });
+  const { mapTime, mapDuration, ...timeline } = planTimeline(steps, { fps, frames, cutMs, speedUps,
     skips: skips.map(({ t, durationMs }) => ({ t, durationMs })), cards: cards.map(({ t, ms, props }) => ({ t, ms, ...(Array.isArray(props.beats) ? { beats: props.beats.length } : {}) })),
-    gaps: cues.capture.gaps });
+    gaps });
   const log: EventLog = { version: 6, autoZoom, events: retimeEvents(seen, { ...timeline, mapTime, mapDuration }) };
   const errors = validateEvents(log);
   if (errors.length) throw new Error(`recording events are invalid:\n  ${errors.join("\n  ")}`);

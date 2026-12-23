@@ -2,6 +2,8 @@
 // src/adapters implement them, and src/cli.ts chooses which.
 import type { Bounds, ComposerEvent, OverlayKind, Sound } from "./schema/events.ts";
 import type { cardWords } from "./cards/words.ts";
+import type { Input } from "./input.ts";
+import type { FramePicture } from "./picture.ts";
 import type { Transcript } from "./schema/transcript.ts";
 
 export interface ClipRequest { index: number; text: string; file: string }
@@ -53,14 +55,21 @@ export interface Stage {
 export interface Session {
   /** Resolves to true once the app has stopped loading, or to false when it is still loading after a timeout. */
   idle(): Promise<boolean>;
-  /** Fills the screen with one colour, so the composer can find that moment in the recording. */
-  showMarker(rgb: [number, number, number]): Promise<void>;
-  hideMarker(): Promise<void>;
+  /** Films what the app shows: `shot` gets each picture the browser draws, and when, on `performance.now()`'s clock. */
+  film(shot: (jpeg: Buffer, at: number) => void): Promise<Filming>;
+  /** Plays a person's input to a held run. */
+  play(input: Input): Promise<void>;
   /** Runs the script from start to end. */
   run(stage: Stage): Promise<void>;
   /** What the app shows now, and what the script's last action looked for (GH-170). */
   showing(): Promise<Showing>;
   close(): Promise<void>;
+}
+
+export interface Filming {
+  /** What the app shows now, sharper than the pictures filmed. */
+  still(): Promise<Buffer>;
+  stop(): Promise<void>;
 }
 
 /** The page as a step failed: a picture, the target looked for, and the elements of its role with their boxes. */
@@ -78,7 +87,7 @@ export interface LoadedScript {
   autoZoom: boolean;
   /** The music under the reel (GH-266): its path, relative to the script, and its volume from 0 to 1. */
   music?: { file: string; volume: number };
-  /** Opens the app on the composer's display, which must already be running. */
+  /** Opens the app. */
   open(): Promise<Session>;
 }
 
@@ -107,7 +116,9 @@ export interface PaintRequest {
   scale: number;
   /** When to draw each frame, in milliseconds after the page loaded, in order. */
   times: readonly number[];
-  /** Where frame `i` (drawn at `times[i]`) goes, as a PNG. */
+  /** The first of them to draw; the page's clock passes through the ones before it. */
+  from?: number;
+  /** Where frame `i` (drawn at `times[i]`) goes, as a JPEG, or as a PNG when `transparent`. */
   frame(i: number): string;
   /** Draws on a transparent page, for an overlay. */
   transparent?: boolean;
@@ -115,5 +126,26 @@ export interface PaintRequest {
 
 /** Draws card and overlay pages on a frozen clock. */
 export interface CardPainter {
-  open(): Promise<{ paint(request: PaintRequest): Promise<void>; close(): Promise<void> }>;
+  /** `paint` resolves, for each frame drawn, to the frame whose file shows it: one that looks like the last has none. */
+  open(): Promise<{ paint(request: PaintRequest): Promise<number[]>; close(): Promise<void> }>;
+}
+
+/** The video's frames to draw, and the pictures they are made of. */
+export interface ProjectRequest {
+  pictures: readonly FramePicture[];
+  /** The video's size, in pixels. */
+  viewport: [width: number, height: number];
+  fps: number;
+  /** The files of the capture's frame `n`, a card's frame, and an overlay's frame. */
+  sourceFile(n: number): string;
+  cardFile(id: string, at: number): string;
+  overlayFile(index: number, frame: number): string;
+  /** Where the videos go. */
+  work: string;
+}
+
+/** Draws the video's frames and encodes them. */
+export interface Projector {
+  /** Resolves to the videos that, joined in order, are the picture. */
+  project(request: ProjectRequest): Promise<string[]>;
 }

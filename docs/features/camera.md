@@ -27,8 +27,8 @@ Without any word in the script, the composer polishes the picture:
 - **Follow:** the camera follows the pointer and stays within the recorded page. A large target zooms less, so it
   stays whole in the frame.
 
-The cursor and ripples keep their screen size while the page zooms. The recording is made at 2560×1440 (the viewport
-× 4/3), so zoom up to 4/3 stays sharp in the 1080p video.
+The cursor and ripples keep their screen size while the page zooms. The recording's still pictures are made at
+2560×1440 (the viewport × 4/3), so zoom up to 4/3 stays sharp in the 1080p video; while the page moves, they are 1080p.
 
 `autoZoom: false` in the script's options turns automatic zoom off for the whole script. The cursor, ripples and
 explicit zoom stay.

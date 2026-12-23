@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type EventLog, validateEvents } from "../../src/composer/schema/events.ts";
 import type { Transcript } from "../../src/composer/schema/transcript.ts";
+import { FPS } from "../../src/composer/capture.ts";
 import { verifyReel } from "../../src/reel.ts";
 import { fakeVoice, SLOW_MS, startFixtureApp } from "./fixture-app.ts";
 import { prepareImage } from "./image.ts";
@@ -66,8 +67,8 @@ export default script({ url: "http://localhost:${p}/", viewport: [960, 540] }, a
       "-f", "rawvideo", "-"], { maxBuffer: 1 << 28 });
     const size = 96 * 54 * 3;
     const light = (frame: number) => raw[frame * size + (3 * 96 + 92) * 3];
-    const mid = Math.round((speed.t + speed.durationMs / 2) * 30 / 1000);
-    const after = Math.round((speed.t + speed.durationMs) * 30 / 1000) + 15;
+    const mid = Math.round((speed.t + speed.durationMs / 2) * FPS / 1000);
+    const after = Math.round((speed.t + speed.durationMs) * FPS / 1000) + FPS / 2;
     expect(light(mid)).toBeLessThan(light(after) - 60);
   });
 
