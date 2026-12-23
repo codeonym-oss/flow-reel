@@ -1,35 +1,33 @@
-// The studio's shell (GH-134): the side bar with the workspace and the screens, the top bar, and the screen of the
-// current path.
-import { useCallback, useEffect, useState } from "react";
-import { toast as sonner } from "sonner";
-import { Clapperboard, Home as HomeIcon, Moon, Play, Settings as SettingsIcon, Sun, type LucideIcon } from "lucide-react";
-import type { Hello, RunView, Screen, ScriptsView, WorkspaceView } from "../../src/studio/api.ts";
+// The studio's shell (GH-134): a quiet frame with the side bar, and the open page on its own pane.
+import { useEffect, useState } from "react";
+import { Menu, Moon, PanelLeft, Plus, Search, Sun, X } from "lucide-react";
+import type { Hello } from "../../src/studio/api.ts";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Dot } from "@/components/studio";
+import { Dot, Keys } from "@/components/studio";
 import { cn } from "@/lib/utils";
-import { usePolled } from "./data.ts";
+import { nameOf } from "./data.ts";
+import { needs } from "./home.ts";
 import { Logo } from "./logo.tsx";
-import { Pill } from "./pill.tsx";
-import { useProject } from "./project.ts";
+import { ScriptDialog, askForScript } from "./new-script.tsx";
+import { PAGES, type Page, pageOf } from "./pages.ts";
+import { Palette } from "./palette.tsx";
+import { NowRunning } from "./pill.tsx";
+import { ReelPicture } from "./picture.tsx";
 import { follow, useRoute } from "./route.ts";
+import { StudioData, useStudio } from "./studio-data.tsx";
 import { Switcher } from "./switcher.tsx";
 import { useTheme } from "./theme.ts";
+import { Activity } from "./activity.tsx";
+import { Checks } from "./checks.tsx";
 import { Home } from "./home.tsx";
-import { needs } from "./home.ts";
+import { Notes } from "./notes.tsx";
 import { Reels } from "./reels.tsx";
 import { Run } from "./run.tsx";
 import { Runs } from "./runs.tsx";
 import { Settings } from "./settings.tsx";
-
-const TITLES: Record<Screen, string> = { home: "Home", reels: "Reels", runs: "Runs", run: "Run", settings: "Settings" };
-/** The places that exist (GH-153); a run's page is under Runs. */
-const PLACES: { screen: Screen; href: string; icon: LucideIcon }[] = [
-  { screen: "home", href: "/", icon: HomeIcon },
-  { screen: "reels", href: "/reels", icon: Clapperboard },
-  { screen: "runs", href: "/runs", icon: Play },
-];
+import { Workspaces } from "./workspaces.tsx";
 
 /** Whether the studio's server still answers: it stops with Ctrl+C in its terminal. */
 function useServer(): Hello | "gone" | undefined {
@@ -51,102 +49,133 @@ function useServer(): Hello | "gone" | undefined {
   return hello;
 }
 
-export function App() {
+const FOLDED = "flow-reel-studio-folded";
+const RECENT = 6;
+
+/** How many things each page holds for the person: those that wait for them stand out. */
+function useCounts(): Partial<Record<Page["screen"], { n: number; waits?: boolean }>> {
+  const { views, runs, workspaces, reels, notes } = useStudio();
+  const app = reels.filter(({ why }) => typeof why === "object" && "app" in why).length;
+  return {
+    home: { n: needs(views, runs, workspaces).length, waits: true },
+    runs: { n: runs.filter(({ state }) => state === "running" || state === "queued" || state === "held").length },
+    notes: { n: notes.reduce((sum, { notes: all }) => sum + all.filter(({ resolved }) => !resolved).length, 0) },
+    checks: { n: app },
+  };
+}
+
+export const App = () => <TooltipProvider delayDuration={300}><StudioData><Shell /></StudioData></TooltipProvider>;
+
+function Shell() {
   const { screen, rest } = useRoute();
-  const [theme, toggleTheme] = useTheme();
+  const [theme] = useTheme();
   const server = useServer();
-  const toast = useCallback((text: string) => { sonner(text); }, []);
-  const workspaces = usePolled<WorkspaceView[]>("/api/workspaces");
-  const runs = usePolled<RunView[]>("/api/runs");
-  const project = useProject();
-  const chosen = workspaces.data?.find(({ id }) => id === project);
-  const reels = usePolled<ScriptsView[]>(`/api/reels${project ? `?workspace=${encodeURIComponent(project)}` : ""}`);
-  const refresh = () => { workspaces.refresh(); runs.refresh(); reels.refresh(); };
-  const count = reels.data && runs.data && workspaces.data ? needs(reels.data, runs.data.filter((run) => !project || run.workspace === project),
-    workspaces.data.filter(({ id }) => !project || id === project)).length : 0;
-  useEffect(() => { document.title = `${TITLES[screen]} · flow-reel studio`; }, [screen]);
-  const current = (s: Screen) => s === screen || (s === "runs" && screen === "run");
-  const switcher = (compact: boolean) => <Switcher workspaces={workspaces.data ?? []} chosen={chosen} toast={toast} added={workspaces.refresh} compact={compact} />;
-  const themeButton = (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={theme === "dark" ? "Switch to light" : "Switch to dark"} onClick={toggleTheme}>
-          {theme === "dark" ? <Sun /> : <Moon />}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{theme === "dark" ? "Light" : "Dark"}</TooltipContent>
-    </Tooltip>
-  );
+  const [folded, setFolded] = useState(() => { try { return localStorage.getItem(FOLDED) === "yes"; } catch { return false; } });
+  const [searching, setSearching] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const page = pageOf(screen);
+  const fold = () => { setFolded(!folded); try { localStorage.setItem(FOLDED, folded ? "no" : "yes"); } catch { /* this page only */ } };
+  useEffect(() => { document.title = `${screen === "run" ? rest.join("/") : screen === "reels" && rest.length ? nameOf(rest.slice(1).join("/")).title : page.title} · flow-reel studio`; }, [screen, rest.join("/")]);
+  useEffect(() => setMenu(false), [screen, rest.join("/")]);
   return (
-    <TooltipProvider delayDuration={300}>
-      <div className="flex h-dvh overflow-hidden bg-background" onClick={follow}>
-        <aside aria-label="The studio" className="hidden w-60 shrink-0 flex-col border-r border-border bg-sheet md:flex">
-          <a href="/" className="flex items-center gap-2.5 px-4 pt-4 pb-3" aria-label="flow-reel studio, home">
-            <Logo size={48} light={theme === "light"} spinning={!!runs.data?.some((run) => run.state === "running")} />
-            <span className="flex flex-col leading-tight">
-              <span className="text-[15px] font-semibold tracking-tight">flow-reel</span>
-              <span className="text-xs text-muted-foreground">studio</span>
-            </span>
-          </a>
-          <div className="px-3 pb-3">{switcher(false)}</div>
-          <nav aria-label="Screens" className="flex flex-col gap-0.5 px-3">
-            {PLACES.map(({ screen: s, href, icon: Icon }) => (
-              <a key={s} href={href} aria-current={current(s) ? "page" : undefined}
-                className="group relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground">
-                <span aria-hidden className="absolute top-2 bottom-2 -left-3 w-0.5 rounded-r bg-now opacity-0 group-aria-[current=page]:opacity-100" />
-                <Icon className="size-4" aria-hidden />{TITLES[s]}
-                {s === "home" && count > 0 && <span className="ml-auto rounded-full bg-you px-1.5 font-mono text-2xs font-semibold text-on-you tabular" aria-label={`${count} need you`}>{count}</span>}
-              </a>
-            ))}
-          </nav>
-          <div className="mt-auto flex flex-col gap-0.5 border-t border-border p-3">
-            <a href="/settings" aria-current={screen === "settings" ? "page" : undefined}
-              className="flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground">
-              <SettingsIcon className="size-4" aria-hidden />Settings
-            </a>
-            <div className="flex items-center gap-2 px-2.5 pt-2 text-xs text-muted-foreground">
-              <Dot tone={server === "gone" ? "fail" : server ? "run" : "wait"} />
-              <span className="truncate">{server === "gone" ? "Stopped" : server ? `Running · v${server.version}` : "Connecting…"}</span>
-              <span className="ml-auto">{themeButton}</span>
-            </div>
-          </div>
+    <>
+      <div className="flex h-dvh overflow-hidden bg-frame" onClick={follow}>
+        <aside aria-label="The studio" className={cn("hidden shrink-0 flex-col md:flex", folded ? "w-16" : "w-64")}>
+          <Side folded={folded} fold={fold} search={() => setSearching(true)} server={server} current={page} />
         </aside>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4 sm:px-6">
-            <a href="/" className="md:hidden" aria-label="flow-reel studio, home"><Logo size={32} light={theme === "light"} /></a>
-            <div className="min-w-0 md:hidden">{switcher(true)}</div>
-            <nav aria-label="Where you are" className="hidden min-w-0 items-center gap-2 text-sm md:flex">
-              <span className="truncate text-muted-foreground">{chosen?.title ?? "All workspaces"}</span>
-              <span className="text-ink-3" aria-hidden>/</span>
-              <span className="truncate font-medium">{TITLES[screen]}</span>
-            </nav>
-            <span className="flex-1" />
-            <Pill runs={runs.data ?? []} workspace={chosen?.id} />
-            <span className="md:hidden">{themeButton}</span>
+        {menu && <div className="fixed inset-0 z-40 flex flex-col bg-frame md:hidden">
+          <Side folded={false} search={() => { setMenu(false); setSearching(true); }} server={server} current={page} close={() => setMenu(false)} />
+        </div>}
+        <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
+          <header className="flex h-14 shrink-0 items-center gap-2 px-3 md:hidden">
+            <Button variant="ghost" size="icon" aria-label="Open the menu" onClick={() => setMenu(true)}><Menu /></Button>
+            <a href="/" aria-label="flow-reel studio, home"><Logo size={32} light={theme === "light"} /></a>
+            <span className="title text-base">{page.title}</span>
+            <Button variant="ghost" size="icon" className="ml-auto" aria-label="Search" onClick={() => setSearching(true)}><Search /></Button>
           </header>
-          {server === "gone" && <div role="alert" className="border-b border-fail/30 bg-fail-soft px-6 py-2 text-sm text-fail">
-            The studio stopped. Run <code className="rounded bg-fail/10 px-1">flow-reel studio</code> again to reopen it.
-          </div>}
-          <main className="relative min-h-0 flex-1 overflow-auto">
-            {screen === "home" ? <Home lists={{ reels: reels.data, runs: runs.data, workspaces: workspaces.data, refresh }} project={project} toast={toast} />
-              : screen === "run" && rest.length ? <Run rest={rest} toast={toast} />
-              : screen === "run" || screen === "runs" ? <Runs toast={toast} />
-              : screen === "settings" ? <Settings toast={toast} />
-              : <Reels rest={rest} toast={toast} />}
+          <main className="relative min-h-0 flex-1 overflow-auto bg-background shadow-lift-sm [scrollbar-gutter:stable] md:rounded-2xl">
+            {server === "gone" && <div role="alert" className="sticky top-0 z-30 bg-fail-soft px-6 py-2.5 text-fail backdrop-blur">
+              The studio stopped. Run <code className="rounded bg-fail/10 px-1">flow-reel studio</code> again to reopen it.
+            </div>}
+            {/* Each place starts at its top, and enters once; the settings keep what is typed from part to part. */}
+            <div key={screen === "settings" ? screen : `${screen}/${rest.join("/")}`}>
+              {screen === "home" ? <Home /> : screen === "run" && rest.length ? <Run rest={rest} /> : screen === "run" || screen === "runs" ? <Runs />
+                : screen === "activity" ? <Activity /> : screen === "checks" ? <Checks /> : screen === "notes" ? <Notes /> : screen === "workspaces" ? <Workspaces />
+                : screen === "settings" ? <Settings part={rest[0]} /> : <Reels rest={rest} />}
+            </div>
           </main>
-          <nav aria-label="Screens" className="flex shrink-0 items-stretch justify-around border-t border-border bg-sheet pb-[env(safe-area-inset-bottom)] md:hidden">
-            {[...PLACES, { screen: "settings" as const, href: "/settings", icon: SettingsIcon }].map(({ screen: s, href, icon: Icon }) => (
-              <a key={s} href={href} aria-current={current(s) ? "page" : undefined}
-                className="relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-2xs text-muted-foreground aria-[current=page]:text-foreground">
-                <Icon className="size-5" aria-hidden />{TITLES[s]}
-                {s === "home" && count > 0 && <span className="absolute top-2 left-[calc(50%+6px)] rounded-full bg-you px-1 font-mono text-[10px] font-semibold text-on-you">{count}</span>}
-                <span aria-hidden className={cn("absolute top-0 h-0.5 w-8 rounded-b bg-now", !current(s) && "opacity-0")} />
-              </a>
-            ))}
-          </nav>
         </div>
       </div>
+      <Palette open={searching} setOpen={setSearching} />
+      <ScriptDialog />
       <Toaster position="bottom-right" />
-    </TooltipProvider>
+    </>
+  );
+}
+
+function Side({ folded, fold, search, server, current, close }: {
+  folded: boolean; fold?: () => void; search: () => void; server: Hello | "gone" | undefined; current: Page; close?: () => void;
+}) {
+  const { chosen, everyWorkspace, everyRun, reels, refresh, toast } = useStudio();
+  const [theme, toggleTheme] = useTheme();
+  const { rest } = useRoute();
+  const counts = useCounts();
+  const recent = reels.filter(({ script }) => script.reel).sort((a, b) => Date.parse(b.script.reel!.at) - Date.parse(a.script.reel!.at)).slice(0, RECENT);
+  const tip = (text: string, child: React.ReactNode) => folded ? <Tooltip><TooltipTrigger asChild>{child}</TooltipTrigger><TooltipContent side="right">{text}</TooltipContent></Tooltip> : child;
+  return (
+    <div className={cn("flex min-h-0 flex-1 flex-col gap-3 py-3", folded ? "items-center px-2" : "px-3")}>
+      <div className={cn("flex items-center gap-2", folded ? "flex-col" : "pl-1")}>
+        <a href="/" className="flex items-center gap-2" aria-label="flow-reel studio, home">
+          <Logo size={36} light={theme === "light"} spinning={everyRun.some((run) => run.state === "running")} />
+          {!folded && <span className="title text-base">flow-reel</span>}
+        </a>
+        {fold && <Button variant="ghost" size="icon-sm" className={cn(!folded && "ml-auto")} aria-label={folded ? "Unfold the side bar" : "Fold the side bar"} onClick={fold}><PanelLeft /></Button>}
+        {close && <Button variant="ghost" size="icon" className="ml-auto" aria-label="Close the menu" onClick={close}><X /></Button>}
+      </div>
+      <Switcher workspaces={everyWorkspace} chosen={chosen} toast={toast} added={refresh} folded={folded} />
+      <div className={cn("flex flex-col gap-1.5", folded && "items-center")}>
+        {tip("New script", <Button size={folded ? "icon" : "default"} aria-label={folded ? "New script" : undefined} onClick={() => askForScript()}><Plus />{!folded && "New script"}</Button>)}
+        {tip("Search", <button aria-label="Search" onClick={search} className={cn("flex h-9 items-center gap-2.5 rounded-lg bg-foreground/6 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground", folded ? "w-9 justify-center" : "px-2.5")}>
+          <Search className="size-4 shrink-0" aria-hidden />{!folded && <><span>Search</span><span className="ml-auto flex gap-1"><Keys>Ctrl K</Keys></span></>}
+        </button>)}
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto no-scrollbar p-0.5 -m-0.5">
+        {["", "Review", "Set up"].map((group) => (
+          <nav key={group} aria-label={group || "Work"} className="flex flex-col gap-0.5">
+            {group && (folded ? <div aria-hidden className="mx-2 mb-2 h-px bg-border" /> : <h2 className="px-2.5 pb-1.5 text-xs text-ink-3">{group}</h2>)}
+            {PAGES.filter((page) => page.group === group).map((page) => {
+              const count = counts[page.screen];
+              return <div key={page.screen}>{tip(page.title,
+                <a href={page.href} aria-current={page === current ? "page" : undefined} aria-label={folded ? page.title : undefined}
+                  className={cn("relative flex h-9 items-center gap-3 rounded-lg text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground aria-[current=page]:bg-card aria-[current=page]:font-medium aria-[current=page]:text-foreground aria-[current=page]:shadow-lift-sm",
+                    folded ? "w-9 justify-center" : "px-2.5")}>
+                  <page.icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                  {!folded && page.title}
+                  {!!count?.n && (folded ? <span className={cn("absolute top-1 right-1 size-2 rounded-full", count.waits ? "bg-you" : "bg-ink-3")} />
+                    : <span className={cn("ml-auto text-xs", count.waits ? "rounded-full bg-you px-1.5 py-px font-semibold text-on-you" : "text-ink-3")} aria-label={count.waits ? `${count.n} need you` : `${count.n}`}>{count.n}</span>)}
+                </a>)}</div>;
+            })}
+          </nav>
+        ))}
+        {!folded && recent.length > 0 && <nav aria-label="Latest reels" className="flex flex-col gap-0.5 [@media(max-height:1060px)]:[&>a:nth-of-type(n+4)]:hidden [@media(max-height:860px)]:hidden">
+          <h2 className="px-2.5 pb-1.5 text-xs text-ink-3">Latest reels</h2>
+          {recent.map((item) => {
+            const path = `/reels/${item.workspace.slug}/${item.script.name}`;
+            return <a key={path} href={path} title={item.script.name} aria-current={current.screen === "reels" && path === `/reels/${rest.join("/")}` ? "page" : undefined}
+              className="flex h-9 items-center gap-2.5 rounded-lg px-2 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground aria-[current=page]:text-foreground">
+              <ReelPicture item={item} still className="h-5 w-9 shrink-0 rounded-[4px]" /><span className="truncate text-[0.8125rem]">{nameOf(item.script.name).title}</span></a>;
+          })}
+        </nav>}
+      </div>
+      <NowRunning folded={folded} />
+      <div className={cn("flex items-center gap-2 text-xs text-ink-3", folded ? "flex-col" : "pl-2.5")}>
+        <Dot tone={server === "gone" ? "fail" : server ? "run" : "wait"} />
+        {!folded && <span className="truncate">{server === "gone" ? "Stopped" : server ? `flow-reel ${server.version}` : "Connecting"}</span>}
+        <Tooltip>
+          <TooltipTrigger asChild><Button variant="ghost" size="icon-sm" className={cn(!folded && "ml-auto")} aria-label={theme === "dark" ? "Switch to light" : "Switch to dark"} onClick={toggleTheme}>{theme === "dark" ? <Sun /> : <Moon />}</Button></TooltipTrigger>
+          <TooltipContent>{theme === "dark" ? "Light" : "Dark"}</TooltipContent>
+        </Tooltip>
+      </div>
+    </div>
   );
 }

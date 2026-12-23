@@ -6,7 +6,7 @@ import type { Input } from "../composer/input.ts";
 export const STUDIO_API_VERSION = 1;
 
 /** The screens of the studio, each at its own path. */
-export const SCREENS = ["home", "reels", "runs", "run", "settings"] as const;
+export const SCREENS = ["home", "reels", "runs", "run", "activity", "checks", "notes", "workspaces", "settings"] as const;
 export type Screen = typeof SCREENS[number];
 
 /** `GET /api/hello`: the studio answering, and which flow-reel it is. */
@@ -314,6 +314,9 @@ export interface NoteView {
 /** `GET /api/notes?workspace=&name=`: a reel's notes, open first, and the request for the open ones. `POST /api/notes`
  * takes `{workspace, name, ms, text}`; `POST /api/notes/resolve` takes `{workspace, name, id, resolved}`. */
 export interface NotesView { notes: NoteView[]; version?: number; request?: string }
+
+/** `GET /api/notes/all`: every reel that has notes, in every workspace whose folder is there. */
+export interface NotedReel extends NotesView { workspace: string; name: string }
 
 /** `GET /api/exports?workspace=&name=` (GH-186): the reel's folder, and the exports written beside it; `older` when
  * the reel was made again since; `making`, the run going on for each export a run makes (GH-187, GH-295). `POST /api/exports` takes

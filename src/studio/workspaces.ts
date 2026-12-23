@@ -26,15 +26,30 @@ export class Refused extends Error {
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
 
+/** The heavy files of ended runs, by their folder: the pages ask every few seconds, and only cleaning or resuming a run
+ * changes them, which changes its folder's time too. */
+const measured = new Map<string, { at: number; files: boolean; bytes: number }>();
+
+function heavyOf({ dir, state }: Pick<Tracked, "dir" | "state">): { files: boolean; bytes: number } {
+  const measure = () => ({ files: hasHeavyFiles(dir), bytes: heavyBytes(dir) });
+  if (!isEnded(state)) return measure();
+  const at = statSync(dir).mtimeMs, known = measured.get(dir);
+  if (known?.at === at) return known;
+  const now = { at, ...measure() };
+  measured.set(dir, now);
+  return now;
+}
+
 export async function view(known: KnownWorkspace, { number, dir, script, startedAt, endedAt, from, state }: Tracked): Promise<RunView> {
   const run = isEnded(state) ? readRunIn(dir) : undefined;
   const next = run && await whatNext(run, state);
+  const { files, bytes } = heavyOf({ dir, state });
   return { id: `${localSlug(known)}/${number}`, workspace: known.id, script, startedAt, ...(endedAt ? { endedAt } : {}), ...(from ? { from } : {}),
     ...(state.kind ? { kind: state.kind } : {}), state: state.state, ...(state.phase ?? state.ended?.phase ? { phase: state.phase ?? state.ended?.phase } : {}), finished: state.finished.length,
     ...(state.waiting ? { waiting: state.waiting } : {}), ...(state.ended ? { why: state.ended.message } : {}),
     ...(next && "resume" in next ? { resume: next.resume } : {}), ...(next && "lost" in next ? { lost: next.lost } : {}),
     ...(state.kind && state.state === "failed" && isAppBug(dir) ? { appBug: true } : {}),
-    files: hasHeavyFiles(dir), bytes: heavyBytes(dir) };
+    files, bytes };
 }
 
 /** Every run on this computer, newest first. */
@@ -61,7 +76,7 @@ export async function workspaces(data: string, now = Date.now()): Promise<Worksp
       scripts: config ? listScripts(workspaceAt(root!, config)).length : 0, runs: tracked.length, ...(latest ? { latest } : {}),
       last: tracked.slice(0, 12).reverse().map(({ state, startedAt, endedAt }) =>
         ({ state: state.state, seconds: Math.round(((endedAt ? Date.parse(endedAt) : now) - Date.parse(startedAt)) / 1000) })),
-      bytes: tracked.reduce((sum, { dir }) => sum + heavyBytes(dir), 0), ...(checked ? { checked } : {}) };
+      bytes: tracked.reduce((sum, run) => sum + heavyOf(run).bytes, 0), ...(checked ? { checked } : {}) };
   }));
 }
 

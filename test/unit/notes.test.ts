@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { rememberWorkspace } from "../../src/host/data.ts";
-import { addNote, handOver, notesOf, resolveNote } from "../../src/studio/notes.ts";
+import { addNote, allNotes, handOver, notesOf, resolveNote } from "../../src/studio/notes.ts";
 import { findWorkspace } from "../../src/workspace/workspace.ts";
 import { CONFIG, compose, folder, project, writeReel } from "./runs.ts";
 
@@ -42,6 +42,13 @@ describe("notes on a reel", () => {
     await compose(data, root, ["Open it.", "Save it."], 4100);
     expect(notesOf(data, ID, "a")).toMatchObject({ version: 2, notes: [{ version: 1 }] });
     expect(notesOf(data, ID, "a").request).toContain('step 2 ("Save.") (written on version 1): Wait.');
+  });
+
+  it("are all listed, by reel, for the Notes page", async () => {
+    const { data } = await setUp();
+    expect(allNotes(data)).toEqual([]);
+    addNote(data, ID, "a", 1500, "Wait.");
+    expect(allNotes(data)).toMatchObject([{ workspace: ID, name: "a", version: 1, notes: [{ text: "Wait." }] }]);
   });
 
   it("are handed over without a step or version when there is none", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunView, ScriptView, ScriptsView } from "../../src/studio/api.ts";
-import { checkedAt, groupReels, stateOf } from "../../web/src/reels.ts";
+import { checkedAt, filterReels, groupItems, groupReels, stateOf } from "../../web/src/reels.ts";
 
 const workspace = { id: "w", slug: "shop", title: "Shop", root: "/shop", scripts: "reels" };
 const reel = (at: string, changed = false) => ({ steps: 1, comments: 0, sounds: 0, effects: 0, cards: 0, ms: 1000, at, changed });
@@ -69,5 +69,28 @@ describe("a reel's state from its checks (GH-169)", () => {
     const failing = check("failed", "2026-11-27T00:00:00Z", "gone");
     expect(stateOf(script("a", { reel: reel("2026-11-25T00:00:00Z", true), check: failing }), now)).toBe("changed");
     expect(stateOf(script("a", { reel: made, check: failing, runs: [run("failed", "2026-11-28T00:00:00Z", "no")] }), now)).toEqual({ failed: "no" });
+  });
+});
+
+describe("the Reels page's filters", () => {
+  const items = (() => {
+    const { needYou, others, noReel } = groupReels([{ workspace, scripts: [
+      script("cards/chart", { reel: { ...reel("2026-11-20T00:00:00Z"), ms: 9000 } }), script("cards/code", { reel: reel("2026-11-01T00:00:00Z", true) }),
+      script("tour/tour", { reel: { ...reel("2026-11-10T00:00:00Z"), ms: 5000 } }), script("draft")] }]);
+    return [...needYou, ...others, ...noReel];
+  })();
+
+  it("finds by name and workspace, keeps one state or all that need a person, and sorts", () => {
+    expect(names(filterReels(items, { text: "CARDS" }))).toEqual(["cards/chart", "cards/code"]);
+    expect(names(filterReels(items, { text: "shop", sort: "longest" })).slice(0, 2)).toEqual(["cards/chart", "tour/tour"]);
+    expect(names(filterReels(items, { state: "changed" }))).toEqual(["cards/code"]);
+    expect(names(filterReels(items, { state: "need" }))).toEqual(["cards/code"]);
+    expect(names(filterReels(items, { state: "none" }))).toEqual(["draft"]);
+  });
+
+  it("groups by state, what needs a person first, or by folder, where a folder that only holds its script is none", () => {
+    expect(groupItems(filterReels(items, {}), "state").map(({ key, items }) => [key, items.length])).toEqual([["changed", 1], ["unchecked", 2], ["none", 1]]);
+    expect(groupItems(filterReels(items, { sort: "name" }), "folder").find(({ title }) => title === "cards")?.items).toHaveLength(2);
+    expect(groupItems(items, "none")).toMatchObject([{ items }]);
   });
 });

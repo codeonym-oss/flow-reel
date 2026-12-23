@@ -6,7 +6,7 @@ import type { Problem, RunView } from "../../src/studio/api.ts";
 const EVERY_MS = 2000;
 
 /** A list from the server, asked again every 2 seconds while the page is visible. */
-export function usePolled<T>(url: string): { data?: T; error?: string; refresh: () => void } {
+export function usePolled<T>(url: string, everyMs = EVERY_MS): { data?: T; error?: string; refresh: () => void } {
   const [state, setState] = useState<{ data?: T; error?: string }>({});
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick((n) => n + 1), []);
@@ -23,10 +23,10 @@ export function usePolled<T>(url: string): { data?: T; error?: string; refresh: 
       } catch { if (!stopped) setState((before) => ({ ...before, error: "the studio doesn't answer" })); }
     };
     ask();
-    const every = setInterval(ask, EVERY_MS);
+    const every = setInterval(ask, everyMs);
     document.addEventListener("visibilitychange", ask);
     return () => { stopped = true; clearInterval(every); document.removeEventListener("visibilitychange", ask); };
-  }, [url, tick]);
+  }, [url, tick, everyMs]);
   return { ...state, refresh };
 }
 
@@ -69,4 +69,39 @@ export function label(run: RunView): string {
   if (isGoing(run)) return run.phase ? `${run.state} · ${run.phase}` : run.state;
   if (run.resume) return `${run.state} · resumable`;
   return run.state;
+}
+
+/** The day of a moment, as a heading: Today, Yesterday, or the date. */
+export function dayOf(iso: string, now = new Date()): string {
+  const at = new Date(iso), yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (at.toDateString() === now.toDateString()) return "Today";
+  if (at.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return at.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+}
+
+/** A script's name for people: its own name, and the folder it is in. A folder named like its script says nothing. */
+export function nameOf(script: string): { title: string; folder?: string } {
+  const parts = script.split("/"), title = parts.pop()!;
+  if (parts.at(-1) === title) parts.pop();
+  return parts.length ? { title, folder: parts.join("/") } : { title };
+}
+
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** A reel's length: `4:33`. */
+export const length = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+
+/** Groups in the order their first member comes. */
+export function groupBy<T>(items: T[], by: (item: T) => string): { key: string; items: T[] }[] {
+  const groups = new Map<string, T[]>();
+  for (const item of items) { const key = by(item), group = groups.get(key); if (group) group.push(item); else groups.set(key, [item]); }
+  return [...groups].map(([key, items]) => ({ key, items }));
+}
+
+/** A long time in words: "13 h 49 min", "4 min", "38 s". */
+export function lasting(seconds: number): string {
+  if (seconds < 60) return `${Math.round(seconds)} s`;
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
 }

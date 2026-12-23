@@ -13,9 +13,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Notice, PageHeader, Screen, StateBadge, toneOf } from "@/components/studio";
 import { cn } from "@/lib/utils";
 import type { ClientMessage, FailedPage, Fix, Input, LiveRun, RunEntry, RunLog, ServerMessage, StartedRun } from "../../src/studio/api.ts";
-import { send, took, when } from "./data.ts";
+import { nameOf, send, took, when } from "./data.ts";
+import { ReelPicture } from "./picture.tsx";
+import type { ReelItem } from "./reels.ts";
 import { navigate } from "./route.ts";
 import { Score } from "./score.tsx";
+import { useStudio } from "./studio-data.tsx";
 
 const COMPOSE = [["record", "Recording"], ["voice", "Voicing"], ["plan", "Planning"], ["render", "Rendering"], ["publish", "Publishing"]] as const;
 const CHECK = [["check", "Checking"]] as const;
@@ -104,34 +107,48 @@ export function useRunSocket(id: string): Watched {
 }
 
 
-export function Run({ rest, toast }: { rest: string[]; toast: (text: string) => void }) {
+export function Run({ rest }: { rest: string[] }) {
   const id = rest.join("/");
-  return <Watch key={id} id={id} toast={toast} />;
+  return <Watch key={id} id={id} />;
+}
+
+/** The reel a run made, in the place where the run showed itself. */
+function Made({ item }: { item: ReelItem }) {
+  return (
+    <a href={`/reels/${item.workspace.slug}/${item.script.name}`} aria-label="Watch the reel" className="relative block overflow-hidden rounded-2xl shadow-lift-sm">
+      <ReelPicture item={item} />
+      <span className="absolute inset-0 m-auto grid size-16 place-items-center rounded-full bg-[#ffd400] text-[#0a0a0a]"><Play className="size-7 translate-x-0.5 fill-current" aria-hidden /></span>
+    </a>
+  );
 }
 
 /** A run's state as a badge. */
 function RunState({ run }: { run: LiveRun }) {
   const tone = run.waiting ? "wait" : run.cancelling ? "muted" : run.state === "running" ? "live" : toneOf(run.state);
-  return <StateBadge tone={tone}>{saying(run)}</StateBadge>;
+  return <StateBadge tone={tone}>{saying(run).replace(/^./, (c) => c.toUpperCase())}</StateBadge>;
 }
 
-function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
+function Watch({ id }: { id: string }) {
+  const { toast, everyReel } = useStudio();
   const { run, entries, problem, gone, live, pictures, command, input, answer } = useRunSocket(id);
   useEffect(() => { if (problem) toast(problem); }, [problem]);
   if (!run) {
-    return <Screen><PageHeader title={<span className="font-mono">{id}</span>} />
+    return <Screen><PageHeader title={id} />
       {gone ? <Notice>There is no run {id} on this computer, or the studio doesn't answer.</Notice>
         : <p className="text-sm text-muted-foreground">Opening {id}…</p>}</Screen>;
   }
   const steps = stepsOf(entries, run);
+  // A compose that ended shows the reel it made, while that is still the script's reel.
+  const item = run.state === "done" && !run.kind ? everyReel.find(({ workspace, script }) => workspace.id === run.workspace && script.name === run.script) : undefined;
+  const made = item?.script.reel && item.script.runs.find(({ kind, state }) => !kind && state === "done")?.id === run.id ? item : undefined;
   // Held before a step, the tab that holds it uses the app; an interrupt lets any tab use it (GH-223, GH-224).
   const usable = run.held?.gate.before === "step" && run.phase === "record" && (run.yours || !!run.held.interrupt);
   return (
     <Screen>
       <PageHeader
-        eyebrow={<><a href="/runs" className="hover:text-foreground">Runs</a><span className="text-ink-3">/</span><span className="font-mono">{run.path}</span></>}
-        title={<span className="font-mono">{run.id}</span>}
-        actions={<Actions run={run} command={command} toast={toast} holds />}>
+        eyebrow={<><a href="/runs" className="hover:text-foreground">Runs</a><span className="text-ink-3" aria-hidden>/</span><a href={`/reels/${run.id.replace(/\/\d+$/, "")}/${run.script}`} className="truncate hover:text-foreground">{run.path}</a></>}
+        title={nameOf(run.script).title} note={run.id}
+        actions={<Actions run={run} command={command} holds />}>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2"><RunState run={run} /><Meta run={run} /></div>
       </PageHeader>
       {run.held && !isEnded(run) && (run.held.interrupt
@@ -139,10 +156,10 @@ function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
         : <HeldBar run={run} held={run.held} command={command} />)}
       {gone && <Notice tone="info">The studio doesn't answer; it opens the run again when it does.</Notice>}
       {run.state === "failed" || run.state === "stopped" ? <WentWrong run={run} steps={steps} entries={entries} /> :
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
-          <div className="flex min-w-0 flex-col gap-4">
-            <Stage run={run} steps={steps.length} pictures={live ? pictures : undefined} target={targetOf(entries)} use={usable ? input : undefined} />
-            <Phases run={run} />
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+          <div className="flex min-w-0 flex-col gap-5">
+            {made ? <Made item={made} /> : <Stage run={run} steps={steps.length} pictures={live ? pictures : undefined} target={targetOf(entries)} use={usable ? input : undefined} />}
+            <Phases run={run} entries={entries} />
           </div>
           <Card className="min-h-0 gap-0 py-0 xl:h-0 xl:min-h-full">
             <Tabs defaultValue="steps" className="min-h-0 flex-1 gap-0">
@@ -171,7 +188,7 @@ function Watch({ id, toast }: { id: string; toast: (text: string) => void }) {
   );
 }
 
-const Count = ({ n }: { n: number }) => <span className="ml-1 rounded bg-muted px-1 font-mono text-2xs text-muted-foreground tabular">{n}</span>;
+const Count = ({ n }: { n: number }) => <span className="ml-1 text-xs font-normal text-ink-3 tabular">{n}</span>;
 
 /** A log or a journal: monospace, scrolled on its own. */
 function Pre({ children, box }: { children: ReactNode; box?: React.Ref<HTMLPreElement> }) {
@@ -181,9 +198,9 @@ function Pre({ children, box }: { children: ReactNode; box?: React.Ref<HTMLPreEl
 /** A fold of the run's page: a title that opens what is under it. */
 function Fold({ title, meta, children }: { title: string; meta?: string; children: ReactNode }) {
   return (
-    <Collapsible className="group/fold rounded-xl border border-border bg-card">
-      <CollapsibleTrigger className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium">
-        {title}{meta && <span className="text-xs font-normal text-muted-foreground">{meta}</span>}
+    <Collapsible className="group/fold panel">
+      <CollapsibleTrigger className="title flex w-full items-center gap-2 px-5 py-3.5 text-left text-base">
+        {title}{meta && <span className="text-[0.8125rem] font-normal tracking-normal text-ink-3">{meta}</span>}
         <ChevronDown className="ml-auto size-4 text-ink-3 transition-transform group-data-[state=open]/fold:rotate-180" aria-hidden />
       </CollapsibleTrigger>
       <CollapsibleContent className="border-t border-border p-3">{children}</CollapsibleContent>
@@ -195,7 +212,7 @@ function Fold({ title, meta, children }: { title: string; meta?: string; childre
  * steps, with the log and the journal folded. */
 function WentWrong({ run, steps, entries }: { run: LiveRun; steps: Step[]; entries: RunEntry[] }) {
   const during = run.phase ? DOING[run.phase] ?? run.phase : "the run";
-  const reason = run.why?.split("\n")[0];
+  const [reason, ...more] = run.why?.split("\n") ?? [], rest = more.join("\n").trim();
   const at = replays(run.phase) ? steps.at(-1) : undefined;
   const [picture, setPicture] = useState(true);
   const [showed, setShowed] = useState<FailedPage>();
@@ -205,29 +222,29 @@ function WentWrong({ run, steps, entries }: { run: LiveRun; steps: Step[]; entri
   }, [run.id, run.state, run.phase]);
   const failed = run.state === "failed";
   return <>
-    <Card role="alert" className={cn("gap-0 overflow-hidden py-0", failed ? "border-fail/40" : "border-now/40")}>
+    <Card role="alert" className="gap-0 overflow-hidden py-0">
       <div className="grid gap-4 p-5 md:grid-cols-[minmax(0,1fr)_auto]">
         <div className="flex min-w-0 gap-3">
           <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", failed ? "bg-fail-soft text-fail" : "bg-now-soft text-now")}>
             {failed ? <AlertTriangle className="size-4" /> : <Pause className="size-4" />}
           </span>
           <div className="flex min-w-0 flex-col gap-1.5">
-            <h2 className="text-base font-semibold [overflow-wrap:anywhere]">{failed ? `It failed during ${during}` : `Its process stopped during ${during}`}{reason ? `: ${reason}` : "."}</h2>
+            <h2 className="title text-lg leading-6 [overflow-wrap:anywhere]">{failed && reason ? reason.replace(/^step \d+ \(".*"\) failed: /, "") : `Its process stopped during ${during}`}</h2>
             {showed?.step ? <p className="text-sm">At step {showed.step.index + 1}{showed.step.comment ? `, "${showed.step.comment}"` : ""}{showed.step.line ? `, line ${showed.step.line} of ${showed.script}` : ""}.</p>
               : at && <p className="text-sm">At step {at.index + 1}{at.comment ? `, "${at.comment}"` : ""}.</p>}
-            <p className={cn("text-sm", !run.resume && "text-muted-foreground")}>{run.resume ? `It can go on from ${DOING[run.resume] ?? run.resume}: what is done is kept${run.resume === "record" ? "" : ", and it never records again"}.`
+            <p className={cn("text-sm", !run.resume && "text-muted-foreground")}>{run.resume && run.kind ? `Resume does the ${run.kind === "check" ? "check" : "export"} again, as the same run.` : run.resume ? `It can go on from ${DOING[run.resume] ?? run.resume}: what is done is kept${run.resume === "record" ? "" : ", and it never records again"}.`
               : run.lost ? `It can't go on: ${run.lost}. Run again starts a new run.` : "It can't go on: Run again starts a new run."}</p>
           </div>
         </div>
         {!showed && at && picture && <img className="w-full max-w-sm rounded-lg border border-border bg-[#0d0e11]" src={`/api/step-picture?run=${encodeURIComponent(run.id)}&step=${at.index}`}
           alt={`The app at step ${at.index + 1}`} onError={() => setPicture(false)} />}
       </div>
-      {run.why && run.why.includes("\n") && <pre className="max-h-64 overflow-auto border-t border-border bg-fail-soft/40 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-fail [overflow-wrap:anywhere]">{run.why}</pre>}
+      {rest && <pre className="max-h-64 overflow-auto border-t border-border bg-fail-soft/40 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-fail [overflow-wrap:anywhere]">{rest}</pre>}
     </Card>
     {showed && <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px]"><Showed run={run} page={showed} /><FixToTry run={run} /></div>}
-    <Phases run={run} />
+    {phasesOf(run).length > 1 && <Phases run={run} entries={entries} />}
     <Card className="gap-0 py-0">
-      <h3 className="border-b border-border px-4 py-3 text-sm font-medium">Steps <Count n={steps.length} /></h3>
+      <h3 className="title border-b border-border px-5 py-3.5 text-base">Steps <Count n={steps.length} /></h3>
       <div className="p-2"><Steps steps={steps} run={run} /></div>
     </Card>
     <Fold title="Log"><Log id={run.id} going={false} /></Fold>
@@ -238,14 +255,15 @@ function WentWrong({ run, steps, entries }: { run: LiveRun; steps: Step[]; entri
 /** What the app showed as the step failed (GH-170): the page, with a box on each element of the role looked for. */
 function Showed({ run, page }: { run: LiveRun; page: FailedPage }) {
   const [w, h] = page.viewport;
+  const [picture, setPicture] = useState(true);
   return (
     <Card className="gap-3 p-4">
-      <h3 className="eyebrow">What the app showed</h3>
-      <div className="relative overflow-hidden rounded-lg border border-border bg-[#0d0e11]">
-        <img className="block w-full" src={`/api/failed-picture?run=${encodeURIComponent(run.id)}`} alt="The app as the step failed" />
+      <h3 className="title text-base">What the app showed</h3>
+      {picture && <div className="relative overflow-hidden rounded-lg bg-[#0d0e11]">
+        <img className="block w-full" onError={() => setPicture(false)} src={`/api/failed-picture?run=${encodeURIComponent(run.id)}`} alt="The app as the step failed" />
         {page.elements.length > 0 && <svg className="absolute inset-0 size-full" viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
           {page.elements.map(({ box }, i) => <rect key={i} x={box.x} y={box.y} width={box.width} height={box.height} fill="rgb(255 212 0 / .12)" stroke="#ffd400" strokeWidth="2" strokeDasharray="6 4" />)}</svg>}
-      </div>
+      </div>}
       {page.target && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
         <dt className="text-muted-foreground">It looked for</dt><dd className="font-mono text-xs">{page.target}</dd>
         <dt className="text-muted-foreground">On the page</dt>
@@ -279,11 +297,11 @@ function FixToTry({ run }: { run: LiveRun }) {
   };
   return (
     <Card className="gap-3 p-4">
-      <h3 className="eyebrow">A fix to try</h3>
+      <h3 className="title text-base">A fix to try</h3>
       {fix ? <>
         <p className="text-sm">"{fix.was}" is gone; {fix.by === "place" ? "where the reel clicked it, the page now has" : "the nearest name on the page is"} "{fix.now}".
           Line {fix.line} of <span className="font-mono text-xs">{fix.script}</span>:</p>
-        <pre className="overflow-x-auto rounded-lg border border-border bg-muted/50 font-mono text-xs leading-6">
+        <pre className="overflow-x-auto rounded-lg bg-muted/50 font-mono text-xs leading-6">
           <span className="block bg-fail-soft px-3 text-fail">- {fix.before.trim()}</span>
           {fix.after && <span className="block bg-run-soft px-3 text-run-ink">+ {fix.after.trim()}</span>}
         </pre>
@@ -291,7 +309,7 @@ function FixToTry({ run }: { run: LiveRun }) {
         <p className="text-xs text-muted-foreground">flow-reel never edits a script: you or your agent do.</p>
       </> : <p className="text-sm text-muted-foreground">No fix to propose: nothing on the page is where the reel acted, or close to that name.</p>}
       <div className="flex flex-wrap gap-2">
-        {fix && <Button size="sm" variant="brand" onClick={copy}><Copy />Copy the fix for your agent</Button>}
+        {fix && <Button size="sm" onClick={copy}><Copy />Copy the fix for your agent</Button>}
         <Button size="sm" variant="outline" asChild><a href={`/reels/${slug}/${run.script}`}><FileCode2 />Open the script</a></Button>
         {run.kind === "check" && !run.appBug && <Button size="sm" variant="ghost" onClick={appBug}>It's a bug in the app</Button>}
       </div>
@@ -312,7 +330,8 @@ function saying(run: LiveRun): string {
 }
 
 /** `holds`: only the run's own page holds a run, since its tab keeps the control connection (GH-221 decision 001). */
-export function Actions({ run, command, toast, holds = false }: { run: LiveRun; command: (type: Command) => void; toast: (text: string) => void; holds?: boolean }) {
+export function Actions({ run, command, holds = false }: { run: LiveRun; command: (type: Command) => void; holds?: boolean }) {
+  const { toast } = useStudio();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => setAsking(false), [run.state]);
@@ -353,11 +372,11 @@ export function Actions({ run, command, toast, holds = false }: { run: LiveRun; 
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {run.state === "done" && run.kind !== "check" && <Button size="sm" variant="brand" asChild>
+      {run.state === "done" && run.kind !== "check" && <Button size="sm" asChild>
         <a href={`/reels/${run.id.replace(/\/\d+$/, "")}/${run.script}`}>{run.kind && run.kind in MADE ? "Share it" : "Open the reel"}</a></Button>}
-      {run.resume && <Button size="sm" variant="brand" disabled={busy} onClick={resume}><Play />{busy ? "Starting…" : `Resume from ${DOING[run.resume] ?? run.resume}`}</Button>}
+      {run.resume && <Button size="sm" disabled={busy} onClick={resume}><Play />{busy ? "Starting…" : `Resume from ${DOING[run.resume] ?? run.resume}`}</Button>}
       {(run.state === "failed" || run.state === "cancelled" || run.lost) &&
-        <Button size="sm" variant={run.resume ? "outline" : "brand"} disabled={busy} onClick={again}><RotateCcw />Run again</Button>}
+        <Button size="sm" variant={run.resume ? "outline" : "default"} disabled={busy} onClick={again}><RotateCcw />Run again</Button>}
     </div>
   );
 }
@@ -367,7 +386,7 @@ const clock = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
 /** A bar that says the run waits for a person. */
 function Waits({ label, children, action, live }: { label: string; children: ReactNode; action: ReactNode; live?: "assertive" }) {
   return (
-    <div role="status" aria-live={live} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl border border-now/40 bg-now-soft px-4 py-3">
+    <div role="status" aria-live={live} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-2xl bg-now-soft px-4 py-3">
       <Badge className="bg-you font-semibold text-on-you">{label}</Badge>
       <div className="min-w-0 flex-1 text-sm">{children}</div>
       <div className="flex flex-wrap items-center gap-2">{action}</div>
@@ -385,7 +404,7 @@ function HeldBar({ run, held, command }: { run: LiveRun; held: NonNullable<LiveR
   return (
     <Waits label="Held" action={<>
       <Button size="sm" variant="outline" title="Go on to the next gate, and hold there" onClick={() => command("step")}><SkipForward />Step</Button>
-      <Button size="sm" variant="brand" onClick={() => command("release")}><Play />Release</Button>
+      <Button size="sm" variant="now" onClick={() => command("release")}><Play />Release</Button>
     </>}>
       <span className="font-medium">{gate[0]!.toUpperCase()}{gate.slice(1)}, by {run.yours ? "you" : held.by}, since {clock(held.since)}.</span>
       <span className="text-muted-foreground"> It stops at {clock(held.until!)} if nobody lets it go on ({Math.ceil(left / 60_000)} min).</span>
@@ -406,7 +425,7 @@ function Asked({ held, interrupt, answer }: { held: NonNullable<LiveRun["held"]>
       <Waits label="Needs you" live="assertive" action={<>
         {interrupt.input && <TextInput className="h-8 w-56 bg-background" type={interrupt.input === "secret" ? "password" : "text"} aria-label={interrupt.message}
           autoComplete="off" spellCheck={false} value={value} onChange={(event) => setValue(event.target.value)} />}
-        <Button size="sm" variant="brand" type="submit" disabled={!!interrupt.input && !value}><Check />Continue</Button>
+        <Button size="sm" variant="now" type="submit" disabled={!!interrupt.input && !value}><Check />Continue</Button>
       </>}>
         <b className="font-semibold">{interrupt.message}</b>
         <span className="text-muted-foreground"> Step {held.gate.before === "step" ? held.gate.step + 1 : ""}, since {clock(held.since)}.
@@ -425,7 +444,7 @@ function Meta({ run }: { run: LiveRun }) {
   }, [isEnded(run)]);
   const end = run.endedAt ? Date.parse(run.endedAt) : now;
   const fact = (name: string, value: ReactNode, mono = true) =>
-    <span className="flex items-baseline gap-1.5 text-xs text-muted-foreground">{name}<b className={cn("font-medium text-foreground", mono && "font-mono tabular")}>{value}</b></span>;
+    <span className="flex items-baseline gap-1.5 text-xs text-muted-foreground">{name}<b className={cn("font-medium text-foreground", mono && "tabular")}>{value}</b></span>;
   return <>
     {fact(isEnded(run) ? "Took" : "Elapsed", took((end - Date.parse(run.startedAt)) / 1000))}
     {fact("Started", when(run.startedAt))}
@@ -612,24 +631,37 @@ export function Stage({ run, steps, pictures, target, use }: { run: LiveRun; ste
   );
 }
 
-export function Phases({ run }: { run: LiveRun }) {
-  const phases = phasesOf(run);
+/** How long each phase took so far, from the journal; a phase that ran again after a resume counts both times. */
+export function phaseSeconds(entries: readonly RunEntry[], now = Date.now()): Map<string, number> {
+  const spent = new Map<string, number>();
+  let open: { phase: string; at: number } | undefined;
+  const close = (at: number) => { if (open) spent.set(open.phase, (spent.get(open.phase) ?? 0) + Math.max(0, at - open.at) / 1000); open = undefined; };
+  for (const entry of entries) {
+    if (entry.type === "phase-started" && entry.phase) { close(Date.parse(entry.at)); open = { phase: entry.phase, at: Date.parse(entry.at) }; }
+    else if (["phase-finished", "failed", "stopped", "cancelled", "done"].includes(entry.type)) close(Date.parse(entry.at));
+  }
+  close(now);
+  return spent;
+}
+
+export function Phases({ run, entries, upright = false }: { run: LiveRun; entries?: readonly RunEntry[]; upright?: boolean }) {
+  const phases = phasesOf(run), spent = phaseSeconds(entries ?? [], run.endedAt ? Date.parse(run.endedAt) : undefined);
   const at = phases.findIndex(([phase]) => phase === (run.waiting?.phase ?? run.phase));
   return (
-    <ol aria-label="Phases" className="grid gap-2" style={{ gridTemplateColumns: `repeat(${phases.length}, minmax(0, 1fr))` }}>
+    <ol aria-label="Phases" className={cn("gap-2", upright ? "flex flex-col gap-4" : "panel grid p-4")} style={upright ? undefined : { gridTemplateColumns: `repeat(${phases.length}, minmax(0, 1fr))` }}>
       {phases.map(([phase, name], i) => {
         const done = run.state === "done" || run.finished.includes(phase);
         const here = i === at && !done;
         const going = here && (run.state === "running" || run.state === "held") && !run.waiting;
-        const bad = here && run.state === "failed";
+        const bad = here && run.state === "failed", seconds = spent.get(phase);
         return (
-          <li key={phase} aria-current={going ? "step" : undefined} className="flex min-w-0 flex-col gap-1.5">
-            <span className={cn("h-1 overflow-hidden rounded-full", done ? "bg-run" : bad ? "bg-fail" : here && run.state === "stopped" ? "bg-now" : "bg-rule")}>
+          <li key={phase} aria-current={going ? "step" : undefined} className="flex min-w-0 flex-col gap-2">
+            <span className={cn("h-1.5 overflow-hidden rounded-full", done ? "bg-run" : bad ? "bg-fail" : here && run.state === "stopped" ? "bg-you" : "bg-mark-2")}>
               {going && <span className="block h-full w-full animate-pulse-soft bg-you" />}
             </span>
-            <span className={cn("flex items-center gap-1 truncate text-xs", done ? "text-foreground" : going ? "font-medium text-now" : bad ? "text-fail" : "text-muted-foreground")}>
-              {done && <Check className="size-3 shrink-0 text-run-ink" aria-hidden />}
-              {name}{i === at && run.state === "failed" ? " · failed" : i === at && run.state === "stopped" ? " · stopped" : ""}
+            <span className={cn("flex flex-wrap items-center gap-x-2 text-[0.8125rem]", done || going ? "text-foreground" : bad ? "text-fail" : "text-ink-3", going && "font-medium")}>
+              {name}{bad ? ", failed" : here && run.state === "stopped" ? ", stopped" : ""}
+              {seconds !== undefined && <span className="text-xs font-normal text-ink-3 tabular">{took(seconds)}</span>}
             </span>
           </li>
         );
@@ -678,10 +710,10 @@ function Steps({ steps, run }: { steps: Step[]; run: LiveRun }) {
       {steps.map((step) => (
         <li key={step.index} ref={step.state === "now" ? now : undefined}
           className={cn("grid grid-cols-[28px_minmax(0,1fr)_auto] items-baseline gap-2 rounded-md px-2 py-1.5 text-sm",
-            step.state === "now" && "bg-now-soft", step.state === "bad" && "bg-fail-soft")}>
-          <span className={cn("font-mono text-xs tabular", step.state === "now" ? "font-semibold text-now" : step.state === "bad" ? "text-fail" : "text-ink-3")}>{step.index + 1}</span>
-          <span className={cn("[overflow-wrap:anywhere]", !step.comment && "text-muted-foreground italic")}>{step.comment ?? "no comment"}</span>
-          <span className={cn("font-mono text-2xs tabular", step.state === "now" ? "text-now" : "text-muted-foreground")}>
+            step.state === "now" && "bg-accent", step.state === "bad" && "bg-fail-soft")}>
+          <span className={cn("text-xs tabular", step.state === "now" ? "font-semibold text-now" : step.state === "bad" ? "text-fail" : "text-ink-3")}>{step.index + 1}</span>
+          <span className={cn("[overflow-wrap:anywhere]", !step.comment && "text-ink-3")}>{step.comment ?? "Nothing said"}</span>
+          <span className={cn("text-xs tabular", step.state === "now" ? "text-now" : "text-muted-foreground")}>
             {step.state === "now" ? "now" : step.seconds !== undefined ? `${step.seconds.toFixed(1)} s` : ""}</span>
         </li>))}
     </ol>
