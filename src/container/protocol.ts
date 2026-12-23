@@ -22,7 +22,7 @@ export type ContainerRequest =
 export type ContainerMessage = PhaseProgress
   /** The last message of a phase that didn't finish; the container's exit code isn't 0 either. */
   | { type: "failed"; message: string }
-  /** A picture of the virtual screen, a base64 JPEG, while someone watches the recording (GH-138 decision 001). */
+  /** A picture of the app, a base64 JPEG, while someone watches the recording (GH-138 decision 001). */
   | { type: "picture"; jpeg: string }
   /** It stopped before step `step` (0-based), held, until its input says `step` or `release` (GH-222 decision 002). */
   | { type: "gate"; step: number }

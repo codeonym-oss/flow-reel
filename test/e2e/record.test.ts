@@ -10,6 +10,8 @@ import { compareTranscripts } from "../../src/compare.ts";
 import { validateSync } from "../../src/composer/schema/sync.ts";
 import { type Transcript, validateTranscript } from "../../src/composer/schema/transcript.ts";
 import { planPolish } from "../../src/composer/polish.ts";
+import { BREATH_MS } from "../../src/composer/pacing.ts";
+import { FPS } from "../../src/composer/capture.ts";
 import { verifyReel } from "../../src/reel.ts";
 import { startFixtureApp } from "./fixture-app.ts";
 import { prepareImage } from "./image.ts";
@@ -56,7 +58,7 @@ function firstMagentaMs(file: string): number {
   const raw = execFileSync("ffmpeg", ["-v", "error", "-i", file, "-vf", "crop=64:64:0:0,scale=1:1,format=rgb24",
     "-f", "rawvideo", "-"], { maxBuffer: 1 << 26 });
   for (let i = 0; i + 2 < raw.length; i += 3) {
-    if (raw[i] > 200 && raw[i + 1] < 60 && raw[i + 2] > 200) return ((i / 3) * 1000) / 30;
+    if (raw[i] > 200 && raw[i + 1] < 60 && raw[i + 2] > 200) return ((i / 3) * 1000) / FPS;
   }
   throw new Error("no magenta frame");
 }
@@ -93,15 +95,18 @@ export default script({ url: "http://localhost:${port}/", viewport: [960, 540] }
 }, 120_000);
 
 it("captures the settled response while keeping the callback finish time", async () => {
-  const { reel } = await compose(makeProject(join(OUT, "settled"), { "demo.reel.ts": `import { script } from "flow-reel";
+  const project = makeProject(join(OUT, "settled"), { "demo.reel.ts": `import { script } from "flow-reel";
 export default script({ url: "http://localhost:${port}/", viewport: [960, 540] }, async ({ page }) => {
   await page.evaluate(() => {
     void fetch("/delayed").then(() => document.body.classList.add("flash"));
   });
-});` }));
+});` });
+  const { reel } = await compose(project);
   const transcript: Transcript = JSON.parse(readFileSync(join(reel, "transcript.json"), "utf8"));
   const step = transcript.steps[0];
-  expect(step.endMs - step.actionEndMs).toBeGreaterThanOrEqual(900);
+  // The recording waits for the response; the video leaves the still part of the wait out.
+  const [recorded] = JSON.parse(readFileSync(join(lastRun(project), "record/cues.json"), "utf8")).steps;
+  expect(recorded.endMs - recorded.actionEndMs).toBeGreaterThanOrEqual(900);
   const painted = firstMagentaMs(join(reel, "video.mp4"));
   expect(painted).toBeGreaterThan(step.actionEndMs);
   expect(painted).toBeLessThan(step.endMs);
@@ -128,7 +133,7 @@ describe("flow-reel compose", () => {
       const { streams } = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,duration", "-of", "json", join(run.reel, "video.mp4")], { encoding: "utf8" }));
       expect(streams.map((s: { codec_type: string }) => s.codec_type)).toEqual(["video", "audio"]);
       const audio = streams.find((s: { codec_type: string }) => s.codec_type === "audio");
-      expect(Math.abs(Number(audio.duration) * 1000 - run.transcript.video.durationMs)).toBeLessThanOrEqual(1000 / 30);
+      expect(Math.abs(Number(audio.duration) * 1000 - run.transcript.video.durationMs)).toBeLessThanOrEqual(1000 / FPS);
     }
     expect(a.transcript.steps.map((s) => s.audio)).toEqual(b.transcript.steps.map((s) => s.audio));
   });
@@ -164,21 +169,22 @@ describe("flow-reel compose", () => {
     }
   });
 
-  it("keeps the 1440p 30 fps capture in the run, dropping no frames, and a 1080p copy in the reel", () => {
+  it("keeps the capture's pictures in the run, one for each that changed, and a 1080p 60 fps reel", () => {
     const run = lastRun(a.project);
-    const capture = probe(join(run, "record/capture.mp4"));
-    expect(capture).toMatchObject({ width: 2560, height: 1440, fps: "30/1" });
-    expect(Math.abs(capture.frames - capture.seconds * 30)).toBeLessThanOrEqual(capture.seconds * 30 * 0.01 + 1);
-    expect(JSON.parse(readFileSync(join(run, "record/cues.json"), "utf8")).capture.frames).toBe(capture.frames);
+    const { capture } = JSON.parse(readFileSync(join(run, "record/cues.json"), "utf8"));
+    const pictures = readdirSync(join(run, "record/capture")).map((name) => Number.parseInt(name, 10)).sort((x, y) => x - y);
+    expect(pictures[0]).toBe(Math.round(capture.cutMs * FPS / 1000));
+    expect(pictures.at(-1)).toBeLessThan(capture.frames);
+    expect(pictures).toEqual(expect.arrayContaining(capture.changes));
     expect(readdirSync(run).sort()).toEqual(["journal.jsonl", "log.txt", "owner.lock", "plan", "previous", "record", "reel", "render", "request.json", "scripts", "spoken", "voice"]);
     expect(readdirSync(join(run, "render")).sort()).toEqual(["focus.json", "render.json", "result.json", "video.mp4"]);
-    expect(probe(join(a.reel, "video.mp4"))).toMatchObject({ width: 1920, height: 1080, fps: "30/1" });
+    expect(probe(join(a.reel, "video.mp4"))).toMatchObject({ width: 1920, height: 1080, fps: "60/1" });
   });
 
   it("writes a valid transcript and event log", () => {
     expect(validateTranscript(a.transcript)).toEqual([]);
     expect(validateSync(a.transcript)).toEqual([]);
-    for (const s of a.transcript.steps) expect(s.endMs - s.startMs).toBeGreaterThanOrEqual(s.audio!.durationMs + 200 - 1e-6);
+    for (const s of a.transcript.steps) expect(s.endMs - s.startMs).toBeGreaterThanOrEqual(s.audio!.durationMs + BREATH_MS - 1e-6);
     expect(validateEvents(a.events)).toEqual([]);
     expect(a.events).toMatchObject({ version: 6, autoZoom: true });
     expect(a.transcript.steps).toHaveLength(3);
@@ -222,16 +228,16 @@ describe("flow-reel compose", () => {
     });
   });
 
-  it("times events on the video's own clock: the marker click shows within 2 frames of its t", () => {
+  it("times events on the video's own clock: the marker click shows within 67 ms of its t", () => {
     const click = a.events.events.filter((e) => e.type === "click").at(-1)!;
     expect(Math.abs(firstMagentaMs(join(a.reel, "video.mp4")) - click.t)).toBeLessThanOrEqual(2 * 1000 / 30);
   });
 
   it("draws a blue ripple at every transformed click on the final delivery clock", () => {
-    const plan = planPolish(a.events.events, { viewport: [1920, 1080], source: [2560, 1440], fps: 30,
-      frames: Math.round(a.transcript.video.durationMs * 30 / 1000) });
+    const plan = planPolish(a.events.events, { viewport: [1920, 1080], source: [2560, 1440], fps: FPS,
+      frames: Math.round(a.transcript.video.durationMs * FPS / 1000) });
     for (const click of a.events.events.filter((e) => e.type === "click")) {
-      const n = Math.ceil(click.t * 30 / 1000 - 1e-9);
+      const n = Math.ceil(click.t * FPS / 1000 - 1e-9);
       const { x, y } = plan.frame(n).ripples[0];
       const left = Math.max(0, Math.min(1856, Math.round(x) - 32));
       const top = Math.max(0, Math.min(1016, Math.round(y) - 32));

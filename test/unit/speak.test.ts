@@ -44,7 +44,7 @@ function run(steps: CueSheet["steps"]): string {
   const dir = mkdtempSync(join(tmpdir(), "flow-reel-speak-"));
   dirs.push(dir);
   const cues: CueSheet = { version: 1, script: { file: "a.reel.ts", sha256: "b".repeat(64) }, integration: "playwright",
-    platform: "linux/amd64", viewport: [960, 540], fps: 30, autoZoom: true, capture: { file: "capture.mp4", frames: 90, cutMs: 0 },
+    platform: "linux/amd64", viewport: [960, 540], fps: 30, autoZoom: true, capture: { dir: "capture", frames: 90, cutMs: 0, changes: [] },
     steps, events: [] };
   mkdirSync(join(dir, "record"));
   writeFileSync(join(dir, "record/cues.json"), JSON.stringify(cues));

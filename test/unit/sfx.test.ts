@@ -1,3 +1,4 @@
+import { BREATH_MS } from "../../src/composer/pacing.ts";
 import { expect, it } from "vitest";
 import { planSfx, soundLogger } from "../../src/composer/sounds.ts";
 import { SOUND_NAMES, Sounds, validateEvents, type ComposerEvent, type Sound } from "../../src/composer/schema/events.ts";
@@ -27,7 +28,7 @@ it("replaces only nearby click audio at inclusive 150 ms boundaries and keeps ev
 
 it("retimes cues through a hold exactly once and drops audio starting at the delivery end", () => {
   const timeline = planTimeline([{ index: 0, startMs: 0, actionEndMs: 100, endMs: 300,
-    audio: { file: "one.wav", durationMs: 700, sha256: "a".repeat(64) } }], { fps: 30, frames: 60, cutMs: 0 });
+    audio: { file: "one.wav", durationMs: 900 - BREATH_MS, sha256: "a".repeat(64) } }], { fps: 30, frames: 60, cutMs: 0 });
   const events: ComposerEvent[] = [{ t: 300, type: "sound", name: "success" }];
   expect(planSfx(retimeEvents(events, timeline), 2600)).toEqual([{ sample: 43200, asset: "success" }]);
   expect(planSfx([{ t: 1000, type: "sound", name: "error" }], 1000)).toEqual([]);

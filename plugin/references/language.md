@@ -57,7 +57,11 @@ comment. `comment` returns at once; don't `await` it.
 - Chained, `locator.comment(text)` opens the step at that locator's next action.
 - Two comments with no action between them make two steps, the first with no action.
 - Actions before the first comment form a step with no comment.
-- The video holds a step's last frame until its comment has been spoken, plus 200 ms, so speech is never cut.
+- A comment is followed by a short breath, a little over half a second, and speech is never cut: the video holds the
+  step's last frame when needed.
+- Each clip is trimmed to its speech, and one that a voice rushed is slowed by up to 15 %, at the same pitch.
+- A wait in which nobody speaks, nothing moves and nothing plays over the picture is cut to about a second: a
+  `waitForTimeout` doesn't lengthen the video. To rest on a picture, say something over it or show a card or an overlay.
 - A blank comment adds no speech and no caption.
 
 ## Actions that move the pointer
@@ -282,6 +286,10 @@ only the scripts folder loads.
   full-screen card), `fr-kicker`, `fr-title`, `fr-title-m`, `fr-subtitle`, `fr-mono`, `fr-muted`, `fr-accent`,
   `fr-surface`, `fr-badge`, `fr-pill`, `fr-logo`, `fr-stack`, `fr-row`, and `fr-enter` with the delays `fr-d1` to
   `fr-d5`. A rem is 1/54 of the screen's height.
+- A page that is a film of its own sets `window.flowReelDraw = (ms) => …`, which draws the page as it is `ms`
+  milliseconds in, from nothing but `ms`. It is called for every frame with that frame's exact time: titles, camera
+  moves, particles or a canvas scene, at 60 fps. Set `ms` in the card's options to the film's length.
+- `window.flowReelReady`, a promise, holds the first frame until fonts, images or a layout are ready.
 - Build on these, so a custom card matches the built-in ones and follows the brand.
 
 ## Overlays
@@ -530,7 +538,7 @@ bills only those. Deleting the reel deletes its cache.
 
 | File | What it is |
 |---|---|
-| `video.mp4` | 1920×1080, 30 fps, speech and sounds. |
+| `video.mp4` | 1920×1080, 60 fps, speech and sounds. |
 | `transcript.json` | Each step's `comment`, `startMs`, `actionEndMs`, `endMs` on the video's timeline. |
 | `events.json` | Pointer moves, clicks, typing, scrolls, sounds, effects, speed-ups, skips, cards and overlays, timed the same way. |
 | `focus.json` | Where the camera looks, every 100 ms, in the video's pixels; `null` over a card. The vertical and square exports follow it. |

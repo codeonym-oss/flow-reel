@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type EventLog, validateEvents } from "../../src/composer/schema/events.ts";
 import { planPolish } from "../../src/composer/polish.ts";
+import { FPS } from "../../src/composer/capture.ts";
 import { verifyReel } from "../../src/reel.ts";
 import { fakeVoice, startFixtureApp } from "./fixture-app.ts";
 import { prepareImage } from "./image.ts";
@@ -70,15 +71,15 @@ export default script({ url: "http://localhost:${p}/", viewport: [960, 540], aut
     const size = 96 * 54 * 3;
     const at = (frame: number, x: number, y: number) => [...raw.subarray(frame * size + (y * 96 + x) * 3, frame * size + (y * 96 + x) * 3 + 3)];
     const [shown, , flash] = first.events.events.filter((e) => ["flash", "card", "zoom"].includes(e.type));
-    const start = Math.round(shown.t * 30 / 1000);
+    const start = Math.round(shown.t * FPS / 1000);
     // The image lifts in over its first second, then holds until the card's last frame.
     expect(at(start, 48, 27)[1]).toBeLessThan(120);
-    for (const f of [start + 22, start + 29]) {
+    for (const f of [start + 0.75 * FPS, start + FPS - 1]) {
       expect(at(f, 48, 27)[1]).toBeGreaterThan(200); // the green image in the middle
       expect(Math.max(...at(f, 1, 27))).toBeLessThan(40);  // the ink card around it
     }
-    expect(at(start + 30, 48, 27)[1] > 200 && at(start + 30, 48, 27)[0] < 60).toBe(false);
-    const red = Math.ceil(flash.t * 30 / 1000 - 1e-9);
+    expect(at(start + FPS, 48, 27)[1] > 200 && at(start + FPS, 48, 27)[0] < 60).toBe(false);
+    const red = Math.ceil(flash.t * FPS / 1000 - 1e-9);
     expect(at(red, 2, 2)[0]).toBeGreaterThan(200);
     expect(at(red, 2, 2)[1]).toBeLessThan(60);
   });
@@ -96,9 +97,9 @@ export default script({ url: "http://localhost:${p}/", viewport: [960, 540], aut
     const out = off.events.events.find((e) => e.type === "zoom" && e.zoom === "out")!;
     const click = off.events.events.findLast((e) => e.type === "click")!;
     expect(click.t).toBeGreaterThan(out.t);
-    const plan = planPolish(off.events.events, { viewport: [960, 540], source: [1280, 720], fps: 30,
-      frames: Math.ceil(click.t * 30 / 1000) + 90, autoZoom: off.events.autoZoom });
-    for (let n = Math.ceil((out.t + 800) * 30 / 1000); n < plan.frames; n++) expect(plan.frame(n).zoom).toBe(1);
+    const plan = planPolish(off.events.events, { viewport: [960, 540], source: [1280, 720], fps: FPS,
+      frames: Math.ceil(click.t * FPS / 1000) + 3 * FPS, autoZoom: off.events.autoZoom });
+    for (let n = Math.ceil((out.t + 800) * FPS / 1000); n < plan.frames; n++) expect(plan.frame(n).zoom).toBe(1);
   }, 240_000);
 });
 

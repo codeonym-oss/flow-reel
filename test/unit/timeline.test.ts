@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { BREATH_MS } from "../../src/composer/pacing.ts";
 import { planTimeline, readingMs } from "../../src/composer/timeline.ts";
 import type { TranscriptStep } from "../../src/composer/schema/transcript.ts";
 
+/** The clip that, with the breath after it, needs `ms` + 200 ms: these tests' numbers hold whatever the breath is. */
+const clipOf = (ms: number) => ms + 200 - BREATH_MS;
+
 const step = (index: number, startMs: number, endMs: number, durationMs?: number): TranscriptStep => ({
   index, startMs, actionEndMs: endMs - 100, endMs, comment: durationMs ? "Hello" : " ",
-  ...(durationMs ? { audio: { file: `${index}.wav`, durationMs, sha256: "a".repeat(64) } } : {}),
+  ...(durationMs ? { audio: { file: `${index}.wav`, durationMs: clipOf(durationMs), sha256: "a".repeat(64) } } : {}),
 });
 
 it("fits speech plus its tail by holding 21 frames and shifting the next action", () => {
@@ -228,7 +232,7 @@ describe("cards (GH-76 decision 002)", () => {
   });
 
   it("says a card's beats one after another inside it, and lasts until the last one is said (GH-324)", () => {
-    // Clips of 2 s, 3 s and 1 s: each beat holds its clip plus 200 ms, so beats start 0, 2.2 and 5.4 s after the first.
+    // The beats need 2.2 s, 3.2 s and 1.2 s, so they start 0, 2.2 and 5.4 s after the first.
     const steps = [step(0, 500, 700, 2000), step(1, 800, 1000, 3000), step(2, 1100, 1300, 1000), step(3, 1400, 2000)];
     const plan = planTimeline(steps, { fps: 30, frames: 600, cutMs: 0, cards: [{ t: 600, beats: 3 }] });
     expect(plan.cards).toEqual([{ id: "card0", frame: 18, frames: 195, startMs: 600, endMs: 7100 }]);
@@ -263,7 +267,7 @@ describe("cards (GH-76 decision 002)", () => {
   });
 });
 
-it("leaves out where a hold joined two parts of the capture, with no card (GH-222)", () => {
+it("leaves out a silence, with no card", () => {
   const plan = planTimeline([step(0, 0, 1000), step(1, 2200, 3000)], { fps: 30, frames: 120, cutMs: 0, gaps: [{ t: 1100, durationMs: 1000 }] });
   expect(plan.skips).toEqual([{ frame: 33, frames: 30 }]);
   expect(plan.cards).toEqual([]);
@@ -273,7 +277,7 @@ it("leaves out where a hold joined two parts of the capture, with no card (GH-22
   const spoken = planTimeline([step(0, 0, 1130, 2000)], { fps: 30, frames: 120, cutMs: 0, gaps: [{ t: 1100, durationMs: 1000 }] });
   expect(spoken.insertions).toEqual([{ frame: 33, frames: 33 }]);
   expect(spoken.skips).toEqual([{ frame: 33, frames: 30 }]);
-  // A step that opens as its part stops, and holds only an interrupt: it starts and acts where the parts meet (GH-224).
+  // A step that opens in the silence starts and acts where it is cut.
   const asked = planTimeline([{ ...step(0, 605, 1739), actionEndMs: 1633 }], { fps: 30, frames: 248, cutMs: 1033.3333333333333,
     gaps: [{ t: 600.0000000000002, durationMs: 1033.3333333333333 }] });
   const [only] = asked.steps;

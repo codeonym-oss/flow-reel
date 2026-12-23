@@ -2,20 +2,20 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { expect, it } from "vitest";
-import { renderTimeline } from "../../src/composer/media/render.ts";
+import { renderVideo } from "./image.ts";
 import { planTimeline } from "../../src/composer/timeline.ts";
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { ComposerEvent } from "../../src/composer/schema/events.ts";
 
-it("shows a ripple on its first delivery frame despite fractional timestamp rounding", () => {
+it("shows a ripple on its first delivery frame despite fractional timestamp rounding", async () => {
   const dir = resolve("test/e2e/out/polish-boundary");
   mkdirSync(dir, { recursive: true });
   const capture = join(dir, "capture.mp4");
   execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=320x180:r=30:d=10", "-c:v", "libx264", capture]);
   const video = join(dir, "demo.mp4");
-  renderTimeline({ capture, video, voice: join(dir, "voice.wav"), audioDir: dir,
+  await renderVideo({ capture, video, voice: join(dir, "voice.wav"), audioDir: dir,
     viewport: [320, 180], timeline: planTimeline([], { fps: 30, frames: 300, cutMs: 0 }), sound: false,
     events: [{ t: 8766.419892333333, type: "click", at: [160, 90], button: "left", target: "center" }] });
   const pixels = execFileSync("ffmpeg", ["-v", "error", "-i", video, "-vf", "select=eq(n\\,263),crop=64:64:128:58",
@@ -27,14 +27,14 @@ it("shows a ripple on its first delivery frame despite fractional timestamp roun
 
 const dir = resolve("test/e2e/out/polish");
 const media = (args: string[]) => execFileSync("ffmpeg", ["-v", "error", "-y", ...args], { maxBuffer: 64 << 20 });
-it("draws the stationary outlined cursor after trimming pre-roll", () => {
+it("draws the stationary outlined cursor after trimming pre-roll", async () => {
   mkdirSync(dir, { recursive: true });
   const capture = join(dir, "capture.mp4");
   media(["-f", "lavfi", "-i", "color=red:s=320x180:r=30:d=1", "-c:v", "libx264", capture]);
   const out = { capture, video: join(dir, "cursor.mp4"),
     voice: join(dir, "voice.wav"), audioDir: dir, viewport: [320, 180] as [number, number],
     timeline: planTimeline([], { fps: 30, frames: 30, cutMs: 100 }) };
-  renderTimeline(out);
+  await renderVideo(out);
   const pixels = media(["-i", out.video, "-frames:v", "1", "-pix_fmt", "rgb24", "-an", "-fps_mode", "passthrough", "-f", "rawvideo", "-"]);
   const at = ((90 + 7) * 320 + 160 + 3) * 3;
   expect([...pixels.subarray(at, at + 3)].every((v) => v > 180)).toBe(true);
@@ -42,7 +42,7 @@ it("draws the stationary outlined cursor after trimming pre-roll", () => {
     "stream=nb_read_frames", "-of", "csv=p=0", out.video], { encoding: "utf8" }).trim()).toBe("27");
 });
 
-it("zooms a known grid, follows movement, draws a timely fading ripple and repeats decoded frames", () => {
+it("zooms a known grid, follows movement, draws a timely fading ripple and repeats decoded frames", async () => {
   mkdirSync(dir, { recursive: true });
   const capture = join(dir, "grid.mp4");
   media(["-f", "lavfi", "-i", "color=black:s=640x360:r=30:d=3,drawbox=x=270:y=150:w=100:h=60:color=red:t=fill", "-c:v", "libx264", capture]);
@@ -52,8 +52,8 @@ it("zooms a known grid, follows movement, draws a timely fading ripple and repea
   const timeline = planTimeline([], { fps: 30, frames: 90, cutMs: 100 });
   const out = { capture, video: join(dir, "grid-a.mp4"),
     voice: join(dir, "grid-voice.wav"), audioDir: dir, viewport: [320, 180] as [number, number], timeline, events };
-  renderTimeline(out);
-  renderTimeline({ ...out, video: join(dir, "grid-b.mp4") });
+  await renderVideo(out);
+  await renderVideo({ ...out, video: join(dir, "grid-b.mp4") });
   const decode = (file: string) => media(["-i", file, "-pix_fmt", "rgb24", "-an", "-fps_mode", "passthrough", "-f", "rawvideo", "-"]);
   const raw = decode(out.video);
   expect(createHash("sha256").update(raw).digest("hex")).toBe(createHash("sha256").update(decode(join(dir, "grid-b.mp4"))).digest("hex"));
@@ -72,7 +72,7 @@ it("zooms a known grid, follows movement, draws a timely fading ripple and repea
   expect(raw.length / (320 * 180 * 3)).toBe(87);
 });
 
-it("renders a long action sequence and simultaneous clicks within the media budget", () => {
+it("renders a long action sequence and simultaneous clicks within the media budget", async () => {
   const capture = join(dir, "long-capture.mp4");
   mkdirSync(dir, { recursive: true });
   media(["-f", "lavfi", "-i", "color=black:s=640x360:r=30:d=32", "-c:v", "libx264", capture]);
@@ -85,18 +85,18 @@ it("renders a long action sequence and simultaneous clicks within the media budg
   events.push({ ...events.at(-1)! });
   const timeline = planTimeline([], { fps: 30, frames: 960, cutMs: 100 });
   const video = join(dir, "long.mp4");
-  renderTimeline({ capture, video, voice: join(dir, "long-voice.wav"),
+  await renderVideo({ capture, video, voice: join(dir, "long-voice.wav"),
     audioDir: dir, viewport: [320, 180], timeline, events });
   expect(execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries",
     "stream=nb_read_frames", "-of", "csv=p=0", video], { encoding: "utf8" }).trim()).toBe("957");
 }, 120_000);
 
-it("keeps the arrow sprite visible during a fast cross-screen move in zoom-out", () => {
+it("keeps the arrow sprite visible during a fast cross-screen move in zoom-out", async () => {
   mkdirSync(dir, { recursive: true });
   const capture = join(dir, "escape-capture.mp4");
   media(["-f", "lavfi", "-i", "color=black:s=2560x1440:r=30:d=3", "-c:v", "libx264", "-preset", "ultrafast", capture]);
   const video = join(dir, "escape.mp4");
-  renderTimeline({ capture, video,
+  await renderVideo({ capture, video,
     voice: join(dir, "escape-voice.wav"), audioDir: dir, viewport: [1920, 1080],
     timeline: planTimeline([], { fps: 30, frames: 90, cutMs: 0 }), events: [
       { t: 0, type: "click", at: [50, 540], button: "left", target: "left" },
@@ -128,7 +128,7 @@ it("flashes over everything, and draws no cursor, ripple or zoom over a card (GH
     { t: 2000, type: "flash", color: "#ff0000", ms: 250 },
   ], timeline);
   const video = join(dir, "effects.mp4");
-  renderTimeline({ capture, video, voice: join(dir, "effects-voice.wav"),
+  await renderVideo({ capture, video, voice: join(dir, "effects-voice.wav"),
     audioDir: dir, viewport: [320, 180], timeline, clips: { card0: clip }, events });
   const raw = media(["-i", video, "-pix_fmt", "rgb24", "-an", "-fps_mode", "passthrough", "-f", "rawvideo", "-"]);
   const size = 320 * 180 * 3;

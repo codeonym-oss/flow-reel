@@ -1,6 +1,7 @@
 // Runs one phase of a run in a container (GH-108 decision 011): it sees only what the phase reads, says what it does as
 // JSON lines, and ends when this process does.
 import { spawn } from "node:child_process";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { type ContainerInput, type ContainerMessage, type ContainerRequest, type Steering, MOUNTS, READS, lineReader, messageReader } from "../container/protocol.ts";
 import type { Question } from "../composer/interrupt.ts";
@@ -20,17 +21,39 @@ export interface PhaseContainer {
   request: ContainerRequest;
   uid: number;
   gid: number;
+  /** The computer's GPU, when a container can use it. */
+  gpu?: Gpu;
 }
+
+/** A GPU's device folder, and the groups that may open its render nodes. */
+export interface Gpu { path: string; groups: number[] }
+
+/** The GPU a container can be given: Linux's render nodes. Docker Desktop's containers run in a virtual machine without one. */
+export function findGpu(engine: Engine, path = "/dev/dri", platform: NodeJS.Platform = process.platform): Gpu | undefined {
+  if (platform !== "linux" || engine.desktop) return undefined;
+  try {
+    const nodes = readdirSync(path).filter((name) => name.startsWith("renderD"));
+    return nodes.length ? { path, groups: [...new Set(nodes.map((name) => statSync(join(path, name)).gid))] } : undefined;
+  } catch { return undefined; }
+}
+
+/** Podman without root can't name the host's groups; it keeps the person's own instead. */
+const gpuArgs = ({ path, groups }: Gpu, engine: Engine) =>
+  ["--device", path, ...(engine.kind === "podman" ? ["--group-add", "keep-groups"] : groups.flatMap((group) => ["--group-add", String(group)]))];
 
 /** Only recording and checking need a network, the app's; a voice is asked by the run's process (GH-112 decision 001). */
 const offline = (request: ContainerRequest) => request.phase !== "record" && request.phase !== "check";
 
-export function containerArgs({ engine, image, name, runDir, out, request, uid, gid }: PhaseContainer): string[] {
+/** The phases that draw. */
+const DRAWS = new Set<ContainerRequest["phase"]>(["record", "check", "render"]);
+
+export function containerArgs({ engine, image, name, runDir, out, request, uid, gid, gpu }: PhaseContainer): string[] {
   return [
     "run", "--rm", "--init", "--interactive", "--shm-size=1g", "--name", name,
     ...READS[request.phase].flatMap((mount) => ["-v", `${join(runDir, mount)}:${MOUNTS[mount]}:ro`]),
     "-v", `${out}:${MOUNTS.out}`,
     ...(engine.kind === "podman" ? ["--userns=keep-id"] : ["--user", `${uid}:${gid}`]),
+    ...(gpu && DRAWS.has(request.phase) ? gpuArgs(gpu, engine) : []),
     ...(offline(request) ? ["--network", "none"] : engine.desktop ? ["-e", "FLOW_REEL_HOST_MAP=1"] : ["--network", "host"]),
     image, JSON.stringify(request),
   ];
@@ -66,7 +89,7 @@ export function runContainer(phase: PhaseContainer, { report, log, signal, scree
   const { engine, name } = phase;
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
-    const child = spawn(engine.command, containerArgs(phase), { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    const child = spawn(engine.command, containerArgs({ gpu: findGpu(phase.engine), ...phase }), { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     let failure: string | undefined;
     const messages = messageReader((message: ContainerMessage) => {
       if (message.type === "failed") failure = message.message;

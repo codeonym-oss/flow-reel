@@ -4,8 +4,9 @@ import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { assembleSfx } from "../../src/composer/media/sound-mix.ts";
 import { planTimeline } from "../../src/composer/timeline.ts";
-import { renderTimeline, measureLoudness } from "../../src/composer/media/render.ts";
-import { videoFrames } from "../../src/composer/media/recording.ts";
+import { renderVideo } from "./image.ts";
+import { measureLoudness } from "../../src/composer/media/render.ts";
+import { videoFrames } from "../../src/composer/media/video.ts";
 import { SOUND_NAMES, type ComposerEvent } from "../../src/composer/schema/events.ts";
 
 const dir = resolve("test/e2e/out/sfx");
@@ -13,7 +14,7 @@ mkdirSync(dir, { recursive: true });
 const timeline = planTimeline([], { fps: 30, frames: 90, cutMs: 0 });
 const decode = (file: string) => execFileSync("ffmpeg", ["-v", "error", "-i", file, "-af", "pan=mono|c0=c0", "-f", "f32le", "-"], { maxBuffer: 8 << 20 });
 
-it("renders quiet, sample-timed effects without voice, with exact duration and repeatable PCM", () => {
+it("renders quiet, sample-timed effects without voice, with exact duration and repeatable PCM", async () => {
   const events = [{ t: 500, type: "sound" as const, name: "success" as const }];
   const file = assembleSfx(events, timeline, undefined, dir)!;
   const raw = decode(file);
@@ -34,7 +35,7 @@ it("renders quiet, sample-timed effects without voice, with exact duration and r
   expect(readFileSync(file).length).toBeGreaterThan(raw.length);
 });
 
-it("ducks effects over whole comment clips with 30 ms attack and 250 ms recovery", () => {
+it("ducks effects over whole comment clips with 30 ms attack and 250 ms recovery", async () => {
   const voice = join(dir, "reference.wav");
   execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=3", voice]);
   const events: ComposerEvent[] = [{ t: 900, type: "sound", name: "notification" }, { t: 1950, type: "sound", name: "notification" }];
@@ -65,7 +66,7 @@ it("ducks effects over whole comment clips with 30 ms attack and 250 ms recovery
   expect(existsSync(join(dir, "mix.bus.wav"))).toBe(false);
 });
 
-it("handles long typing and simultaneous cues with bounded peaks and exact tail trimming", () => {
+it("handles long typing and simultaneous cues with bounded peaks and exact tail trimming", async () => {
   const long = planTimeline([], { fps: 30, frames: 960, cutMs: 0 });
   const events: ComposerEvent[] = [{ t: 100, type: "type", text: "abc".repeat(175), charDelayMs: 60, target: "field" },
     ...SOUND_NAMES.flatMap((name) => Array.from({ length: 10 }, (): ComposerEvent => ({ t: 16000, type: "sound", name }))),
@@ -84,26 +85,26 @@ it("handles long typing and simultaneous cues with bounded peaks and exact tail 
   expect(tap(160)).not.toEqual(tap(220));
 });
 
-it("muxes all named cues and automatic typing, preserves frames, and fully mutes on rerender", () => {
+it("muxes all named cues and automatic typing, preserves frames, and fully mutes on rerender", async () => {
   const capture = join(dir, "capture.mp4");
   execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=160x90:r=30:d=3", "-c:v", "libx264", capture]);
   const options = { capture, video: join(dir, "demo.mp4"), voice: join(dir, "voice.wav"),
     audioDir: dir, viewport: [160, 90] as [number, number], timeline,
     events: SOUND_NAMES.map((name, i): ComposerEvent => ({ t: 100 + i * 300, type: "sound", name })) };
   options.events.push({ t: 2500, type: "type", text: "Ada", charDelayMs: 60, target: "field" });
-  renderTimeline(options);
+  await renderVideo(options);
   expect(videoFrames(options.video)).toBe(90);
-  expect(Number(measureLoudness(options.video).input_tp)).toBeLessThan(-17);
+  expect((await measureLoudness(options.video)).peak).toBeLessThan(-17);
   expect(decode(options.video).some((v) => v !== 0)).toBe(true);
-  renderTimeline({ ...options, sound: false });
+  await renderVideo({ ...options, sound: false });
   const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", options.video], { encoding: "utf8" }));
   expect(probe.streams.map((s: { codec_type: string }) => s.codec_type)).toEqual(["video"]);
   expect(existsSync(join(dir, "sound.wav"))).toBe(false);
   expect(videoFrames(options.video)).toBe(90);
-  expect(() => renderTimeline({ ...options, events: [{ t: 2999.9, type: "sound", name: "error" }] })).not.toThrow();
+  await renderVideo({ ...options, events: [{ t: 2999.9, type: "sound", name: "error" }] });
 });
 
-it("calibrates cue and typing RMS separately and keeps their level independent of silent padding", () => {
+it("calibrates cue and typing RMS separately and keeps their level independent of silent padding", async () => {
   const level = (raw: Buffer) => {
     let first = 0, last = raw.length / 4 - 1;
     while (Math.abs(raw.readFloatLE(first * 4)) < 1e-8) first++;
@@ -131,7 +132,7 @@ it("calibrates cue and typing RMS separately and keeps their level independent o
   expect(level(decode(file))).toBeCloseTo(-45.07, 0);
 });
 
-it("mixes music from a file under the reel, looped to its length, and mutes it with the sounds (GH-266)", () => {
+it("mixes music from a file under the reel, looped to its length, and mutes it with the sounds (GH-266)", async () => {
   const theme = join(dir, "theme.ogg");
   execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:sample_rate=44100:duration=1.2", "-c:a", "libvorbis", theme]);
   const music = { file: theme, volume: 1 };

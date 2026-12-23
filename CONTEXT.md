@@ -211,7 +211,7 @@ _Avoid:_ user config, home config.
 _Avoid:_ options (a script's own options, such as `url` and `autoZoom`).
 
 **Recording**
-The raw screen capture the composer makes while the integration replays the script, kept in the run. It is an
+The raw pictures of the app the composer makes, one for each frame that changed, while the integration replays the script, kept in the run. It is an
 intermediate, not the result.
 _Avoid:_ using "recording" for the finished video or for the act of composing.
 
@@ -225,8 +225,12 @@ Frames the composer puts into the video's timeline that the recording doesn't ha
 a comment can finish, or a card. The recording resumes on the frame it left.
 
 **Port**
-A boundary of the composer's core that has more than one possible implementation. There are four: integration,
-voice, reel store and card painter.
+A boundary of the composer's core that has more than one possible implementation. There are five: integration,
+voice, reel store, card painter and projector.
+
+**Projector**
+What draws the video's frames, from the recording's pictures, the drawn cards and overlays, the pointer and the
+camera, and encodes them.
 
 **Card painter**
 What draws a card's or an overlay's page frame by frame, on a frozen clock, with the network off. Today it is a headless Chromium.

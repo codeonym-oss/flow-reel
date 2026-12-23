@@ -22,7 +22,11 @@ until the next comment.
 - Chained, `locator.comment(text)` opens the step at that element's next action.
 - Two comments with no action between them make two steps, the first with no action. It is still spoken.
 - Actions before the first comment form a step with no comment.
-- The video holds a step's last frame until its comment has been spoken, plus 200 ms, so speech is never cut.
+- A comment is followed by a short breath, a little over half a second, and speech is never cut: the video holds the
+  step's last frame when needed.
+- Each clip is trimmed to its speech, and one that a voice rushed is slowed by up to 15 %, at the same pitch.
+- A wait in which nobody speaks, nothing moves and nothing plays over the picture is cut to about a second: a
+  `waitForTimeout` doesn't lengthen the video. To rest on a picture, say something over it or show a card or an overlay.
 - A blank comment adds no speech and no caption.
 
 ## Actions that move the pointer

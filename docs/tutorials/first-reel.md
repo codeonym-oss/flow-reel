@@ -57,7 +57,7 @@ How steps work:
   comment.
 - `comment` returns at once, so don't `await` it.
 - If a comment takes longer to say than its actions take to do, the video holds the step's last frame until the line
-  is finished, plus 200 ms. Speech is never cut off.
+  is finished, and takes a short breath. Speech is never cut off.
 - After each step's last action, the composer waits for the network to go quiet (at most 10 s). That doesn't prove
   your app is done, so **wait for the visible result yourself**, as with `waitFor()` above.
 
